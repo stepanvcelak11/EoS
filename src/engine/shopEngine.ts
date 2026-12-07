@@ -68,7 +68,12 @@ export interface IncomeBreakdown {
   slots: number;
   nation: number;
   perks: number;
+  interest: number;
   total: number;
+}
+
+export function computeInterest(state: RunState): number {
+  return NATION_MAP[state.nationId]?.interest ? Math.min(3, Math.floor(state.gold / 5)) : 0;
 }
 
 export function computeIncome(state: RunState): IncomeBreakdown {
@@ -84,7 +89,8 @@ export function computeIncome(state: RunState): IncomeBreakdown {
   }
   const nation = NATION_MAP[state.nationId]?.goldBonus ?? 0;
   const perks = state.activePerks.reduce((s, p) => s + (PERK_MAP[p]?.goldBonus ?? 0), 0);
-  return { base, age, buildings, slots, nation, perks, total: base + age + buildings + slots + nation + perks };
+  const interest = computeInterest(state);
+  return { base, age, buildings, slots, nation, perks, interest, total: base + age + buildings + slots + nation + perks + interest };
 }
 
 export function computeFreeRerolls(state: RunState): number {
@@ -562,7 +568,7 @@ export function applyBattleResult(state: RunState, info: BattleOutcomeInfo): Pos
       next.phase = 'ENDED';
     }
   } else {
-    prestigeLoss = 10 + state.day * 2;
+    prestigeLoss = Math.round((10 + state.day * 2) * (NATION_MAP[state.nationId]?.prestigeLossMultiplier ?? 1));
     next.prestige -= prestigeLoss;
     if (next.prestige <= 0) {
       next.prestige = 0;

@@ -24,6 +24,9 @@ export const NATIONS: NationDef[] = [
     forestBonus: true,
     roleBonuses: { ARCHER: { rangePercent: 0.12 } },
     favoredTags: ['POISON'],
+    difficulty: 2,
+    difficultyNote: 'Síla závisí na rozmístění – bonusy získáte jen u lesních polí. Odměňuje plánování mapy.',
+    prestigeLossMultiplier: 1,
   },
   {
     id: 'iron',
@@ -33,6 +36,7 @@ export const NATIONS: NationDef[] = [
       'Těžká pěchota kovaná v plamenech. Jejich kovárny jsou legendární a každá rána krvácí.',
     bonuses: [
       'Kovárna dává sousedům o 50 % silnější bonusy',
+      'Porážky stojí o 25 % méně prestiže',
       'Všechny jednotky +10 % životů',
       'Kopiníci mají 25% šanci způsobit 2 Krvácení',
     ],
@@ -50,6 +54,9 @@ export const NATIONS: NationDef[] = [
       SPEARMAN: [{ event: 'ON_HIT', chance: 0.25, action: 'APPLY_STATUS', status: 'BLEED', value: 2 }],
     },
     favoredTags: ['FIRE', 'BLEED'],
+    difficulty: 1,
+    difficultyNote: 'Odpouštějící: plošné bonusy fungují kdekoliv a porážky stojí o 25 % méně prestiže. Ideální pro začátek.',
+    prestigeLossMultiplier: 0.75,
   },
   {
     id: 'storm',
@@ -58,9 +65,9 @@ export const NATIONS: NationDef[] = [
     description:
       'Kupecké ligy s rychlou jízdou a mágy bouře. Jejich pokladnice jsou plné a kouzla se ozývají dvakrát.',
     bonuses: [
-      '+2 zlaté každý den',
-      'Všechny jednotky +10 % šance na Multicast',
-      'Jízda je o 15 % rychlejší',
+      'Úroky: +1 zlatý za každých 5 ušetřených (max +3 denně)',
+      'Všechny jednotky +15 % šance na Multicast, jízda o 15 % rychlejší',
+      'Nevýhoda: jednotky mají o 10 % méně životů',
     ],
     color: '#1d4ed8',
     accent: '#93c5fd',
@@ -68,11 +75,15 @@ export const NATIONS: NationDef[] = [
       id: 'nation_storm',
       sourceName: 'Bouřliví obchodníci',
       isPermanent: true,
-      statBonuses: { multicastChance: 0.1 },
+      statBonuses: { multicastChance: 0.15, hpPercent: -0.1 },
     },
-    goldBonus: 2,
+    goldBonus: 1,
+    interest: true,
     roleBonuses: { CAVALRY: { speedPercent: 0.15 } },
     favoredTags: ['LIGHTNING', 'MULTICAST', 'ECONOMY'],
+    difficulty: 3,
+    difficultyNote: 'Pro zkušené: křehké jednotky, ale obrovský strop. Musíte šetřit na úroky a skládat Multicast řetězy.',
+    prestigeLossMultiplier: 1,
   },
 ];
 

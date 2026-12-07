@@ -229,7 +229,7 @@ export function buildAIOpponent(state: RunState, rng: Rng): OpponentState {
     activePerks: [...new Set(perks)],
     hpMultiplier: 1 + asc * 0.12,
     damageMultiplier: 1 + asc * 0.08,
-    townCenterHp: boss ? 2000 : 1000 + (day >= 9 ? 300 : 0),
+    townCenterHp: boss ? 2000 : 1000 + (day >= 12 ? 200 : 0),
     bossModifiers,
     totalPower,
   };

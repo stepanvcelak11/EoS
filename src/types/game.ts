@@ -173,6 +173,10 @@ export interface NationDef {
   roleBonuses?: Partial<Record<UnitRole, StatBonuses>>;
   roleTriggers?: Partial<Record<UnitRole, TriggerDef[]>>;
   favoredTags: SynergyTag[];
+  difficulty: 1 | 2 | 3; // 1 = snadná, 2 = střední, 3 = těžká
+  difficultyNote: string;
+  prestigeLossMultiplier: number;
+  interest?: boolean; // úroky z ušetřeného zlata (1 zl. za každých 5, max 3)
 }
 
 export type ConsumableEffect =

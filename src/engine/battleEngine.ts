@@ -23,7 +23,7 @@ export const KINGDOM_W = 400;
 export const DT = 1 / 60;
 const MAX_UNITS_PER_SIDE = 150;
 const OVERTIME_START = 60;
-const TIME_LIMIT = 150;
+const TIME_LIMIT = 120;
 
 export type Side = 0 | 1;
 
