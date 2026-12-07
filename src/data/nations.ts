@@ -1,0 +1,156 @@
+import type { HeroDef, NationDef } from '../types/game';
+
+export const NATIONS: NationDef[] = [
+  {
+    id: 'forest',
+    name: 'Lesní království',
+    motto: 'Kořeny pamatují, listí soudí.',
+    description:
+      'Národ lučištníků a alchymistů. Jejich jedy prosakují do půdy a stromy jim propůjčují sílu.',
+    bonuses: [
+      'Budovy na lesních polích nebo vedle nich: +20 % poškození a 30% šance přidat 1 Jed při zásahu',
+      'Lučištníci mají +12 % dostřel',
+      'Obchod častěji nabízí jedové karty',
+    ],
+    color: '#15803d',
+    accent: '#86efac',
+    globalModifier: {
+      id: 'nation_forest',
+      sourceName: 'Lesní království',
+      isPermanent: true,
+      statBonuses: { hpPercent: 0.04 },
+    },
+    goldBonus: 0,
+    forestBonus: true,
+    roleBonuses: { ARCHER: { rangePercent: 0.12 } },
+    favoredTags: ['POISON'],
+  },
+  {
+    id: 'iron',
+    name: 'Železný řád',
+    motto: 'Ocel, oheň a nezlomná vůle.',
+    description:
+      'Těžká pěchota kovaná v plamenech. Jejich kovárny jsou legendární a každá rána krvácí.',
+    bonuses: [
+      'Kovárna dává sousedům o 50 % silnější bonusy',
+      'Všechny jednotky +10 % životů',
+      'Kopiníci mají 25% šanci způsobit 2 Krvácení',
+    ],
+    color: '#b91c1c',
+    accent: '#fca5a5',
+    globalModifier: {
+      id: 'nation_iron',
+      sourceName: 'Železný řád',
+      isPermanent: true,
+      statBonuses: { hpPercent: 0.1 },
+    },
+    goldBonus: 0,
+    smithyMultiplier: 1.5,
+    roleTriggers: {
+      SPEARMAN: [{ event: 'ON_HIT', chance: 0.25, action: 'APPLY_STATUS', status: 'BLEED', value: 2 }],
+    },
+    favoredTags: ['FIRE', 'BLEED'],
+  },
+  {
+    id: 'storm',
+    name: 'Bouřliví obchodníci',
+    motto: 'Zlato proudí jako blesk.',
+    description:
+      'Kupecké ligy s rychlou jízdou a mágy bouře. Jejich pokladnice jsou plné a kouzla se ozývají dvakrát.',
+    bonuses: [
+      '+2 zlaté každý den',
+      'Všechny jednotky +10 % šance na Multicast',
+      'Jízda je o 15 % rychlejší',
+    ],
+    color: '#1d4ed8',
+    accent: '#93c5fd',
+    globalModifier: {
+      id: 'nation_storm',
+      sourceName: 'Bouřliví obchodníci',
+      isPermanent: true,
+      statBonuses: { multicastChance: 0.1 },
+    },
+    goldBonus: 2,
+    roleBonuses: { CAVALRY: { speedPercent: 0.15 } },
+    favoredTags: ['LIGHTNING', 'MULTICAST', 'ECONOMY'],
+  },
+];
+
+export const HEROES: HeroDef[] = [
+  {
+    id: 'sylvie',
+    buildingId: 'hero_sylvie',
+    name: 'Hraničářka Sylvie',
+    title: 'Stín hvozdu',
+    description: 'Lučištnice, která pálí více šípů najednou a zasypává nepřátele jedovatými šípy.',
+    abilityName: 'Jedovatá salva',
+    abilityDescription: 'Každých 8 s zasype oblast šípy: 4 Jed (× úroveň) všem nepřátelům v okruhu.',
+    auraName: 'Lovecký rytmus',
+    auraDescription: 'Spojenci v jejím pruhu mají +15 % rychlost útoku.',
+    unit: {
+      name: 'Sylvie',
+      role: 'HERO',
+      hp: 260,
+      damage: 16,
+      attackSpeed: 1.1,
+      range: 170,
+      speed: 46,
+      count: 1,
+      projectile: 'ARROW',
+    },
+    abilityCooldown: 8,
+    color: '#16a34a',
+  },
+  {
+    id: 'kaelen',
+    buildingId: 'hero_kaelen',
+    name: 'Velitel Kaelen',
+    title: 'Plamenný štít',
+    description: 'Těžkooděnec v první linii. Jeho seky zasahují více cílů a zapalují je.',
+    abilityName: 'Ohnivá bašta',
+    abilityDescription: 'Každých 7 s získá Štít (60 × úroveň) a plošně sekne kolem sebe s Hořením.',
+    auraName: 'Žár velení',
+    auraDescription: 'Spojenci v jeho pruhu dostávají o 15 % méně poškození a mají 20% šanci zapálit cíl.',
+    unit: {
+      name: 'Kaelen',
+      role: 'HERO',
+      hp: 520,
+      damage: 22,
+      attackSpeed: 0.9,
+      range: 28,
+      speed: 42,
+      count: 1,
+      splash: 46,
+    },
+    abilityCooldown: 7,
+    color: '#dc2626',
+  },
+  {
+    id: 'vael',
+    buildingId: 'hero_vael',
+    name: 'Arcimág Vael',
+    title: 'Hlas bouře',
+    description: 'Mág blesků. Jeho řetězové blesky přeskakují mezi nepřáteli a jeho přítomnost zesiluje ozvěny kouzel.',
+    abilityName: 'Řetězový blesk',
+    abilityDescription: 'Každých 6 s vyšle blesk (40 × úroveň), který přeskočí na 4 nepřátele a omráčí je.',
+    auraName: 'Rezonance',
+    auraDescription: 'Spojenci v jeho pruhu mají +10 % Multicast. Sousední budovy na mapě +25 % Multicast.',
+    unit: {
+      name: 'Vael',
+      role: 'HERO',
+      hp: 230,
+      damage: 14,
+      attackSpeed: 0.8,
+      range: 150,
+      speed: 40,
+      count: 1,
+      projectile: 'ORB',
+    },
+    abilityCooldown: 6,
+    color: '#7c3aed',
+  },
+];
+
+export const NATION_MAP: Record<string, NationDef> = Object.fromEntries(NATIONS.map((n) => [n.id, n]));
+export const HERO_MAP: Record<string, HeroDef> = Object.fromEntries(HEROES.map((h) => [h.id, h]));
+export const HERO_BY_BUILDING: Record<string, HeroDef> = Object.fromEntries(HEROES.map((h) => [h.buildingId, h]));
