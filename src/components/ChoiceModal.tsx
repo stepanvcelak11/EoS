@@ -71,8 +71,8 @@ export default function ChoiceModal({ run, onChoose, onCancel }: { run: RunState
 }
 
 function ChestPicker({ options, onChoose }: { options: string[]; onChoose: (id: string) => void }) {
-  const [pick, setPick] = useState(options[0]);
-  const def = ITEM_MAP[pick];
+  const [pick, setPick] = useState<string | null>(null);
+  const def = pick ? ITEM_MAP[pick] : null;
   return (
     <div>
       <div className={`grid gap-2 ${options.length > 3 ? 'grid-cols-4' : 'grid-cols-3'}`}>
@@ -95,12 +95,18 @@ function ChestPicker({ options, onChoose }: { options: string[]; onChoose: (id: 
           );
         })}
       </div>
-      <div key={pick} className="anim-in mt-3 rounded-lg bg-amber-50/60 p-2" style={{ border: '2px solid rgba(28,25,23,0.35)' }}>
-        <ItemDetail def={def} star={1} />
-      </div>
-      <button className="btn-gold mt-3 w-full text-lg" onClick={() => onChoose(pick)}>
-        <Art k="chest" size={20} /> Vzít: {def.name}
-      </button>
+      {def && pick ? (
+        <>
+          <div key={pick} className="anim-in mt-3 rounded-lg bg-amber-50/60 p-2" style={{ border: '2px solid rgba(28,25,23,0.35)' }}>
+            <ItemDetail def={def} star={1} />
+          </div>
+          <button className="btn-gold mt-3 w-full text-lg" onClick={() => onChoose(pick)}>
+            <Art k="chest" size={20} /> Vzít: {def.name}
+          </button>
+        </>
+      ) : (
+        <p className="mt-3 text-center text-sm text-stone-600">Klepnutím na předmět zobrazíte jeho popis.</p>
+      )}
     </div>
   );
 }

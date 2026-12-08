@@ -6,15 +6,12 @@ import { DAILY_MODS, RANKS } from '../data/modes';
 import {
   REROLL_COST,
   WIN_GOAL,
-  XP_COST,
-  XP_GAIN,
   ageName,
   buyOffer,
   buyWithVoucher,
   mirrorIdx,
   mirrorOffer,
   voucherIdx,
-  buyXp,
   computeIncome,
   fortContext,
   getAt,
@@ -62,7 +59,7 @@ import {
   type ActionResult,
   type Loc,
 } from '../engine/run';
-import { FORT_COLS, FORT_ROWS, computeItem, fortPower, slotsForLevel, unityCounts, unityPct } from '../engine/stats';
+import { FORT_COLS, computeItem, fortPower, slotsForLevel, unityCounts, unityPct } from '../engine/stats';
 import { sound } from '../engine/soundEngine';
 import type { Cost, OwnedItem, Resource, RunState, SlotType } from '../types/game';
 import { Art, ItemDetail, ItemTile, Modal, SlotBadge, Stars, UiIcon } from './ui';
@@ -77,6 +74,7 @@ interface Props {
   onRunChange: (r: RunState) => void;
   onStartBattle: () => void;
   onAbandon: () => void;
+  onMenu: () => void;
 }
 
 type Sel = { kind: 'offer'; uid: string } | { kind: 'owned'; loc: Loc } | null;
@@ -98,7 +96,6 @@ interface DragState {
   active: boolean;
 }
 
-const FLOOR_NAMES = ['Přízemí', 'Hradby', 'Ochoz', 'Věž'];
 
 function locKey(l: Loc): string {
   return `${l.area}:${l.idx}`;
@@ -113,7 +110,7 @@ function parseDrop(el: Element | null): Loc | 'sell' | 'floor' | null {
   return { area: area as Loc['area'], idx: +idx };
 }
 
-export default function ShopScreen({ run, onOpenSettings, onRunChange, onStartBattle, onAbandon }: Props) {
+export default function ShopScreen({ run, onOpenSettings, onRunChange, onStartBattle, onAbandon, onMenu }: Props) {
   const [sel, setSel] = useState<Sel>(null);
   const [drag, setDrag] = useState<DragState | null>(null);
   const [hover, setHover] = useState<string | null>(null);
@@ -170,7 +167,7 @@ export default function ShopScreen({ run, onOpenSettings, onRunChange, onStartBa
   const offerPx = shortL
     ? Math.max(34, Math.min(80, Math.floor((marketW - 30) / 7) - 8, shopAreaH - 140))
     : land
-    ? Math.max(36, Math.min(124, Math.floor((marketW - 40) / 4) - 26, Math.floor((shopAreaH - 150) / 2) - 48))
+    ? Math.max(36, Math.min(124, Math.floor((marketW - 40) / 4) - 26, Math.floor((shopAreaH - 260) / 2)))
     : Math.max(44, Math.min(66, Math.floor((Math.min(vw, 640) - 20) / 7) - 6));
 
   const toast = useCallback((text: string, kind: Toast['kind'] = 'ok') => {
@@ -675,31 +672,34 @@ export default function ShopScreen({ run, onOpenSettings, onRunChange, onStartBa
     .filter(([, c]) => c >= 2)
     .sort((a, b) => b[1] - a[1]);
   const fortEl = (
-          <section className="relative w-full rounded-xl p-2 pt-7" style={{ maxWidth: fortW, ...SCENE.stone, border: '3px solid #1c1917', boxShadow: 'inset 0 2px 0 rgba(255,255,255,0.25), 0 10px 24px rgba(0,0,0,0.6)' }}>
+          <section className="relative w-full rounded-xl p-2 pt-4" style={{ maxWidth: fortW, ...SCENE.stone, border: '3px solid #1c1917', boxShadow: 'inset 0 2px 0 rgba(255,255,255,0.25), 0 10px 24px rgba(0,0,0,0.6)' }}>
             {/* cimbuří */}
             <div className="absolute inset-x-2 -top-3 flex justify-between">
               {Array.from({ length: 7 }).map((_, i) => (
                 <div key={i} className="h-4 w-6 rounded-t-sm" style={{ background: '#857f76', border: '3px solid #1c1917', borderBottom: 'none' }} />
               ))}
             </div>
-            <div className="absolute left-2 top-1 flex items-center gap-1 text-xs font-bold text-amber-50" style={{ textShadow: '0 1px 0 #000' }}>
-              <UiIcon name="flagwave" size={14} /> Pevnost · {unlocked}/{FORT_COLS * FORT_ROWS} pozic
-              <button className="ml-1 flex h-5 w-5 items-center justify-center rounded-full bg-amber-400 text-[11px] font-bold text-stone-900" style={{ border: '1.5px solid #1c1917', textShadow: 'none' }} onClick={() => setSlotInfo('ALL')} aria-label="Bonusy pozic">
-                ?
-              </button>
-            </div>
-            <div className="absolute right-2 top-1 flex items-center gap-1 text-xs font-bold text-amber-50" style={{ textShadow: '0 1px 0 #000' }}>
-              <Art k="heart" size={14} /> {maxHp}
-            </div>
             <div className="flex flex-col gap-1.5">
               {[3, 2, 1, 0].map((floor) => (
                 <div key={floor} className="flex items-center gap-1.5">
-                  <div className="w-3 text-[8px] font-bold uppercase text-amber-100/60" style={{ writingMode: 'vertical-rl', transform: 'rotate(180deg)' }}>
-                    {FLOOR_NAMES[floor]}
-                  </div>
                   <div className="flex flex-1 justify-between gap-1">{[0, 1, 2].map((col) => renderSlot({ area: 'fort', idx: floor * FORT_COLS + col }))}</div>
                 </div>
               ))}
+            </div>
+            {/* staty věže pod věží (jako v originále) */}
+            <div className="mt-2 flex items-center gap-2 rounded-lg px-2 py-1 text-amber-50" style={{ background: 'rgba(28,25,23,0.55)', border: '1.5px solid #1c1917' }}>
+              <Art k="heart" size={18} />
+              <div className="relative h-4 flex-1 overflow-hidden rounded" style={{ background: '#3f1d1d', border: '1px solid #1c1917' }}>
+                <div className="h-full" style={{ width: '100%', background: 'linear-gradient(180deg,#4ade80,#15803d)' }} />
+                <span className="absolute inset-0 text-center text-[11px] font-bold leading-4" style={{ textShadow: '0 1px 1px #000' }}>
+                  {maxHp}/{maxHp}
+                </span>
+              </div>
+              {startShield > 0 && (
+                <span className="flex items-center gap-0.5 text-[11px] font-bold text-sky-200">
+                  <Art k="shield" size={14} /> {startShield}
+                </span>
+              )}
             </div>
             {unityList.length > 0 && (
               <button className="mt-1.5 flex w-full flex-wrap items-center gap-1 text-left" onClick={() => setUnityInfo(true)} aria-label="Jednota národa">
@@ -940,20 +940,6 @@ export default function ShopScreen({ run, onOpenSettings, onRunChange, onStartBa
               title="Přehodí nezamčené předměty na tržišti"
             />
             <ActBtn
-              cls="btn-stone"
-              icon={<Art k="xp" size={15} />}
-              label={narrowAct ? `+${XP_GAIN} zk.` : `+${XP_GAIN} zkušenosti`}
-              cost={
-                <>
-                  {goldCost(XP_COST)}
-                  {xp && !narrowAct && <span className="ml-1 opacity-75">({xp.have}/{xp.need})</span>}
-                </>
-              }
-              disabled={run.level >= 10 || run.gold < XP_COST}
-              onClick={() => apply(buyXp(run), true)}
-              title={`Koupit ${XP_GAIN} zkušenosti za ${XP_COST} zlaté`}
-            />
-            <ActBtn
               cls={shopFrozen(run) ? 'btn-blue' : 'btn-stone'}
               icon={<span>❄</span>}
               label={shopFrozen(run) ? 'Rozmrazit' : 'Zmrazit'}
@@ -972,26 +958,14 @@ export default function ShopScreen({ run, onOpenSettings, onRunChange, onStartBa
                 cost={goldCost(lvlCost)}
                 disabled={run.gold < lvlCost}
                 onClick={() => apply(levelUp(run), true)}
-                title={lvlPrev ? `Úroveň ${run.level + 1}: +${lvlPrev.hp} životů, +${lvlPrev.income} příjem${lvlPrev.slot ? ', +1 místo' : ''}, truhla` : ''}
+                title={lvlPrev ? `Úroveň ${run.level + 1}: +${lvlPrev.hp} životů, +${lvlPrev.income} příjem` : ''}
               />
-            )}
-            {!(land && wide) && (
-              <button
-                className={`btn-stone !px-2 ${land ? '' : 'md:hidden'}`}
-                onClick={() => {
-                  setSel(null);
-                  setSheet(true);
-                }}
-                aria-label="Přehled"
-              >
-                <UiIcon name="info" size={16} />
-              </button>
             )}
           </div>
           {!land && (
             <>
               <div className="my-1 border-t border-amber-100/15" />
-              <button className="btn-gold pulse-glow w-full px-3 py-2 text-base" onClick={() => setConfirmFight(true)}>
+              <button className="btn-gold pulse-glow w-full px-3 py-2 text-base" onClick={() => onStartBattle()}>
                 <UiIcon name="swords" size={18} /> Do boje!
               </button>
             </>
@@ -1134,6 +1108,15 @@ export default function ShopScreen({ run, onOpenSettings, onRunChange, onStartBa
               <UiIcon name="back" size={18} /> Zpět do hry
             </button>
             <button
+              className="btn-stone w-full"
+              onClick={() => {
+                setShowMenu(false);
+                onMenu();
+              }}
+            >
+              <UiIcon name="exit" size={18} /> Do hlavního menu (výprava se uloží)
+            </button>
+            <button
               className="btn-red w-full"
               onClick={() => {
                 setShowMenu(false);
@@ -1204,13 +1187,16 @@ export default function ShopScreen({ run, onOpenSettings, onRunChange, onStartBa
                   ))}
                 </div>
                 {shopTab === 'village' ? (
-                  <div className="min-h-0 flex-1 overflow-y-auto scrollbar-thin" style={{ overscrollBehavior: 'contain' }}>
-                    <VillagePanel run={run} onChange={onRunChange} apply={apply} compact={false} />
+                  <div className="flex min-h-0 flex-1 items-start justify-center overflow-hidden pt-2">
+                    {/* osada zvětšená na celou plochu tržiště */}
+                    <div style={{ zoom: Math.max(1, Math.min(2, (shopAreaW - 40) / 400, (shopAreaH - 70) / 250)) }}>
+                      <VillagePanel run={run} onChange={onRunChange} apply={apply} compact={false} />
+                    </div>
                   </div>
                 ) : (
                   <>
                     {marketHead}
-                    <div className="relative flex min-h-0 flex-1 flex-col justify-center overflow-y-auto scrollbar-thin" style={{ overscrollBehavior: 'contain' }}>
+                    <div className="relative flex min-h-0 flex-1 flex-col justify-center overflow-hidden">
                       <div className="relative">{offersEl}</div>
                     </div>
                     {actionsEl}
@@ -1223,7 +1209,7 @@ export default function ShopScreen({ run, onOpenSettings, onRunChange, onStartBa
                 </div>
               )}
               {/* cedule „Do boje“ jako „Leave Shop“ v Oaken Tower */}
-              <button className="btn-gold pulse-glow absolute right-2 top-1 z-10 !px-3 !py-1.5 !text-sm" style={{ transform: 'rotate(-2deg)' }} onClick={() => setConfirmFight(true)}>
+              <button className="btn-gold pulse-glow absolute right-2 top-1 z-10 !px-3 !py-1.5 !text-sm" style={{ transform: 'rotate(-2deg)' }} onClick={() => onStartBattle()}>
                 <UiIcon name="swords" size={16} /> Do boje!
               </button>
             </section>
@@ -1236,28 +1222,13 @@ export default function ShopScreen({ run, onOpenSettings, onRunChange, onStartBa
                 <div className={`${shortL ? 'text-[10px]' : 'text-xs'} leading-none text-amber-100/80`}>Příjem: +{run.lastIncome ?? 0}/den</div>
                 <div className={`${shortL ? 'text-[10px]' : 'text-xs'} leading-none`}>Úroveň {run.level}</div>
                 <div className="flex items-center gap-1">
-                  {lvlCost !== null && (
-                    <button
-                      className="shrink-0 rounded px-0.5 text-[11px] font-bold leading-4 text-white disabled:opacity-40"
-                      style={{ background: 'linear-gradient(180deg,#f472b6,#be185d)', border: '1.5px solid #1c1917' }}
-                      disabled={run.gold < lvlCost}
-                      onClick={() => apply(levelUp(run), true)}
-                      title={`Úroveň ${run.level + 1} za ${lvlCost} zl.`}
-                    >
-                      ▲
-                    </button>
-                  )}
                   <div className="relative h-3 flex-1 overflow-hidden rounded bg-stone-800" style={{ border: '1px solid #1c1917' }}>
                     <div className="h-full bg-sky-400" style={{ width: `${xpFrac * 100}%` }} />
                     {xp && <span className="absolute inset-0 text-center text-[9px] font-bold leading-3 text-white" style={{ textShadow: '0 1px 1px #000' }}>{xp.have}/{xp.need}</span>}
                   </div>
                 </div>
                 <div className={`${shortL ? 'text-[10px]' : 'text-xs'} leading-none text-emerald-200`}>Štěstí {luck.total} %</div>
-                {lvlPrev && !shortL && (
-                  <div className="text-xs leading-none text-amber-100/80">
-                    Truhla: <b style={{ color: RARITY_COLOR[lvlPrev.chest] }}>{RARITY_LABEL[lvlPrev.chest]}</b>
-                  </div>
-                )}
+
               </div>
               <div ref={midRef} className="flex min-h-0 min-w-0 flex-1 flex-col">
                 {stashEl}

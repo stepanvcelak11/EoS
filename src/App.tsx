@@ -275,7 +275,7 @@ export default function App() {
       )}
       {screen === 'START' && <StartScreen savedRun={run} stats={stats} onOpenSettings={() => setShowSettings(true)} onStart={startRun} onContinue={continueRun} />}
       {screen === 'SHOP' && run && (
-        <ShopScreen run={run} onOpenSettings={() => setShowSettings(true)} onRunChange={setRun} onStartBattle={startBattle} onAbandon={abandon} />
+        <ShopScreen run={run} onOpenSettings={() => setShowSettings(true)} onRunChange={setRun} onStartBattle={startBattle} onAbandon={abandon} onMenu={() => setScreen('START')} />
       )}
       {screen === 'BATTLE' && run && run.opponent && <BattleScreen key={`${run.runId}_${run.day}`} run={run} onFinish={finishBattle} />}
 

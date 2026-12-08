@@ -437,12 +437,7 @@ export function createRun(nationId: string, seed?: number, pool?: string[], opts
   const rng = new Rng(s);
   const nation = NATION_MAP[nationId];
   const slots = emptySlots();
-  // dvě náhodné speciální pozice v pevnosti
-  const special = SPECIAL_SLOTS;
-  const posA = rng.int(1, 3);
-  slots[posA].type = rng.pick(special);
-  const posB = rng.int(5, 7);
-  slots[posB].type = rng.pick(special.filter((x) => x !== slots[posA].type));
+  // zvláštní pozice nejsou od začátku – získávají se jen volbou (návštěvník, výsada)
   let state: RunState = {
     version: RUN_VERSION,
     runId: uid('run'),
@@ -602,6 +597,9 @@ function resolveFusions(state: RunState): Star | undefined {
       const merged: OwnedItem = { uid: uid('it'), itemId: items[0].itemId, star, sellBonus: items.reduce((s, i) => s + i.sellBonus, 0), vet: Math.max(0, ...items.map((i) => i.vet ?? 0)) || undefined, mods: mergeMods(items) };
       trio.forEach((l) => setAt(state, l, null));
       setAt(state, trio[0], merged);
+      // odměna za sloučení: truhla o stupeň vzácnější (jako v originále)
+      const RU: Record<Rarity, Rarity> = { BRONZE: 'SILVER', SILVER: 'GOLD', GOLD: 'DIAMOND', DIAMOND: 'DIAMOND' };
+      giveItem(state, newOwned(`chest_${RU[ITEM_MAP[merged.itemId].rarity].toLowerCase()}`, 1));
       best = !best || star > best ? star : best;
       changed = true;
       break;
@@ -970,9 +968,7 @@ function applyLevel(state: RunState): void {
   while (state.level < lvl) {
     state.level++;
     const L = state.level;
-    // každá úroveň = truhla do batohu, liché úrovně navíc zásilka z metropole
-    const r: Rarity = L <= 3 ? 'BRONZE' : L <= 5 ? 'SILVER' : L <= 8 ? 'GOLD' : 'DIAMOND';
-    giveItem(state, newOwned(`chest_${r.toLowerCase()}`, 1));
+    // liché úrovně: zásilka z metropole (truhly jsou jen za sloučení – jako v originále)
     if (L % 2 === 1) state.queuedShipments++;
   }
 }

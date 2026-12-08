@@ -62,5 +62,28 @@ Postup: rozdíly hledám sám ze screenshotů, wiki a dat originálu, hráč je 
 14. [ ] Historie zápasů
 15. [ ] Ceny: přehození 3 zl., po 15 přehozeních +2 zl. – NE (vlastní ekonomika)
 
+## Připomínky hráče (8. 12.) – pořadí práce
+A. Rychlé úpravy obchodu
+ - [ ] A1 pryč tlačítko „+4 zkušenosti“ (v originále není), zůstane jen Úroveň
+ - [ ] A2 pryč tlačítka „i“ všude
+ - [ ] A3 pryč sloupec s názvy pater (Věž/Ochoz/Hradby/Přízemí) vlevo u věže
+ - [ ] A4 statistiky věže (životy, síla, bonusy) pod věž
+ - [ ] A5 tržiště se nesmí posouvat (vše se vejde), osada větší
+ - [ ] A6 bez truhly za úroveň – truhla jen za sloučení (jako v originále)
+ - [ ] A7 otevření truhly bez automatického detailu předmětu (detail jen po klepnutí)
+ - [ ] A8 žádné zvláštní pozice ve věži od začátku (jen když si je hráč vybere)
+ - [ ] A9 vysvětlit, kdo z čeho těží podle umístění (sousedé, řada, sloupec) – šipky/zvýraznění
+ - [ ] A10 potvrzení „Do boje?“ bez otravných varování (prázdné pozice v 1. kole)
+ - [ ] A11 tlačítko „Do menu“ (bez ukončení výpravy)
+ - [ ] A12 nic není nakřivo ani kostrbaté (zarovnání, cedule bez natočení)
+B. Boj
+ - [ ] B1 postavy v boji = předměty, které hráč vlastní (stejné ikony)
+ - [ ] B2 pryč sestava soupeře vlevo dole
+ - [ ] B3 přehledné životy, štít a stavy (hoření, jed…) – hezčí lišty
+ - [ ] B4 statistiky po boji přehledně jako v originále (poškození podle zdroje a typu)
+C. Návštěvníci podle dnů přesně jako v originále
+D. Efekty předmětů: každý předmět jiný, efekty podle originálu (rodiny → národy), ne „kopie s lepšími čísly“
+E. Celkový vzhled blíž screenshotům (bohatší kresba)
+
 ## Vyvážení (simulace, 10 archetypů AI, dny 3/6/10/14)
 Po zrušení slučování na ★★★: výhry archetypů většinou 28–78 %; Kupecká liga je slabá 6. den (13 %), což je u ekonomické strategie čekané.
