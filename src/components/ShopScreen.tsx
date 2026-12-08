@@ -291,7 +291,9 @@ export default function ShopScreen({ run, muted, onToggleMute, onRunChange, onSt
     return s;
   }, [run]);
 
-  const slotPx = land ? Math.max(40, Math.min(wide ? 104 : 80, Math.floor((vh - 118) / 3) - 6, Math.floor((vw * 0.36 - 50) / 4) - 4)) : Math.max(52, Math.min(74, Math.floor((Math.min(vw, 400) - 60) / 4)));
+  // tablety 4:3 / 16:10 – pevnost přes celou šířku, osada a batoh pod ní
+  const tall = land && vh >= 640 && vw / vh < 1.6 && vw >= 900;
+  const slotPx = tall ? Math.max(60, Math.min(120, Math.floor((vw - marketW - 106) / 4) - 4, Math.floor((vh - 370) / 3) - 8)) : land ? Math.max(40, Math.min(wide ? 104 : 80, Math.floor((vh - 118) / 3) - 6, Math.floor((vw * 0.36 - 50) / 4) - 4)) : Math.max(52, Math.min(74, Math.floor((Math.min(vw, 400) - 60) / 4)));
   const midRef = useRef<HTMLDivElement>(null);
   const [midW, setMidW] = useState(320);
   useEffect(() => {
@@ -301,8 +303,8 @@ export default function ShopScreen({ run, muted, onToggleMute, onRunChange, onSt
     ro.observe(el);
     setMidW(el.clientWidth);
     return () => ro.disconnect();
-  }, [land]);
-  const stashPx = land ? Math.max(32, Math.min(slotPx, Math.floor((Math.min(midW, 400) - 30) / 5) - 4)) : slotPx;
+  }, [land, tall]);
+  const stashPx = land ? Math.max(32, Math.min(tall ? 80 : slotPx, Math.floor((Math.min(midW, 400) - 30) / 5) - 4)) : slotPx;
 
   const renderSlot = (loc: Loc, px: number = slotPx) => {
     const tileSize = `${px}px`;
@@ -568,7 +570,7 @@ export default function ShopScreen({ run, muted, onToggleMute, onRunChange, onSt
       </header>
   );
   const fortEl = (
-          <section className="relative w-full max-w-[400px] rounded-xl p-2 pt-7" style={{ background: 'linear-gradient(180deg,#8c8577 0%,#6f695e 60%,#5a554c 100%)', border: '3px solid #1c1917', boxShadow: 'inset 0 2px 0 rgba(255,255,255,0.25), 0 6px 18px rgba(0,0,0,0.5)' }}>
+          <section className="relative w-full rounded-xl p-2 pt-7" style={{ maxWidth: Math.max(400, slotPx * 4 + 64), background: 'linear-gradient(180deg,#8c8577 0%,#6f695e 60%,#5a554c 100%)', border: '3px solid #1c1917', boxShadow: 'inset 0 2px 0 rgba(255,255,255,0.25), 0 6px 18px rgba(0,0,0,0.5)' }}>
             {/* cimbuří */}
             <div className="absolute inset-x-2 -top-3 flex justify-between">
               {Array.from({ length: 9 }).map((_, i) => (
@@ -791,6 +793,32 @@ export default function ShopScreen({ run, muted, onToggleMute, onRunChange, onSt
   );
 
   const bg = { background: 'radial-gradient(ellipse at 50% 0%, #4a6b3a 0%, #2a3a22 45%, #1a1714 100%)' };
+  if (tall) {
+    return (
+      <div className="flex h-full flex-col overflow-hidden" style={bg}>
+        {hudEl}
+        <div className="flex min-h-0 flex-1 gap-2 p-1.5 pb-safe">
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-1.5 overflow-y-auto scrollbar-thin">
+            <main className="flex shrink-0 flex-col items-center pt-2">{fortEl}</main>
+            <div className="flex min-w-0 items-start gap-1.5">
+              <div className="min-w-0 flex-1"><VillagePanel run={run} onChange={onRunChange} apply={apply} compact={midW < 340} /></div>
+              <div ref={midRef} className="flex min-w-0 flex-1 flex-col items-center">{stashEl}</div>
+            </div>
+          </div>
+          <footer className="parchment-dark flex min-h-0 shrink-0 flex-col rounded-xl px-2 pb-1.5 pt-1" data-drop="sell" style={{ width: marketW }}>
+            {marketHead}
+            <div className="min-h-0 flex-1 overflow-y-auto scrollbar-thin">
+              {offersEl}
+              {wide && (selOffer || selOwned) && <div className="parchment anim-in mt-2 rounded-xl p-2.5 text-sm">{detail}</div>}
+              {wide && !selOffer && !selOwned && <div className="mt-3 text-center text-[11px] text-amber-100/50">Klepněte na předmět pro podrobnosti · táhněte pro koupi či přesun</div>}
+            </div>
+            {actionsEl}
+          </footer>
+        </div>
+        {overlaysEl}
+      </div>
+    );
+  }
   if (land) {
     return (
       <div className="flex h-full flex-col overflow-hidden" style={bg}>

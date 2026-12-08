@@ -1,4 +1,4 @@
-// Zvětšení celého rozhraní na velkých obrazovkách s myší (Full HD, 4K…)
+// Zvětšení celého rozhraní na velkých obrazovkách (Full HD, 4K, velké tablety)
 let z = 1;
 
 export function uiZoom(): number {
@@ -16,7 +16,8 @@ export function applyZoom(): void {
   const fine = window.matchMedia('(pointer: fine)').matches;
   const w = window.innerWidth;
   const h = window.innerHeight;
-  const next = fine && w > h ? Math.max(1, Math.min(2, Math.min(w / 1150, h / 700))) : 1;
+  const cap = fine ? 2 : 1.35; // dotykové tablety jen mírně
+  const next = w > h ? Math.max(1, Math.min(cap, Math.min(w / 1150, h / 700))) : 1;
   z = Math.round(next * 100) / 100;
   (root.style as CSSStyleDeclaration & { zoom: string }).zoom = z === 1 ? '' : String(z);
 }
