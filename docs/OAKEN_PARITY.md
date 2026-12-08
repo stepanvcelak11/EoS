@@ -1,0 +1,44 @@
+# Shoda mechanik s Oaken Tower
+
+Cíl: hra funguje ve všem stejně jako Oaken Tower. Jinak je jen:
+- vzhled a grafika (vlastní kresby, historické téma),
+- ekonomika (osadníci, suroviny),
+- národy místo rodin předmětů (family → národ, kind → typ jednotky).
+
+Předměty mají vlastní názvy a ikony, ale mohou mít stejné efekty.
+Popisy z Oaken Tower se nekopírují doslova.
+
+Zdroje (stažené ve scratchpadu): oaken.tools `game-data.js` (předměty, lektvary, události, perky, požehnání), oakentower.wiki.gg (Obchod, Šťastné obchody, Úroveň, Spojení), novinky ze Steamu.
+
+## Hotovo
+- [x] Obchod: 7 nabídek, zamykání (freeze), přehazování, šance na vzácnost podle úrovně
+- [x] Štěstí a šťastné obchody (kopie, vzácnější zboží, národ, typ, jeden předmět, lektvary, výprodej)
+- [x] Lektvary: poškození, krit., štít, léčení, časovač, esence národa, šťastná přehození, přehození zdarma, Korunní elixír (★★ → ★★★), směnka (Value Potion), Zrcadlové kapky (Royal Drops), Domácí pálenka (Home-Brew)
+- [x] Návštěvníci se 2 možnostmi (dilema), 3 s výsadou Hostinec (GATHERING)
+- [x] Požehnání (King Midas)
+- [x] Výsady: MERGE, TREASURE, TURTLE, CHOSEN, STOCK, LUCKY…
+- [x] Věž 3 × 4, celá otevřená od začátku
+- [x] Neomezený batoh; předměty „na začátku dne“ fungují z batohu
+- [x] Neomezené úrovně; životy rostou s úrovní
+- [x] Předměty, které trvale rostou (permanently gain)
+
+## Hlavní priorita (přání hráče)
+**Každý předmět musí fungovat jinak.** V Oaken Tower má každý z ~220 předmětů vlastní schopnost
+(„když se spustí jiný meč, spusť i tento“, „na začátku boje trvale získej…“, „při spuštění získej bonusové poškození“…).
+U nás se opakují předměty se stejným efektem (jen jiná čísla). Projít všech ~180 předmětů a každému dát
+jedinečnou mechaniku podle vzoru Oaken Tower (typ jednotky = kind, národ = family).
+
+## Rozložení obrazovky
+Hráč chce i rozložení obrazovky jako v Oaken Tower (vzhled/kresby zůstávají vlastní).
+
+## Rozpracováno / zbývá
+1. [x] Bojové stavy: krvácení (bleed), šok (shock), upíří léčení (lifesteal), náboje (charges), min. časovač 1 s
+2. [x] Lektvary navíc: krvácení, šok, Fantomový nápoj (+1 opakování), Časové tonikum (−0,5 s), zlato, zkušenosti, max. životy, příjem, úroveň, štěstí, Morph, Mirror Elixir (kopie předmětu), Potion of Appearance, Ink, Gold Plating, slabé/silné varianty
+3. [ ] 4 stupně předmětů (obyčejný, ★, ★★, ★★★) a Hvězdný lektvar (obyčejný → ★)
+4. [ ] Efekty stupňů podle předmětů Oaken Tower (When another X triggers, Start of Combat, On Trigger, permanently gain…)
+5. [ ] Typy pozic (slot buffs) podle Oaken Tower: Artillery, Vitality, Multicast, Burn, Poison, Heal, Shield, Damage, Crit, Night, Hex, Shock, Midas
+6. [ ] Zbylé události a návštěvníci podle dnů (Priest d3, Blacksmith d4, … Cleric d8, Celestia d9 – přání se splní za 2 dny)
+7. [ ] Zbylé výsady (perky) a požehnání
+8. [ ] Prokleté předměty, kované předměty (forged), speciální předměty
+9. [ ] Nekonečný režim (endless) podle Oaken Tower
+10. [ ] Limit 10 spuštění za sekundu

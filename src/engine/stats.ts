@@ -7,7 +7,7 @@ import type { FortSlot, ItemDef, OwnedItem, Tag } from '../types/game';
 export const FORT_COLS = 3;
 export const FORT_ROWS = 4;
 export const FORT_SIZE = FORT_COLS * FORT_ROWS;
-export const MIN_COOLDOWN = 0.8;
+export const MIN_COOLDOWN = 1; // jako Oaken Tower: časovač nejméně 1 s
 
 /** Celá věž je otevřená od začátku (jako v Oaken Tower); úroveň ji neomezuje */
 export function slotsForLevel(_level: number, nationId: string): number {
@@ -41,6 +41,12 @@ export interface EffItem {
   burn: number;
   poison: number;
   regen: number;
+  bleed: number;
+  shock: number;
+  /** podíl poškození, který předmět vrátí jako léčení (upíří léčení) */
+  lifesteal: number;
+  /** max. počet výstřelů za boj (náboje) */
+  charges: number | null;
   slow: number;
   haste: number;
   charge: number;
@@ -117,6 +123,10 @@ export function computeItem(ctx: FortContext, idx: number): EffItem | null {
   let burn = actionVal(def, 'BURN') * F;
   let poison = actionVal(def, 'POISON') * F;
   let regen = actionVal(def, 'REGEN') * F;
+  let bleed = actionVal(def, 'BLEED') * F;
+  let shock = actionVal(def, 'SHOCK') * F;
+  let lifesteal = def.passives.some((p) => p.k === 'LIFESTEAL') ? 0.5 : 0;
+  let cdSec = 0;
   const slow = actionVal(def, 'SLOW') * D;
   const haste = actionVal(def, 'HASTE_ADJ') * D;
   const charge = actionVal(def, 'CHARGE_ADJ') * D;
@@ -185,7 +195,27 @@ export function computeItem(ctx: FortContext, idx: number): EffItem | null {
     if (m.shield && shield > 0) shield += m.shield;
     if (m.heal && heal > 0) heal += m.heal;
     if (m.cd && def.cooldown) cdPct += m.cd / 100;
-    const parts = [m.dmg && `+${m.dmg} poškození`, m.crit && `+${m.crit} % krit.`, m.shield && `+${m.shield} štítu`, m.heal && `+${m.heal} léčení`, m.cd && `−${m.cd} % časovače`].filter(Boolean);
+    if (m.cdSec && def.cooldown) cdSec += m.cdSec;
+    if (m.burn) burn += m.burn;
+    if (m.poison) poison += m.poison;
+    if (m.bleed) bleed += m.bleed;
+    if (m.shock) shock += m.shock;
+    if (m.multi) multi += m.multi;
+    if (m.lifesteal) lifesteal = 0.5;
+    const parts = [
+      m.dmg && `+${m.dmg} poškození`,
+      m.crit && `+${m.crit} % krit.`,
+      m.shield && `+${m.shield} štítu`,
+      m.heal && `+${m.heal} léčení`,
+      m.cd && `−${m.cd} % časovače`,
+      m.cdSec && `−${m.cdSec} s časovače`,
+      m.burn && `+${m.burn} hoření`,
+      m.poison && `+${m.poison} jedu`,
+      m.bleed && `+${m.bleed} krvácení`,
+      m.shock && `+${m.shock} šoku`,
+      m.multi && `+${m.multi} opakování`,
+      m.lifesteal && 'upíří léčení',
+    ].filter(Boolean);
     if (parts.length) bonuses.push(`Lektvary: ${parts.join(', ')}`);
   }
 
@@ -362,7 +392,7 @@ export function computeItem(ctx: FortContext, idx: number): EffItem | null {
 
   dmg = Math.round(dmg * (1 + dmgPct));
   let cooldown: number | null = null;
-  if (def.cooldown) cooldown = Math.max(MIN_COOLDOWN, def.cooldown / Math.max(0.5, 1 + cdPct));
+  if (def.cooldown) cooldown = Math.max(MIN_COOLDOWN, def.cooldown / Math.max(0.5, 1 + cdPct) - cdSec);
 
   return {
     idx,
@@ -375,6 +405,10 @@ export function computeItem(ctx: FortContext, idx: number): EffItem | null {
     burn: Math.round(burn),
     poison: Math.round(poison),
     regen: Math.round(regen),
+    bleed: Math.round(bleed),
+    shock: Math.round(shock),
+    lifesteal,
+    charges: def.charges ?? null,
     slow,
     haste,
     charge,

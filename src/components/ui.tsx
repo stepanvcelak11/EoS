@@ -243,6 +243,23 @@ export function describeLines(def: ItemDef, star: Star, eff?: EffItem | null): {
       STAR: ['crown', 'Použijte na předmět ★★: povýší ho rovnou na ★★★'],
       BREW: ['vial_red', `Použijte na předmět s časovačem: ${v} náhodná trvalá vylepšení (poškození, krit., štít, léčení nebo rychlost – podle toho, co předmět umí)`],
       MIRROR: ['grow', `Na trhu vyberte předmět a stiskněte „Zkopírovat“: ${v} další nabídky se změní na jeho kopie (snazší slučování)`],
+      BLEED: ['bleed', `Použijte na předmět s časovačem: trvale +${v} krvácení (každý další zásah nepřítele bolí víc)`],
+      SHOCK: ['shock', `Použijte na předmět s časovačem: trvale +${v} šoku`],
+      BURN: ['burn', `Použijte na předmět s časovačem: trvale +${v} hoření`],
+      POISON: ['poison', `Použijte na předmět s časovačem: trvale +${v} jedu`],
+      MULTI: ['multi', `Použijte na předmět s časovačem: trvale +${v} opakovaný výstřel`],
+      CDSEC: ['clock', `Použijte na předmět s časovačem: trvale o ${v} s rychlejší`],
+      LIFESTEAL: ['heal', 'Esence: předmět natrvalo léčí 50 % poškození, které způsobí'],
+      COPY: ['grow', 'Použijte na předmět: do batohu získáte jeho kopii ★'],
+      MORPH: ['trigger', 'Použijte na předmět: promění se v náhodný předmět stejné vzácnosti (hvězdy zůstanou)'],
+      PLATING: ['gold', 'Použijte na předmět: zdvojnásobí jeho prodejní cenu'],
+      APPEAR: ['luck', 'Použijte na předmět: bude se v obchodě objevovat mnohem častěji'],
+      GOLD: ['gold', `Použijte: +${v} zlata`],
+      XP: ['xp', `Použijte: +${v} zkušeností`],
+      MAXHP: ['heart', `Použijte: trvale +${v} max. životů`],
+      INCOME: ['gold', `Použijte: trvale +${v} zl. každý den`],
+      LEVEL: ['xp', 'Použijte: okamžitě o úroveň výš'],
+      LUCK: ['luck', `Použijte: trvale +${v} % štěstí`],
       VOUCHER: ['coin', 'Vyměňte za libovolné zboží na trhu: vyberte nabídku a stiskněte „Za směnku“'],
     };
     const [icon, text] = T[def.potion.kind];
@@ -277,6 +294,16 @@ export function describeLines(def: ItemDef, star: Star, eff?: EffItem | null): {
       case 'POISON': {
         const r = val(a.v * F, eff?.poison);
         out.push({ icon: 'poison', text: `Jed ${fmt(r.v)} na nepřítele (každou sekundu, přes štít)`, boosted: r.boosted });
+        break;
+      }
+      case 'BLEED': {
+        const r = val(a.v * F, eff?.bleed);
+        out.push({ icon: 'bleed', text: `Krvácení ${fmt(r.v)}: každý další zásah vašich předmětů způsobí nepříteli o tolik víc poškození (sčítá se)`, boosted: r.boosted });
+        break;
+      }
+      case 'SHOCK': {
+        const r = val(a.v * F, eff?.shock);
+        out.push({ icon: 'shock', text: `Šok ${fmt(r.v)} na nepřítele (poškození každou sekundu, slábne o 1)`, boosted: r.boosted });
         break;
       }
       case 'REGEN': {
@@ -420,6 +447,9 @@ export function describeLines(def: ItemDef, star: Star, eff?: EffItem | null): {
       case 'GAIN_DMG':
         out.push({ icon: 'dmg', text: `Po každé bitvě v pevnosti trvale +${fmt(p.v * F)} k poškození` });
         break;
+      case 'LIFESTEAL':
+        out.push({ icon: 'heal', text: 'Upíří léčení: vyléčí 50 % poškození, které způsobí' });
+        break;
       case 'GLOBAL_DMG_PCT':
         out.push({ icon: 'dmg', text: `Všechny útočící předměty v pevnosti +${fmt(p.v * P)} % poškození` });
         break;
@@ -430,6 +460,11 @@ export function describeLines(def: ItemDef, star: Star, eff?: EffItem | null): {
     if (eff.startRegen > 0 && !full.passives.some((p) => p.k === 'START_REGEN')) out.push({ icon: 'regen', text: `Na začátku boje: Regenerace ${eff.startRegen}`, boosted: true });
     if (eff.furnaceBurn > 0) out.push({ icon: 'burn', text: `Každý výstřel +${eff.furnaceBurn} Hoření`, boosted: true });
     if (eff.crit > 0 && !full.passives.some((p) => p.k === 'CRIT')) out.push({ icon: 'crit', text: `${fmt(eff.crit * 100)} % šance na kritický zásah`, boosted: true });
+    if (eff.bleed > 0 && !full.actions.some((a) => a.k === 'BLEED')) out.push({ icon: 'bleed', text: `Krvácení ${eff.bleed} na nepřítele při každém výstřelu`, boosted: true });
+    if (eff.shock > 0 && !full.actions.some((a) => a.k === 'SHOCK')) out.push({ icon: 'shock', text: `Šok ${eff.shock} na nepřítele při každém výstřelu`, boosted: true });
+    if (eff.burn > 0 && !full.actions.some((a) => a.k === 'BURN')) out.push({ icon: 'burn', text: `Hoření ${eff.burn} na nepřítele při každém výstřelu`, boosted: true });
+    if (eff.poison > 0 && !full.actions.some((a) => a.k === 'POISON')) out.push({ icon: 'poison', text: `Jed ${eff.poison} na nepřítele při každém výstřelu`, boosted: true });
+    if (eff.lifesteal > 0 && !full.passives.some((p) => p.k === 'LIFESTEAL')) out.push({ icon: 'heal', text: 'Upíří léčení: vyléčí 50 % způsobeného poškození', boosted: true });
     if (eff.supportCrit > 0) out.push({ icon: 'crit', text: `${fmt(eff.supportCrit * 100)} % šance na dvojnásobný ${full.actions.some((a) => a.k === 'SHIELD') ? 'štít' : 'účinek léčení'}`, boosted: true });
     if (eff.multi > 0 && !full.passives.some((p) => p.k === 'MULTI')) out.push({ icon: 'multi', text: `${fmt(eff.multi * 100)} % šance vystřelit znovu`, boosted: true });
   }

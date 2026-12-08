@@ -8,7 +8,7 @@ export const COMBAT_DT = 1 / 20;
 export const OVERTIME_AT = 30;
 export const TIME_LIMIT = 60;
 
-export type FxKind = 'DMG' | 'SHIELD' | 'HEAL' | 'BURN' | 'POISON' | 'REGEN' | 'SLOW' | 'HASTE' | 'CHARGE' | 'TRIGGER' | 'GROW' | 'CLEANSE';
+export type FxKind = 'DMG' | 'SHIELD' | 'HEAL' | 'BURN' | 'POISON' | 'BLEED' | 'SHOCK' | 'REGEN' | 'SLOW' | 'HASTE' | 'CHARGE' | 'TRIGGER' | 'GROW' | 'CLEANSE';
 
 export interface CombatEvent {
   t: number;
@@ -25,7 +25,7 @@ export interface CombatEvent {
 export interface TickEvent {
   t: number;
   side: 0 | 1; // strana, která utrpěla / získala
-  kind: 'BURN' | 'POISON' | 'REGEN' | 'OVERTIME';
+  kind: 'BURN' | 'POISON' | 'SHOCK' | 'REGEN' | 'OVERTIME';
   amount: number;
 }
 
@@ -47,6 +47,10 @@ export interface SideState {
   shield: number;
   burn: number;
   poison: number;
+  /** krvácení: každý zásah předmětem způsobí tolik poškození navíc */
+  bleed: number;
+  /** šok: poškození za sekundu, slábne o 1 */
+  shock: number;
   regen: number;
   items: LiveItem[];
   byIdx: Map<number, LiveItem>;
@@ -54,6 +58,7 @@ export interface SideState {
   /** kdo přispěl k hoření/jedu na této straně (pro přehled poškození) */
   burnBy: Map<LiveItem, number>;
   poisonBy: Map<LiveItem, number>;
+  shockBy: Map<LiveItem, number>;
 }
 
 function credit(by: Map<LiveItem, number>, amount: number): void {
@@ -104,12 +109,15 @@ export class Combat {
       shield: 0,
       burn: 0,
       poison: 0,
+      bleed: 0,
+      shock: 0,
       regen: 0,
       items,
       byIdx: new Map(items.map((i) => [i.eff.idx, i])),
       dealt: 0,
       burnBy: new Map(),
       poisonBy: new Map(),
+      shockBy: new Map(),
     };
   }
 
@@ -133,6 +141,7 @@ export class Combat {
     let dealtNow = 0;
     let absorbedNow = 0;
     let crit = false;
+    if (e.charges !== null && it.fires >= e.charges) return; // došly náboje
     it.fires++;
     it.flash = 1;
     for (const a of e.def.actions) {
@@ -143,6 +152,7 @@ export class Combat {
             amount *= 2;
             crit = true;
           }
+          amount += foe.bleed; // krvácení: každý zásah bolí víc
           const [hp, ab] = this.hurt(foe, amount);
           dealtNow += hp + ab;
           absorbedNow += ab;
@@ -236,6 +246,27 @@ export class Combat {
       }
     }
     if (e.furnaceBurn && !kinds.includes('DMG')) foe.burn += e.furnaceBurn;
+    // stavy z lektvarů a vlastností, které nejsou mezi akcemi předmětu
+    if (e.burn > 0 && !kinds.includes('BURN')) {
+      foe.burn += e.burn;
+      foe.burnBy.set(it, (foe.burnBy.get(it) ?? 0) + e.burn);
+      kinds.push('BURN');
+    }
+    if (e.poison > 0 && !kinds.includes('POISON')) {
+      foe.poison += e.poison;
+      foe.poisonBy.set(it, (foe.poisonBy.get(it) ?? 0) + e.poison);
+      kinds.push('POISON');
+    }
+    if (e.bleed > 0) {
+      foe.bleed += e.bleed;
+      kinds.push('BLEED');
+    }
+    if (e.shock > 0) {
+      foe.shock += e.shock;
+      foe.shockBy.set(it, (foe.shockBy.get(it) ?? 0) + e.shock);
+      kinds.push('SHOCK');
+    }
+    if (e.lifesteal > 0 && dealtNow > 0 && me.hp > 0) me.hp = Math.min(me.maxHp, me.hp + Math.round(dealtNow * e.lifesteal));
     it.dealt += dealtNow;
     me.dealt += dealtNow;
     this.bestHit = si === 0 ? Math.max(this.bestHit, dealtNow) : this.bestHit;
@@ -302,6 +333,14 @@ export class Combat {
           this.sides[(1 - si) as 0 | 1].dealt += s.poison;
           credit(s.poisonBy, s.poison);
           this.ticks.push({ t: this.t, side: si, kind: 'POISON', amount: s.poison });
+        }
+        if (s.shock > 0) {
+          const amount = s.shock;
+          const [hp, ab] = this.hurt(s, amount);
+          this.sides[(1 - si) as 0 | 1].dealt += hp + ab;
+          credit(s.shockBy, hp + ab);
+          this.ticks.push({ t: this.t, side: si, kind: 'SHOCK', amount });
+          s.shock = Math.max(0, s.shock - 1);
         }
         if (s.regen > 0 && s.hp > 0) {
           const before = s.hp;

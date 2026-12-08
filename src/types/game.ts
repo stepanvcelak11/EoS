@@ -20,7 +20,9 @@ export type ActionKind =
   | 'GROW' // trvale (v boji) zvýší vlastní poškození
   | 'GROW_ADJ' // trvale zvýší poškození sousedů
   | 'CLEANSE' // odstraní vlastní hoření a jed
-  | 'BASH'; // poškození = v % aktuálního vlastního štítu
+  | 'BASH' // poškození = v % aktuálního vlastního štítu
+  | 'BLEED' // krvácení: každý zásah předmětu způsobí nepříteli +v poškození navíc
+  | 'SHOCK'; // šok: v poškození za sekundu, každou sekundu slábne o 1
 
 export interface ItemAction {
   k: ActionKind;
@@ -32,6 +34,7 @@ export type Resource = 'FOOD' | 'WOOD' | 'STONE' | 'GOLD';
 export type Cost = Partial<Record<Resource, number>>;
 
 export type PassiveKind =
+  | 'LIFESTEAL' // předmět léčí 50 % poškození, které způsobí
   | 'GATHER' // +v suroviny res za každého osadníka na ní (funguje i z batohu)
   | 'VILLAGERS' // +v osadníků navíc, dokud předmět vlastníte
   | 'ADJ_DMG' // sousední předměty +poškození
@@ -90,6 +93,8 @@ export interface ItemDef {
   upgrades?: Partial<Record<2 | 3, StarUpgrade>>;
   /** spotřební lektvar / esence (nebojuje, použije se na předmět) */
   potion?: PotionDef;
+  /** předmět může vystřelit jen tolikrát za boj (náboje) */
+  charges?: number;
 }
 
 export interface StarUpgrade {
@@ -113,11 +118,21 @@ export interface ItemMods {
   shield?: number;
   heal?: number;
   cd?: number; // % rychlejší
+  cdSec?: number; // o kolik sekund kratší časovač
+  burn?: number;
+  poison?: number;
+  bleed?: number;
+  shock?: number;
+  multi?: number; // opakované výstřely navíc
+  lifesteal?: boolean;
   /** předmět se počítá i k tomuto národu (Pečeť spojenectví) */
   nation?: string;
 }
 
-export type PotionKind = 'DMG' | 'CRIT' | 'SHIELD' | 'HEAL' | 'CD' | 'SEAL' | 'LUCKY' | 'REROLLS' | 'STAR' | 'VOUCHER' | 'BREW' | 'MIRROR';
+export type PotionKind = 'DMG' | 'CRIT' | 'SHIELD' | 'HEAL' | 'CD' | 'SEAL' | 'LUCKY' | 'REROLLS' | 'STAR' | 'VOUCHER' | 'BREW' | 'MIRROR'
+  | 'BLEED' | 'SHOCK' | 'BURN' | 'POISON' | 'MULTI' | 'CDSEC' | 'LIFESTEAL' // vylepšení předmětu
+  | 'COPY' | 'MORPH' | 'PLATING' | 'APPEAR' // práce s předmětem
+  | 'GOLD' | 'XP' | 'MAXHP' | 'INCOME' | 'LEVEL' | 'LUCK'; // okamžitý zisk
 export interface PotionDef {
   kind: PotionKind;
   v: number;
@@ -330,6 +345,8 @@ export interface RunState {
   lucky?: 'COPIES' | 'RARE' | 'NATION' | 'SINGLE' | 'POTIONS' | 'SALE' | 'TAG' | null;
   /** výsada Slučování už použita */
   mergeUsed?: boolean;
+  /** předměty, které se díky Lektvaru přízně objevují v obchodě častěji */
+  favored?: string[];
   /** trvalé denní bonusy od návštěvníků; přehození se sčítají (nevyužitá zůstávají) */
   perDay?: { xp: number; rerolls: number; gold: number };
   /** porazil boss během výpravy */

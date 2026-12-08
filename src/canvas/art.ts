@@ -1251,6 +1251,25 @@ const UI_ARTS: Record<string, (c: Ctx) => void> = {
     poly(c, [32, 14, 46, 19, 44, 34, 32, 48], '#5d6f88', false);
   },
   burn: (c) => flame(c, 32, 58, 2.3),
+  bleed: (c) => {
+    // kapka krve
+    c.beginPath();
+    c.moveTo(32, 8);
+    c.bezierCurveTo(44, 26, 50, 34, 50, 42);
+    c.bezierCurveTo(50, 53, 42, 58, 32, 58);
+    c.bezierCurveTo(22, 58, 14, 53, 14, 42);
+    c.bezierCurveTo(14, 34, 20, 26, 32, 8);
+    c.closePath();
+    c.fillStyle = '#b3202a';
+    c.fill();
+    c.strokeStyle = OUT;
+    c.lineWidth = 3;
+    c.stroke();
+    circle(c, 25, 42, 4, 'rgba(255,255,255,0.55)', false);
+  },
+  shock: (c) => {
+    poly(c, [36, 6, 14, 36, 30, 36, 24, 58, 50, 24, 34, 24, 42, 6], '#ffd84a');
+  },
   poison: (c) => {
     poly(c, [32, 6, 48, 34, 44, 50, 32, 58, 20, 50, 16, 34], '#5fbf3f');
     poly(c, [32, 6, 32, 58, 20, 50, 16, 34], '#86d96a', false);
@@ -1611,6 +1630,81 @@ const ARTS_EXTRA: Record<string, (c: Ctx) => void> = {
     line(c, 25, 34.5, 39, 34.5, '#7a4a25', 1.6);
     circle(c, 40, 50, 2, '#ffd08a', false);
     circle(c, 26, 48, 1.6, '#ffd08a', false);
+  },
+  vial_blood: (c) => {
+    vial(c, '#8e1620');
+    circle(c, 32, 46, 4, '#e04a55', false);
+  },
+  vial_shock: (c) => {
+    vial(c, '#2b3a66');
+    poly(c, [34, 36, 26, 46, 31, 46, 28, 54, 38, 43, 33, 43, 36, 36], '#ffd84a');
+  },
+  vial_fire: (c) => {
+    vial(c, '#d9541e', false);
+    flame(c, 32, 54, 0.7);
+  },
+  vial_venom: (c) => {
+    vial(c, '#3f7d2a', false);
+    circle(c, 28, 48, 2.5, '#b7f08a', false);
+    circle(c, 36, 44, 2, '#b7f08a', false);
+  },
+  vial_phantom: (c) => {
+    vial(c, '#9fb3d9');
+    circle(c, 28, 44, 5, 'rgba(255,255,255,0.7)', false);
+    circle(c, 36, 44, 5, 'rgba(255,255,255,0.45)', false);
+  },
+  vial_time: (c) => {
+    vial(c, '#3d8fd1');
+    circle(c, 32, 44, 7, '#f4f1e8');
+    line(c, 32, 44, 32, 39, '#1c1917', 1.6);
+    line(c, 32, 44, 36, 46, '#1c1917', 1.6);
+  },
+  vial_vampire: (c) => {
+    vial(c, '#5a1020');
+    poly(c, [24, 40, 32, 46, 40, 40, 36, 50, 32, 47, 28, 50], '#e8e2d8');
+  },
+  vial_mirror: (c) => {
+    vial(c, '#b9c8d8', false);
+    rect(c, 26, 40, 12, 12, '#e8f2fb');
+    line(c, 28, 50, 36, 42, '#8fa6bd', 1.5);
+  },
+  vial_morph: (c) => {
+    vial(c, '#8b5fbf');
+    circle(c, 29, 44, 3, '#f2b632', false);
+    circle(c, 36, 47, 3, '#5fbf5a', false);
+  },
+  plating: (c) => {
+    coinStack(c, 32, 50, 3);
+    star5(c, 44, 20, 7, '#fff3c4');
+  },
+  vial_appear: (c) => {
+    vial(c, '#e58fb5');
+    circle(c, 32, 45, 5, '#ffffff', false);
+    circle(c, 32, 45, 2.2, '#1c1917', false);
+  },
+  vial_gold: (c) => {
+    vial(c, '#f2b632');
+    circle(c, 32, 45, 5, '#fff3c4');
+  },
+  vial_xp: (c) => {
+    vial(c, '#4aa3df');
+    star5(c, 32, 45, 6, '#fff3c4');
+  },
+  vial_health: (c) => {
+    vial(c, '#d94a4a');
+    poly(c, [32, 52, 25, 44, 26, 39, 30, 38, 32, 41, 34, 38, 38, 39, 39, 44], '#ffd0d0');
+  },
+  vial_income: (c) => {
+    vial(c, '#c9962a', false);
+    coinStack(c, 32, 54, 2);
+  },
+  vial_level: (c) => {
+    vial(c, '#2f6fb5');
+    poly(c, [32, 36, 40, 46, 35, 46, 35, 52, 29, 52, 29, 46, 24, 46], '#fff3c4');
+  },
+  vial_luck: (c) => {
+    vial(c, '#3fae4a', false);
+    clover(c, 32, 46, 0.6);
   },
   vial_red: (c) => {
     vial(c, '#c0392b');

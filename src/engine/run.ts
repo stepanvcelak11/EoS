@@ -265,6 +265,7 @@ function biasWeight(state: RunState, def: ItemDef): number {
   // kopie vlastněných předmětů (usnadňuje slučování)
   const owned = [...state.slots.map((s) => s.item), ...state.stash].some((x) => x?.itemId === def.id && x.star < 3);
   if (owned) w += 0.4;
+  if (state.favored?.includes(def.id)) w += 3;
   return w;
 }
 
@@ -361,7 +362,7 @@ function maybeLucky(state: RunState, rng: Rng, chancePct: number): { shop: ShopO
       if (!single) break;
       out.push(offerOf(single));
     } else if (kind === 'POTIONS') {
-      const pool = POTIONS.filter((p) => p.potion!.kind !== 'STAR' || state.level >= 6);
+      const pool = POTIONS.filter((p) => (p.potion!.kind !== 'STAR' || state.level >= 6) && (p.potion!.kind !== 'LEVEL' || state.level >= 4));
       const p = rng.weighted(pool, (d) => (d.potion!.kind === 'STAR' ? 0.3 : 1));
       out.push({ uid: uid('o'), itemId: p.id, price: p.potion!.price, frozen: false, sold: false });
     } else if (kind === 'TAG') {
@@ -403,8 +404,9 @@ export function rollShop(state: RunState, rng: Rng): ShopOffer[] {
 /** Občas jedna nabídka obchodu je lektvar nebo esence (od 2. dne) */
 function addPotion(state: RunState, out: ShopOffer[], rng: Rng): ShopOffer[] {
   if (state.day < 2 || out.some((o) => ITEM_MAP[o.itemId].potion) || rng.next() > 0.35) return out;
-  const pool = POTIONS.filter((p) => p.potion!.kind !== 'STAR' || state.level >= 6);
-  const p = rng.weighted(pool, (d) => (d.potion!.kind === 'STAR' ? 0.4 : d.potion!.kind === 'VOUCHER' || d.potion!.kind === 'MIRROR' ? 0.5 : d.potion!.kind === 'SEAL' ? 1.2 : 1));
+  const pool = POTIONS.filter((p) => (p.potion!.kind !== 'STAR' || state.level >= 6) && (p.potion!.kind !== 'LEVEL' || state.level >= 4));
+  const RW: Record<string, number> = { BRONZE: 1, SILVER: 0.7, GOLD: 0.4, DIAMOND: 0.2 };
+  const p = rng.weighted(pool, (d) => (d.potion!.kind === 'STAR' ? 0.4 : d.potion!.kind === 'SEAL' ? 1.2 : RW[d.rarity] ?? 1));
   const idx = out.map((o, i) => (o.frozen ? -1 : i)).filter((i) => i >= 0).pop();
   if (idx === undefined) return out;
   const next = [...out];
@@ -709,7 +711,7 @@ export function moveItem(state: RunState, from: Loc, to: Loc): ActionResult {
 /** Lektvary, které se nepoužívají na předmět */
 export function potionNeedsTarget(def: ItemDef): boolean {
   const k = def.potion?.kind;
-  return k !== 'LUCKY' && k !== 'REROLLS' && k !== 'VOUCHER' && k !== 'MIRROR';
+  return !['LUCKY', 'REROLLS', 'VOUCHER', 'MIRROR', 'GOLD', 'XP', 'MAXHP', 'INCOME', 'LEVEL', 'LUCK'].includes(k ?? '');
 }
 
 /** Ověří, zda lze lektvar použít na daný předmět (vrací důvod, proč ne) */
@@ -729,6 +731,17 @@ export function potionBlock(state: RunState, potion: ItemDef, target: OwnedItem)
       return td.cooldown ? null : 'Tento lektvar zrychlí jen předmět s časovačem.';
     case 'BREW':
       return td.cooldown ? null : 'Pálenku použijte na předmět s časovačem.';
+    case 'BLEED':
+    case 'SHOCK':
+    case 'BURN':
+    case 'POISON':
+    case 'MULTI':
+    case 'CDSEC':
+      return td.cooldown ? null : 'Tento lektvar posílí jen předmět s časovačem.';
+    case 'LIFESTEAL':
+      return has('DMG') ? (target.mods?.lifesteal ? 'Předmět už upíří léčení má.' : null) : 'Upíří esenci použijte na útočící předmět.';
+    case 'MORPH':
+      return ITEMS.some((d) => d.rarity === td.rarity && d.id !== target.itemId) ? null : 'Není v co proměnit.';
     case 'SEAL':
       if (!NATION_MAP[state.nationId]) return 'Není vůdčí národ.';
       return ITEM_NATION[target.itemId] === state.nationId || target.mods?.nation === state.nationId ? 'Předmět už k vašemu národu patří.' : null;
@@ -753,7 +766,29 @@ export function usePotion(state: RunState, from: Loc, to?: Loc): ActionResult {
     setAt(next, from, null);
     if (k === 'LUCKY') next.luckyRerolls = (next.luckyRerolls ?? 0) + v;
     if (k === 'REROLLS') next.freeRerollsLeft += v;
-    return { state: next, ok: true, sound: 'levelup', message: k === 'LUCKY' ? `Příští ${v} přehození budou šťastná!` : `+${v} přehození zdarma.` };
+    if (k === 'GOLD') next.gold += v;
+    if (k === 'XP') {
+      next.xp += v;
+      applyLevel(next);
+    }
+    if (k === 'MAXHP') next.bonusMaxHp += v;
+    if (k === 'INCOME') next.perDay = { xp: next.perDay?.xp ?? 0, rerolls: next.perDay?.rerolls ?? 0, gold: (next.perDay?.gold ?? 0) + v };
+    if (k === 'LEVEL') {
+      next.xp = Math.max(next.xp, levelXp(next.level + 1));
+      applyLevel(next);
+    }
+    if (k === 'LUCK') next.luck = (next.luck ?? 0) + v;
+    const msgs: Record<string, string> = {
+      LUCKY: `Příští ${v} přehození budou šťastná!`,
+      REROLLS: `+${v} přehození zdarma.`,
+      GOLD: `+${v} zlata.`,
+      XP: `+${v} zkušeností.`,
+      MAXHP: `+${v} max. životů.`,
+      INCOME: `Každý den +${v} zl.`,
+      LEVEL: `Úroveň ${next.level}!`,
+      LUCK: `+${v} % štěstí.`,
+    };
+    return { state: next, ok: true, sound: 'levelup', message: msgs[k] };
   }
   const t = to && getAt(next, to);
   if (!to || !t) return fail(state, 'Přetáhněte lektvar na předmět, který má vylepšit.');
@@ -767,6 +802,22 @@ export function usePotion(state: RunState, from: Loc, to?: Loc): ActionResult {
   if (k === 'HEAL') m.heal = (m.heal ?? 0) + v;
   if (k === 'CD') m.cd = (m.cd ?? 0) + v;
   if (k === 'SEAL') m.nation = state.nationId;
+  if (k === 'BLEED') m.bleed = (m.bleed ?? 0) + v;
+  if (k === 'SHOCK') m.shock = (m.shock ?? 0) + v;
+  if (k === 'BURN') m.burn = (m.burn ?? 0) + v;
+  if (k === 'POISON') m.poison = (m.poison ?? 0) + v;
+  if (k === 'MULTI') m.multi = (m.multi ?? 0) + v;
+  if (k === 'CDSEC') m.cdSec = Math.round(((m.cdSec ?? 0) + v) * 10) / 10;
+  if (k === 'LIFESTEAL') m.lifesteal = true;
+  if (k === 'PLATING') item = { ...item, sellBonus: item.sellBonus + sellValue(t) };
+  if (k === 'MORPH') {
+    const td = ITEM_MAP[t.itemId];
+    const pool = ITEMS.filter((d) => d.rarity === td.rarity && d.id !== t.itemId && itemAllowed(state, d));
+    const pick = (pool.length ? pool : ITEMS.filter((d) => d.rarity === td.rarity && d.id !== t.itemId))[Math.abs(hashUid(p.uid)) % Math.max(1, pool.length)];
+    item = { ...item, itemId: pick.id, mods: undefined };
+  }
+  if (k === 'APPEAR') next.favored = [...new Set([...(next.favored ?? []), t.itemId])];
+  if (k === 'COPY') next.stash[firstFreeStash(next)] = newOwned(t.itemId, 1);
   if (k === 'STAR') item = { ...item, star: 3 };
   const brewed: string[] = [];
   if (k === 'BREW') {
@@ -788,7 +839,7 @@ export function usePotion(state: RunState, from: Loc, to?: Loc): ActionResult {
   const star = resolveFusions(next);
   const name = ITEM_MAP[t.itemId].name;
   const msg =
-    k === 'SEAL' ? `${name}: nyní patří i k národu ${NATION_MAP[state.nationId]?.name}.` : k === 'STAR' ? `${name}: povýšení na ★★★!` : k === 'BREW' ? `${name}: pálenka přidala ${brewed.join(' a ')}.` : `${name}: vylepšení (${pd.name}).`;
+    k === 'SEAL' ? `${name}: nyní patří i k národu ${NATION_MAP[state.nationId]?.name}.` : k === 'STAR' ? `${name}: povýšení na ★★★!` : k === 'BREW' ? `${name}: pálenka přidala ${brewed.join(' a ')}.` : k === 'MORPH' ? `${name} se proměnil v: ${ITEM_MAP[item.itemId].name}.` : k === 'COPY' ? `Kopie: ${name} je v batohu.` : k === 'APPEAR' ? `${name} se teď bude objevovat častěji.` : k === 'PLATING' ? `${name}: prodejní cena zdvojnásobena.` : `${name}: vylepšení (${pd.name}).`;
   return { state: next, ok: true, sound: star || k === 'STAR' ? 'fusion' : 'levelup', fusedStar: star, message: msg };
 }
 
