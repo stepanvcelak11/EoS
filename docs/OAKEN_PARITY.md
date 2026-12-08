@@ -17,7 +17,7 @@ Zdroje (stažené ve scratchpadu): oaken.tools `game-data.js` (předměty, lektv
 - [x] Návštěvníci se 2 možnostmi (dilema), 3 s výsadou Hostinec (GATHERING)
 - [x] Požehnání (King Midas)
 - [x] Výsady: MERGE, TREASURE, TURTLE, CHOSEN, STOCK, LUCKY…
-- [x] Věž 3 × 4, celá otevřená od začátku
+- [x] Věž 2 × 3 (6 pozic), celá otevřená od začátku
 - [x] Neomezený batoh; předměty „na začátku dne“ fungují z batohu
 - [x] Neomezené úrovně; životy rostou s úrovní
 - [x] Předměty, které trvale rostou (permanently gain)
@@ -46,7 +46,7 @@ Hráč chce i rozložení obrazovky jako v Oaken Tower (vzhled/kresby zůstávaj
 
 ## Audit podle screenshotů originálu (prosinec) – co ještě chybí
 Postup: rozdíly hledám sám ze screenshotů, wiki a dat originálu, hráč je nemusí hlásit.
-1. [ ] Věž originálu je 2 sloupce × 3 řady (6 pozic), u nás 3 × 4 (12) – čeká na rozhodnutí hráče
+1. [x] Věž 2 × 3 (6 pozic) jako v originále; jednota národa 2/4/6; základní životy sníženy (boje 12–20 s)
 2. [x] Obchod: zmrazení celého obchodu jedním tlačítkem (kostka ledu), ne zámky u každého předmětu
 3. [x] (štítky; tlačítka zůstávají větší kvůli dotyku) Obchod: malá tlačítka vpravo dole (přehodit s cenou, zmrazit, úroveň); nad předmětem štítky sady (národ, typ)
 4. [ ] Inventář: zvláštní „Pouch“ (měšec) na lektvary nad inventářem; tlačítko Typy (seřadit)  – inventář volná plocha HOTOVO
@@ -64,17 +64,17 @@ Postup: rozdíly hledám sám ze screenshotů, wiki a dat originálu, hráč je 
 
 ## Připomínky hráče (8. 12.) – pořadí práce
 A. Rychlé úpravy obchodu
- - [ ] A1 pryč tlačítko „+4 zkušenosti“ (v originále není), zůstane jen Úroveň
- - [ ] A2 pryč tlačítka „i“ všude
- - [ ] A3 pryč sloupec s názvy pater (Věž/Ochoz/Hradby/Přízemí) vlevo u věže
- - [ ] A4 statistiky věže (životy, síla, bonusy) pod věž
- - [ ] A5 tržiště se nesmí posouvat (vše se vejde), osada větší
- - [ ] A6 bez truhly za úroveň – truhla jen za sloučení (jako v originále)
- - [ ] A7 otevření truhly bez automatického detailu předmětu (detail jen po klepnutí)
- - [ ] A8 žádné zvláštní pozice ve věži od začátku (jen když si je hráč vybere)
+ - [x] A1 pryč tlačítko „+4 zkušenosti“ (v originále není), zůstane jen Úroveň
+ - [x] A2 pryč tlačítka „i“ všude
+ - [x] A3 pryč sloupec s názvy pater (Věž/Ochoz/Hradby/Přízemí) vlevo u věže
+ - [x] A4 statistiky věže (životy, síla, bonusy) pod věž
+ - [x] A5 tržiště se nesmí posouvat (vše se vejde), osada větší
+ - [x] A6 bez truhly za úroveň – truhla jen za sloučení (jako v originále)
+ - [x] A7 otevření truhly bez automatického detailu předmětu (detail jen po klepnutí)
+ - [x] A8 žádné zvláštní pozice ve věži od začátku (jen když si je hráč vybere)
  - [ ] A9 vysvětlit, kdo z čeho těží podle umístění (sousedé, řada, sloupec) – šipky/zvýraznění
- - [ ] A10 potvrzení „Do boje?“ bez otravných varování (prázdné pozice v 1. kole)
- - [ ] A11 tlačítko „Do menu“ (bez ukončení výpravy)
+ - [x] A10 potvrzení „Do boje?“ bez otravných varování (prázdné pozice v 1. kole)
+ - [x] A11 tlačítko „Do menu“ (bez ukončení výpravy)
  - [ ] A12 nic není nakřivo ani kostrbaté (zarovnání, cedule bez natočení)
 B. Boj
  - [ ] B1 postavy v boji = předměty, které hráč vlastní (stejné ikony)
