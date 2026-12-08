@@ -953,6 +953,18 @@ export function toggleFreeze(state: RunState, offerUid: string): RunState {
   return { ...state, shop: state.shop.map((o) => (o.uid === offerUid && !o.sold ? { ...o, frozen: !o.frozen } : o)) };
 }
 
+/** Zmrazí celý obchod (jako kostka ledu v Oaken Tower); když už je zmrazený, rozmrazí ho */
+export function freezeShop(state: RunState): RunState {
+  const open = state.shop.filter((o) => !o.sold);
+  const all = open.length > 0 && open.every((o) => o.frozen);
+  return { ...state, shop: state.shop.map((o) => (o.sold ? o : { ...o, frozen: !all })) };
+}
+
+export function shopFrozen(state: RunState): boolean {
+  const open = state.shop.filter((o) => !o.sold);
+  return open.length > 0 && open.every((o) => o.frozen);
+}
+
 function applyLevel(state: RunState): void {
   const lvl = levelForXp(state.xp);
   while (state.level < lvl) {

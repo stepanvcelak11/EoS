@@ -53,6 +53,7 @@ canvas { touch-action: none; display: block; }
   .btn-stone:hover:not(:disabled) { filter: brightness(1.15); }
   .btn-red { @apply btn text-amber-50; background: linear-gradient(180deg, #dc2626, #991b1b); }
   .btn-green { @apply btn text-amber-50; background: linear-gradient(180deg, #16a34a, #166534); }
+  .btn-blue { @apply btn text-sky-50; background: linear-gradient(180deg, #38bdf8, #0369a1); }
   .title-font { font-family: 'Palatino Linotype', Palatino, Georgia, serif; letter-spacing: 0.02em; }
   .ink-text { text-shadow: 0 1px 0 rgba(255,255,255,0.4); }
   .gold-text { color: #fbbf24; text-shadow: 0 2px 0 #292524, 0 0 12px rgba(251,191,36,0.4); }

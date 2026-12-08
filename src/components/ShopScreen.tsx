@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ITEM_MAP, RARITY_COLOR, RARITY_LABEL, SLOT_INFO } from '../data/items';
+import { ITEM_MAP, ITEM_NATION, NEUTRAL_SETS, RARITY_COLOR, RARITY_LABEL, SLOT_INFO, TAG_LABEL } from '../data/items';
 import { NATION_MAP } from '../data/nations';
 import { ENCOUNTER_DAYS, PERK_MAP } from '../data/choices';
 import { DAILY_MODS, RANKS } from '../data/modes';
@@ -46,6 +46,8 @@ import {
   sellItem,
   sellValue,
   toggleFreeze,
+  freezeShop,
+  shopFrozen,
   unlockedSlots,
   wouldFuse,
   xpToNext,
@@ -168,7 +170,7 @@ export default function ShopScreen({ run, onOpenSettings, onRunChange, onStartBa
   const offerPx = shortL
     ? Math.max(34, Math.min(80, Math.floor((marketW - 30) / 7) - 8, shopAreaH - 140))
     : land
-    ? Math.max(36, Math.min(124, Math.floor((marketW - 40) / 4) - 26, Math.floor((shopAreaH - 120) / 2) - 34))
+    ? Math.max(36, Math.min(124, Math.floor((marketW - 40) / 4) - 26, Math.floor((shopAreaH - 150) / 2) - 48))
     : Math.max(44, Math.min(66, Math.floor((Math.min(vw, 640) - 20) / 7) - 6));
 
   const toast = useCallback((text: string, kind: Toast['kind'] = 'ok') => {
@@ -871,7 +873,17 @@ export default function ShopScreen({ run, onOpenSettings, onRunChange, onStartBa
                     />
                   </div>
                 )}
-                {!o.sold && (
+                {land && !o.sold && (
+                  <div className="order-first mb-0.5 flex max-w-full flex-wrap justify-center gap-0.5 text-[9px] font-bold leading-3" style={{ maxWidth: offerPx + 20 }}>
+                    {[NATION_MAP[ITEM_NATION[def.id]]?.name ?? NEUTRAL_SETS[ITEM_NATION[def.id]]?.name, def.tags[0] && TAG_LABEL[def.tags[0]]].filter(Boolean).map((t) => (
+                      <span key={t} className="truncate rounded px-1 text-amber-100/85" style={{ background: 'rgba(28,25,23,0.55)' }}>
+                        {t}
+                      </span>
+                    ))}
+                  </div>
+                )}
+                {land && o.frozen && !o.sold && <div className="pointer-events-none absolute inset-x-0 top-3 z-10 rounded-lg" style={{ height: offerPx + 6, background: 'linear-gradient(160deg, rgba(186,230,253,0.35), rgba(56,189,248,0.18))', border: '2px solid rgba(186,230,253,0.8)' }} />}
+                {!o.sold && !land && (
                   <button
                     className="absolute -right-1 -top-1 rounded-full p-0.5"
                     style={{ background: o.frozen ? '#38bdf8' : 'rgba(28,25,23,0.8)', border: '1.5px solid #1c1917', color: o.frozen ? '#0c4a6e' : '#e7e5e4' }}
@@ -884,9 +896,11 @@ export default function ShopScreen({ run, onOpenSettings, onRunChange, onStartBa
                     <UiIcon name={o.frozen ? 'lock' : 'unlock'} size={12} />
                   </button>
                 )}
+{!o.sold && (
                 <div className={`mt-0.5 flex flex-wrap justify-center gap-x-1 font-bold leading-tight ${land && !shortL ? 'text-[13px]' : 'text-[10px]'}`} style={{ color: afford ? '#fde68a' : '#a8a29e', maxWidth: offerPx + 16, textShadow: '0 1px 2px #000' }}>
                   {o.free ? <span className="rounded bg-emerald-500 px-1 text-[10px] font-bold text-white">ZDARMA</span> : <CostView cost={offerCost(o)} size={land && !shortL ? 15 : 11} have={run} />}
                 </div>
+)}
                 {!land && (
                   <div className="truncate text-[9px] leading-tight" style={{ maxWidth: offerPx + 6, color: RARITY_COLOR[def.rarity] }}>
                     {def.name}
@@ -937,6 +951,17 @@ export default function ShopScreen({ run, onOpenSettings, onRunChange, onStartBa
               disabled={run.level >= 10 || run.gold < XP_COST}
               onClick={() => apply(buyXp(run), true)}
               title={`Koupit ${XP_GAIN} zkušenosti za ${XP_COST} zlaté`}
+            />
+            <ActBtn
+              cls={shopFrozen(run) ? 'btn-blue' : 'btn-stone'}
+              icon={<span>❄</span>}
+              label={shopFrozen(run) ? 'Rozmrazit' : 'Zmrazit'}
+              cost={shopFrozen(run) ? 'zboží zůstane' : 'podrží zboží'}
+              onClick={() => {
+                sound.play('click');
+                onRunChange(freezeShop(run));
+              }}
+              title="Zmrazí celý obchod – zboží zůstane i na další den (přehození ho zruší)"
             />
             {lvlCost !== null && (
               <ActBtn
