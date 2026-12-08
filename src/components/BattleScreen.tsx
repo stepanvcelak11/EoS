@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { BattleScene, SCENE_H, SCENE_W } from '../canvas/battleScene';
+import { BattleScene, battleFocus } from '../canvas/battleScene';
 import { ITEM_MAP } from '../data/items';
 import { NATION_MAP } from '../data/nations';
 import { COMBAT_DT, Combat, OVERTIME_AT, type SideState } from '../engine/combat';
@@ -36,7 +36,8 @@ export default function BattleScreen({ run, onFinish }: Props) {
   useEffect(() => {
     const cv = canvasRef.current;
     if (!cv) return;
-    const scene = new BattleScene(seed, [pColor, eColor]);
+    const r0 = cv.getBoundingClientRect();
+    const scene = new BattleScene(seed, [pColor, eColor], r0.height > r0.width * 1.1 ? 'portrait' : 'landscape');
     const ctx = cv.getContext('2d')!;
     let raf = 0;
     let last = performance.now();
@@ -80,10 +81,10 @@ export default function BattleScreen({ run, onFinish }: Props) {
         cv.width = Math.max(1, Math.round(r.width * dpr));
         cv.height = Math.max(1, Math.round(r.height * dpr));
       }
-      const fit = Math.min(r.width / SCENE_W, r.height / SCENE_H);
-      const scale = r.height > r.width ? Math.min((r.width / SCENE_W) * 1.35, r.height / SCENE_H) : fit * 1.08;
-      const ox = (r.width - SCENE_W * scale) / 2;
-      const oy = (r.height - SCENE_H * scale) / 2;
+      const f = battleFocus();
+      const scale = Math.min(r.width / f.w, r.height / f.h);
+      const ox = (r.width - f.w * scale) / 2 - f.x * scale;
+      const oy = (r.height - f.h * scale) / 2 - f.y * scale;
       ctx.setTransform(dpr * scale, 0, 0, dpr * scale, dpr * ox, dpr * oy);
       scene.render(ctx, combat, (now - t0) / 1000, scale * dpr);
       ui += dt;

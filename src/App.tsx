@@ -7,7 +7,7 @@ import StartScreen from './components/StartScreen';
 import VictoryModal, { type EndKind } from './components/VictoryModal';
 import { Art, Modal } from './components/ui';
 import { generateOpponent, snapshotGhost } from './engine/ai';
-import { applyBattleResult, beginDay, chooseOption, createRun, enterEndless, type BattleOutcome } from './engine/run';
+import { applyBattleResult, beginDay, cancelChoice, chooseOption, createRun, enterEndless, type BattleOutcome } from './engine/run';
 import { sound } from './engine/soundEngine';
 import { addGhost, defaultStats, loadGhosts, loadMuted, loadRun, loadRunBackup, loadStats, loadTutorialSeen, saveMuted, saveRun, saveStats, saveTutorialSeen } from './storage/db';
 import type { GhostSnapshot, GlobalStats, HallOfFameEntry, RunState } from './types/game';
@@ -175,6 +175,7 @@ export default function App() {
             if (res.sound) sound.play(res.sound);
             setRun(res.state);
           }}
+          onCancel={() => setRun(cancelChoice(run))}
         />
       )}
 

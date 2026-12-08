@@ -316,6 +316,101 @@ const BLUE = '#2c5aa0';
 const GREEN = '#2f7d32';
 
 const ARTS: Record<string, (c: Ctx) => void> = {
+
+  // ---------------- suroviny a osada ----------------
+  food: (c) => {
+    // snop obilí a bochník
+    for (let i = -3; i <= 3; i++) line(c, 30 + i * 1.5, 50, 26 + i * 4, 14, '#c9a227', 2);
+    for (let i = -3; i <= 3; i++) poly(c, [24 + i * 4, 18, 26 + i * 4, 8, 29 + i * 4, 18, 26 + i * 4, 22], '#e9c46a');
+    poly(c, [20, 34, 40, 34, 38, 39, 22, 39], '#8a5a2b');
+    c.beginPath();
+    c.ellipse(44, 50, 14, 9, 0, 0, Math.PI * 2);
+    c.fillStyle = '#c98b3c';
+    c.fill();
+    c.lineWidth = 1.6;
+    c.strokeStyle = OUT;
+    c.stroke();
+    line(c, 38, 46, 42, 52, '#f1d39a', 1.6);
+    line(c, 44, 45, 48, 51, '#f1d39a', 1.6);
+  },
+  wood: (c) => {
+    const log = (x: number, y: number) => {
+      poly(c, [x - 18, y - 6, x + 10, y - 6, x + 10, y + 6, x - 18, y + 6], '#8b5a2b');
+      line(c, x - 14, y - 2, x + 4, y - 2, '#6b4423', 1);
+      c.beginPath();
+      c.ellipse(x + 10, y, 5, 6, 0, 0, Math.PI * 2);
+      c.fillStyle = '#e0b878';
+      c.fill();
+      c.lineWidth = 1.4;
+      c.strokeStyle = OUT;
+      c.stroke();
+      circle(c, x + 10, y, 1.6, '#a07040', false);
+    };
+    log(30, 50);
+    log(42, 50);
+    log(36, 38);
+    log(30, 26);
+  },
+  stone: (c) => {
+    poly(c, [10, 52, 18, 36, 32, 32, 38, 44, 34, 56, 16, 58], '#9aa0a6');
+    poly(c, [18, 36, 32, 32, 26, 44], '#c3c8cd', false);
+    poly(c, [30, 54, 36, 34, 50, 28, 58, 42, 54, 56], '#868c93');
+    poly(c, [36, 34, 50, 28, 46, 40], '#b3b9bf', false);
+    poly(c, [22, 32, 28, 18, 42, 14, 46, 26, 36, 32], '#a6acb2');
+    poly(c, [28, 18, 42, 14, 36, 24], '#d0d4d8', false);
+  },
+  villager: (c) => {
+    soldier(c, 30, 30, '#8a6a43', 'cap');
+    // koš na zádech
+    poly(c, [40, 30, 52, 30, 50, 46, 42, 46], '#c49a5a');
+    line(c, 41, 36, 51, 36, '#8a5a2b', 1);
+    line(c, 42, 41, 50, 41, '#8a5a2b', 1);
+  },
+  mill: (c) => {
+    isoBlock(c, 32, 60, 12, 26, 12, '#e6dccb');
+    poly(c, [20, 28, 32, 16, 44, 28, 32, 34], '#b5562f');
+    const cx = 32;
+    const cy = 22;
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2 + 0.4;
+      const x2 = cx + Math.cos(a) * 24;
+      const y2 = cy + Math.sin(a) * 24;
+      line(c, cx, cy, x2, y2, '#6b4423', 2);
+      const nx = -Math.sin(a) * 5;
+      const ny = Math.cos(a) * 5;
+      poly(c, [cx + Math.cos(a) * 8, cy + Math.sin(a) * 8, x2, y2, x2 + nx, y2 + ny, cx + Math.cos(a) * 8 + nx, cy + Math.sin(a) * 8 + ny], '#f3ead3');
+    }
+    circle(c, cx, cy, 3, '#6b4423');
+  },
+  lumber: (c) => {
+    ARTS.wood(c);
+    line(c, 14, 50, 44, 12, '#8a5a2b', 3);
+    poly(c, [38, 8, 52, 14, 48, 24, 40, 18], '#aab2bd');
+  },
+  quarry: (c) => {
+    ARTS.stone(c);
+    line(c, 46, 58, 22, 14, '#8a5a2b', 3);
+    poly(c, [10, 20, 24, 10, 36, 14, 24, 18], '#7d8794');
+  },
+  goldmine: (c) => {
+    poly(c, [8, 58, 20, 22, 44, 22, 56, 58], '#7a6a58');
+    poly(c, [22, 58, 26, 36, 38, 36, 42, 58], '#2b2420');
+    line(c, 24, 36, 40, 36, '#8a5a2b', 3);
+    gem(c, 18, 52, 6, '#f2b632');
+    gem(c, 46, 50, 7, '#f2b632');
+    gem(c, 32, 54, 5, '#ffd43b');
+  },
+  house: (c) => {
+    isoBlock(c, 30, 58, 16, 16, 14, '#e6dccb');
+    gableRoof(c, 30, 42, 16, 14, 12, '#b5562f');
+    poly(c, [36, 56, 36, 46, 41, 43.5, 41, 53.5], '#6b4423');
+    line(c, 20, 36, 20, 28, '#6b6b6b', 3);
+  },
+  town_center: (c) => {
+    isoBlock(c, 30, 60, 22, 18, 20, '#d8cdb8');
+    gableRoof(c, 30, 42, 22, 20, 14, '#2c5aa0');
+    flagOn(c, 31, 26, 14, '#f2c94c');
+  },
   pitchfork: (c) => {
     soldier(c, 28, 30, '#8a6a43', 'cap');
     line(c, 44, 58, 44, 10, '#8a6a43', 2.4);

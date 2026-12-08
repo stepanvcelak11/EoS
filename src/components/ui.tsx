@@ -297,6 +297,15 @@ export function describeLines(def: ItemDef, star: Star, eff?: EffItem | null): {
       case 'DAY_GOLD':
         out.push({ icon: 'gold', text: `Na začátku dne: +${fmt(p.v * F)} zlata (i z batohu)` });
         break;
+      case 'GATHER': {
+        const nm = { FOOD: 'jídla', WOOD: 'dřeva', STONE: 'kamene', GOLD: 'zlata' }[p.res ?? 'FOOD'];
+        const icon = { FOOD: 'food', WOOD: 'wood', STONE: 'stone', GOLD: 'gold' }[p.res ?? 'FOOD'];
+        out.push({ icon, text: `Každý osadník na ${nm} vytěží denně +${fmt(p.v * F)} navíc (i z batohu)` });
+        break;
+      }
+      case 'VILLAGERS':
+        out.push({ icon: 'villager', text: `+${fmt(p.v * F)} osadníků navíc, dokud předmět vlastníte (i z batohu)` });
+        break;
       case 'DAY_XP':
         out.push({ icon: 'xp', text: `Na začátku dne: +${fmt(p.v * F)} zkušeností (i z batohu)` });
         break;

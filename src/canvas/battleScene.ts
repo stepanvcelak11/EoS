@@ -45,10 +45,24 @@ function noise2(rng: Rng): (x: number, y: number) => number {
 }
 
 // pozice pevností v mřížce
-const FORT_POS: [number, number][] = [
-  [3.2, 7.2],
-  [12.6, 3.0],
-];
+const LAYOUTS = {
+  landscape: [
+    [3.2, 7.2],
+    [12.6, 3.0],
+  ],
+  portrait: [
+    [11.6, 9.0],
+    [4.0, 2.6],
+  ],
+} as const;
+export type BattleLayout = keyof typeof LAYOUTS;
+let LAYOUT: BattleLayout = 'landscape';
+let FORT_POS: [number, number][] = LAYOUTS.landscape.map((p) => [...p] as [number, number]);
+
+export function setBattleLayout(l: BattleLayout): void {
+  LAYOUT = l;
+  FORT_POS = LAYOUTS[l].map((p) => [...p] as [number, number]);
+}
 
 function genTerrain(seed: number): Tile[] {
   const rng = new Rng(seed);
@@ -59,7 +73,10 @@ function genTerrain(seed: number): Tile[] {
   for (let gy = 0; gy < GH; gy++) {
     for (let gx = 0; gx < GW; gx++) {
       // vzdálenost od úhlopříčky mezi pevnostmi (řeka teče "napříč" bojištěm)
-      const sx = gx - gy * (GW / GH) * 0.62 - 4.4 + Math.sin(gy * 0.8 + riverOff) * 0.9;
+      const sx =
+        LAYOUT === 'landscape'
+          ? gx - gy * (GW / GH) * 0.62 - 4.4 + Math.sin(gy * 0.8 + riverOff) * 0.9
+          : (gx + gy - 13.6) * 0.72 + Math.sin((gx - gy) * 0.7 + riverOff) * 0.9;
       const d = Math.abs(sx);
       let h = 0.6 + Math.min(d, 4) * 0.35 + (n1(gx / 3, gy / 3) - 0.5) * 2.2;
       const edge = Math.min(gx, gy, GW - 1 - gx, GH - 1 - gy);
@@ -335,13 +352,24 @@ export function emplacement(side: 0 | 1, idx: number): { x: number; y: number } 
   const floor = Math.floor(idx / 4);
   const col = idx % 4;
   // přední hradby – podél strany obrácené k nepříteli
-  const along = (col - 1.5) * 0.55;
+  const along = (col - 1.5) * 0.68;
   const out = 1.15 + 0.12;
   let g: [number, number];
   if (side === 0) g = [gx + out - floor * 0.55, gy + along];
   else g = [gx + along, gy + out - floor * 0.55];
   const p = iso(g[0], g[1], 2);
   return { x: p.x, y: p.y - 18 - floor * 14 };
+}
+
+/** Výřez kamery – oblast mezi oběma pevnostmi */
+export function battleFocus(): { x: number; y: number; w: number; h: number } {
+  const a = fortCenter(0);
+  const b = fortCenter(1);
+  const x0 = Math.min(a.x, b.x) - 95;
+  const x1 = Math.max(a.x, b.x) + 95;
+  const y0 = Math.min(a.y, b.y) - 75;
+  const y1 = Math.max(a.y, b.y) + 70;
+  return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
 }
 
 export function fortCenter(side: 0 | 1): { x: number; y: number } {
@@ -383,7 +411,9 @@ export class BattleScene {
   constructor(
     seed: number,
     private colors: [string, string],
+    layout: BattleLayout = 'landscape',
   ) {
+    setBattleLayout(layout);
     this.tiles = genTerrain(seed);
     this.water = this.tiles.filter((t) => t.kind === 'WATER');
   }
@@ -480,7 +510,7 @@ export class BattleScene {
   render(c: Ctx, cb: Combat, realTime: number, scale: number): void {
     this.now = realTime;
     this.ingest(cb);
-    const want = Math.min(2.5, Math.max(1, Math.round(scale * 2) / 2));
+    const want = Math.min(3.5, Math.max(1, Math.round(scale * 2) / 2));
     if (!this.terrain || this.terrainScale !== want) this.buildTerrain(want);
     // obloha/pozadí
     const g = c.createLinearGradient(0, 0, 0, SCENE_H);
@@ -574,7 +604,7 @@ export class BattleScene {
       const p = emplacement(side, it.eff.idx);
       const fl = this.emplacementFlash.get(`${side}_${it.eff.idx}`);
       const k = fl !== undefined ? Math.max(0, 1 - (this.now - fl) / 0.35) : 0;
-      const size = 26 + k * 8;
+      const size = 34 + k * 10;
       c.save();
       c.fillStyle = 'rgba(0,0,0,0.25)';
       c.beginPath();
@@ -593,12 +623,12 @@ export class BattleScene {
         c.strokeStyle = 'rgba(28,25,23,0.7)';
         c.lineWidth = 4;
         c.beginPath();
-        c.arc(p.x, p.y + 13, 5, 0, Math.PI * 2);
+        c.arc(p.x, p.y + 18, 5, 0, Math.PI * 2);
         c.stroke();
         c.strokeStyle = side === 0 ? '#ffd43b' : '#ff8a8a';
         c.lineWidth = 2.5;
         c.beginPath();
-        c.arc(p.x, p.y + 13, 5, -Math.PI / 2, -Math.PI / 2 + frac * Math.PI * 2);
+        c.arc(p.x, p.y + 18, 5, -Math.PI / 2, -Math.PI / 2 + frac * Math.PI * 2);
         c.stroke();
       }
     }

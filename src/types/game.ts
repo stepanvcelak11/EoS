@@ -27,7 +27,12 @@ export interface ItemAction {
   tag?: Tag; // filtr pro TRIGGER_ADJ
 }
 
+export type Resource = 'FOOD' | 'WOOD' | 'STONE' | 'GOLD';
+export type Cost = Partial<Record<Resource, number>>;
+
 export type PassiveKind =
+  | 'GATHER' // +v suroviny res za každého osadníka na ní (funguje i z batohu)
+  | 'VILLAGERS' // +v osadníků navíc, dokud předmět vlastníte
   | 'ADJ_DMG' // sousední předměty +poškození
   | 'ADJ_TAG_DMG' // sousední předměty se štítkem +poškození
   | 'ADJ_CD' // sousední předměty rychlejší o v %
@@ -52,6 +57,7 @@ export interface ItemPassive {
   k: PassiveKind;
   v: number;
   tag?: Tag;
+  res?: Resource;
 }
 
 export interface ItemDef {
@@ -64,6 +70,7 @@ export interface ItemDef {
   passives: ItemPassive[];
   art: string; // klíč vlastní ikony
   flavor: string;
+  chest?: Rarity; // truhla z metropole – otevřením vyberete 1 ze 3 předmětů
 }
 
 export interface OwnedItem {
@@ -209,6 +216,9 @@ export interface RunState {
   nationId: string;
   day: number;
   gold: number;
+  res: { FOOD: number; WOOD: number; STONE: number };
+  villagers: number; // najatí osadníci
+  work: { WOOD: number; STONE: number; GOLD: number }; // zbytek sbírá jídlo
   xp: number;
   level: number;
   wins: number;
@@ -223,7 +233,7 @@ export interface RunState {
   rerollCount: number;
   freeRerollsLeft: number;
   perks: string[];
-  pendingChoice: { kind: 'PERK' | 'ENCOUNTER' | 'SHIPMENT'; options: string[] } | null;
+  pendingChoice: { kind: 'PERK' | 'ENCOUNTER' | 'SHIPMENT' | 'CHEST'; options: string[]; chestUid?: string } | null;
   queuedShipments: number;
   history: BattleSummary[];
   phase: 'SHOP' | 'BATTLE' | 'ENDED';

@@ -20,11 +20,14 @@ export function HelpContent() {
       <Row icon="trophy" title="Cíl">
         Vyhrajte <b>10 bitev</b> dřív, než přijdete o všech 10 srdcí. Každý den nakupujete a stavíte pevnost, pak ji pošlete do boje proti jiné výpravě. Prohra stojí 1 srdce (dny 1–3), 2 srdce (dny 4–7), později 3. Po 10 vítězstvích můžete pokračovat v nekonečném tažení s bossy.
       </Row>
-      <Row icon="gold" title="Tržiště a zlato">
-        Každý den dostanete zlato (10 + úroveň + bonusy). Předměty stojí 3 / 6 / 10 / 16 podle vzácnosti. <b>Přehození</b> nabídky stojí 1 zl., zámkem si nabídku podržíte na další den. Nevyužité zlato se přenáší.
+      <Row icon="villager" title="Osada a suroviny">
+        Ekonomika stojí na <b>osadnících</b>. Před každým bojem určíte, kolik jich těží <b>jídlo, dřevo, kámen a zlato</b> – suroviny přibudou po boji. Další osadníky najmete za jídlo. Hospodářské stavby (statek, mlýn, dřevorubecký tábor, kamenolom, důl, domy, radnice) zvyšují těžbu nebo přidávají osadníky, a fungují i z batohu.
+      </Row>
+      <Row icon="gold" title="Tržiště a ceny">
+        Na trhu je 7 nabídek. Vojáci se platí hlavně jídlem, stavby a opevnění dřevem a kamenem, děla, lodě a jízda i zlatem. Chybějící suroviny se doplatí zlatem (1 zl. za 2 suroviny) – za zlato jde koupit vše, jen dráž. <b>Přehození</b> nabídky stojí 1 zl., zámkem si nabídku podržíte na další den. Metropole posílá denně 3 zl. + úroveň.
       </Row>
       <Row icon="xp" title="Úroveň a věky">
-        Za 4 zlaté koupíte 4 zkušenosti, každý den navíc +2. Vyšší úroveň odemyká další místa v pevnosti, vzácnější zboží, více životů pevnosti a přináší <b>zásilku z metropole</b> – výběr ze tří posil. Úrovně procházejí věky od Věku objevů po Císařský věk.
+        Za 4 zlaté koupíte 4 zkušenosti (každý den navíc +2), nebo tlačítkem <b>Úr.</b> rovnou postoupíte. Každá úroveň dá víc životů pevnosti, +1 zl. denně, často nové místo v pevnosti, vzácnější zboží a <b>truhlu</b> do batohu (otevřete = výběr 1 ze 3 předmětů, nebo ji prodejte). Liché úrovně přinášejí i <b>zásilku z metropole</b>. Úrovně procházejí věky od Věku objevů po Císařský věk.
       </Row>
       <Row icon="chest" title="Batoh">
         Koupené předměty jdou do batohu (nebo rovnou na hradby). V batohu nebojují, ale můžete je kdykoli přesouvat. Předměty se zlatem či zkušenostmi „za den“ fungují i z batohu.

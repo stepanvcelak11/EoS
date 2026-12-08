@@ -107,6 +107,15 @@ export const ITEMS: ItemDef[] = [
   I({ id: 'fire_dance', name: 'Ohnivý tanec', rarity: 'GOLD', tags: ['MYSTIC'], cooldown: 3, actions: [{ k: 'BURN', v: 6 }], passives: [{ k: 'MULTI', v: 15 }], art: 'flame', flavor: 'Plameny tančí s bubny.' }),
   I({ id: 'sun_temple', name: 'Chrám slunce', rarity: 'DIAMOND', tags: ['MYSTIC', 'FORT'], cooldown: 6, actions: [{ k: 'BURN', v: 16 }, { k: 'REGEN', v: 5 }], passives: [], art: 'sun', flavor: 'Slunce spaluje nepřátele a hřeje věrné.' }),
 
+  // ---------------- Hospodářské stavby (fungují i z batohu) ----------------
+  I({ id: 'farm', name: 'Statek', rarity: 'BRONZE', tags: ['TRADE'], actions: [], passives: [{ k: 'GATHER', v: 1, res: 'FOOD' }], art: 'food', flavor: 'Pole a stáda pro rostoucí osadu.' }),
+  I({ id: 'lumber_camp', name: 'Dřevorubecký tábor', rarity: 'BRONZE', tags: ['TRADE'], actions: [], passives: [{ k: 'GATHER', v: 1, res: 'WOOD' }], art: 'lumber', flavor: 'Sekery nikdy nezahálejí.' }),
+  I({ id: 'quarry', name: 'Kamenolom', rarity: 'BRONZE', tags: ['TRADE'], actions: [], passives: [{ k: 'GATHER', v: 1, res: 'STONE' }], art: 'quarry', flavor: 'Kámen na hradby i mosty.' }),
+  I({ id: 'house', name: 'Dům osadníků', rarity: 'BRONZE', tags: ['TRADE'], actions: [], passives: [{ k: 'VILLAGERS', v: 1 }], art: 'house', flavor: 'Nová rodina, nové ruce k práci.' }),
+  I({ id: 'mill', name: 'Větrný mlýn', rarity: 'SILVER', tags: ['TRADE'], actions: [], passives: [{ k: 'GATHER', v: 2, res: 'FOOD' }], art: 'mill', flavor: 'Mouka pro celou armádu.' }),
+  I({ id: 'gold_mine', name: 'Zlatý důl', rarity: 'SILVER', tags: ['TRADE'], actions: [], passives: [{ k: 'GATHER', v: 1, res: 'GOLD' }], art: 'goldmine', flavor: 'Žíla, o které se šeptá v přístavech.' }),
+  I({ id: 'town_center', name: 'Radnice', rarity: 'GOLD', tags: ['TRADE'], actions: [], passives: [{ k: 'VILLAGERS', v: 3 }, { k: 'DAY_GOLD', v: 2 }], art: 'town_center', flavor: 'Srdce kolonie.' }),
+
   // ---------------- Podpora (bez štítku) ----------------
   I({ id: 'regimental_flag', name: 'Plukovní prapor', rarity: 'BRONZE', tags: [], actions: [], passives: [{ k: 'ADJ_DMG', v: 3 }], art: 'flag', flavor: 'Za praporem až do pekel.' }),
   I({ id: 'war_drum', name: 'Válečný buben', rarity: 'SILVER', tags: [], actions: [], passives: [{ k: 'ADJ_CD', v: 15 }], art: 'drum', flavor: 'Rytmus pochodu.' }),
@@ -116,7 +125,44 @@ export const ITEMS: ItemDef[] = [
   I({ id: 'home_city_banner', name: 'Korouhev metropole', rarity: 'DIAMOND', tags: [], actions: [], passives: [{ k: 'GLOBAL_DMG_PCT', v: 12 }, { k: 'MAXHP', v: 100 }], art: 'crown', flavor: 'Celá říše stojí za vámi.' }),
 ];
 
-export const ITEM_MAP: Record<string, ItemDef> = Object.fromEntries(ITEMS.map((i) => [i.id, i]));
+/** Rozdělení ceny předmětu do surovin podle typu (v „jednotkách“; 1 zlatý = 2 jednotky) */
+const COST_SPLIT: [Tag | 'NONE', Partial<Record<'FOOD' | 'WOOD' | 'STONE' | 'GOLD', number>>][] = [
+  ['FORT', { STONE: 0.6, WOOD: 0.4 }],
+  ['ARTILLERY', { WOOD: 0.5, GOLD: 0.5 }],
+  ['NAVAL', { WOOD: 0.7, GOLD: 0.3 }],
+  ['CAVALRY', { FOOD: 0.6, GOLD: 0.4 }],
+  ['INFANTRY', { FOOD: 0.6, WOOD: 0.4 }],
+  ['MYSTIC', { FOOD: 0.7, WOOD: 0.3 }],
+  ['TRADE', { WOOD: 0.6, STONE: 0.4 }],
+  ['NONE', { WOOD: 0.5, GOLD: 0.5 }],
+];
+export const GOLD_UNITS = 2;
+
+export function itemCostRes(def: ItemDef): Partial<Record<'FOOD' | 'WOOD' | 'STONE' | 'GOLD', number>> {
+  const units = RARITY_COST[def.rarity] * 3;
+  const split = (COST_SPLIT.find(([t]) => t !== 'NONE' && def.tags.includes(t)) ?? COST_SPLIT[COST_SPLIT.length - 1])[1];
+  const out: Partial<Record<'FOOD' | 'WOOD' | 'STONE' | 'GOLD', number>> = {};
+  for (const [r, w] of Object.entries(split) as ['FOOD' | 'WOOD' | 'STONE' | 'GOLD', number][]) {
+    const u = units * w;
+    out[r] = r === 'GOLD' ? Math.max(1, Math.round(u / GOLD_UNITS)) : Math.max(1, Math.round(u));
+  }
+  return out;
+}
+
+/** Truhly z metropole (nejsou v obchodě; získáte je za každou novou úroveň) */
+export const CHESTS: ItemDef[] = (['BRONZE', 'SILVER', 'GOLD', 'DIAMOND'] as Rarity[]).map((r) => ({
+  id: `chest_${r.toLowerCase()}`,
+  name: `${RARITY_LABEL[r].replace(/ý$/, 'á')} truhla`,
+  rarity: r,
+  tags: [],
+  actions: [],
+  passives: [],
+  art: 'chest',
+  flavor: 'Zásilka z metropole. Otevřete ji a vyberte si 1 ze 3 předmětů – nebo ji prodejte za plnou cenu.',
+  chest: r,
+}));
+
+export const ITEM_MAP: Record<string, ItemDef> = Object.fromEntries([...ITEMS, ...CHESTS].map((i) => [i.id, i]));
 
 /** Násobek hodnot podle hvězd */
 export function starMult(star: number, kind: 'flat' | 'pct' | 'dur'): number {

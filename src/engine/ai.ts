@@ -13,6 +13,12 @@ import {
   chooseOption,
   createRun,
   firstFreeStash,
+  hireCost,
+  hireVillager,
+  offerCost,
+  payPlan,
+  totalVillagers,
+  openChest,
   maxHpOf,
   playerSetup,
   reroll,
@@ -26,7 +32,7 @@ const RARITY_VAL: Record<string, number> = { BRONZE: 1, SILVER: 2, GOLD: 3.4, DI
 const STAR_VAL = [0, 1, 2.6, 6];
 
 function isEconOnly(def: ItemDef): boolean {
-  return !def.cooldown && def.passives.every((p) => p.k === 'DAY_GOLD' || p.k === 'DAY_XP');
+  return !def.cooldown && def.passives.every((p) => p.k === 'DAY_GOLD' || p.k === 'DAY_XP' || p.k === 'GATHER' || p.k === 'VILLAGERS');
 }
 
 function itemValue(def: ItemDef, star: number, arche: AIArchetype): number {
@@ -41,7 +47,10 @@ function chooseBest(state: RunState): string {
   let bs = -1;
   for (const id of pc.options) {
     let s = 1;
-    if (pc.kind === 'PERK') {
+    if (pc.kind === 'CHEST') {
+      const def = ITEM_MAP[id];
+      s = itemValueRaw(def) + [...state.slots.map((x) => x.item), ...state.stash].filter((x) => x?.itemId === id && x.star === 1).length * 2;
+    } else if (pc.kind === 'PERK') {
       const p = PERK_MAP[id];
       s = (p.startGold ?? 0) * 0.4 + (p.maxHpFlat ?? 0) * 0.05 + (p.dmgFlat ?? 0) * 2 + (p.startShield ?? 0) * 0.1 + (p.freeItemRarity ? 3 : 0) + 1;
     } else {
@@ -64,9 +73,23 @@ function chooseBest(state: RunState): string {
   return best;
 }
 
+function itemValueRaw(def: ItemDef): number {
+  return RARITY_VAL[def.rarity] * (def.cooldown ? 1.2 : 1);
+}
+
 function resolveChoices(state: RunState): RunState {
   let guard = 0;
-  while (state.pendingChoice && guard++ < 10) state = chooseOption(state, chooseBest(state)).state;
+  while (guard++ < 20) {
+    if (state.pendingChoice) {
+      state = chooseOption(state, chooseBest(state)).state;
+      continue;
+    }
+    const ci = state.stash.findIndex((x) => x && ITEM_MAP[x.itemId].chest);
+    if (ci < 0) break;
+    const r = openChest(state, { area: 'stash', idx: ci });
+    if (!r.ok) break;
+    state = r.state;
+  }
   return state;
 }
 
@@ -111,8 +134,29 @@ function arrange(state: RunState, arche: AIArchetype): RunState {
   return next;
 }
 
+/** Rozdělení osadníků podle stylu armády a zásob */
+function manageVillage(state: RunState, arche: AIArchetype): RunState {
+  // najímání osadníků v první polovině výpravy
+  let g = 0;
+  const cap = 6 + state.day * (1 + arche.econ);
+  while (state.day <= 8 && state.villagers < cap && state.res.FOOD >= hireCost(state) && g++ < 3) state = hireVillager(state).state;
+  const total = totalVillagers(state);
+  const t = arche.tags;
+  const wWood = 0.28 + (t.ARTILLERY ?? 0) * 0.1 + (t.NAVAL ?? 0) * 0.15;
+  const wStone = 0.08 + (t.FORT ?? 0) * 0.25;
+  const wGold = 0.22 + (t.CAVALRY ?? 0) * 0.1 + (t.ARTILLERY ?? 0) * 0.08;
+  const sum = 1 + wWood + wStone + wGold - 0.6;
+  const work = {
+    WOOD: Math.round((total * wWood) / sum),
+    STONE: Math.round((total * wStone) / sum),
+    GOLD: Math.round((total * wGold) / sum),
+  };
+  return { ...state, work };
+}
+
 function shopTurn(state: RunState, arche: AIArchetype, rng: Rng): RunState {
   state = resolveChoices(state);
+  state = manageVillage(state, arche);
   const want = Math.min(10, 1 + Math.floor(state.day * (0.5 + arche.tempo * 0.35)));
   let g = 0;
   while (state.level < want && state.gold >= XP_COST + 2 && g++ < 6) {
@@ -124,9 +168,9 @@ function shopTurn(state: RunState, arche: AIArchetype, rng: Rng): RunState {
     let bestUid: string | null = null;
     let bestScore = 0;
     for (const o of state.shop) {
-      if (o.sold || o.price > state.gold) continue;
+      if (o.sold || !payPlan(state, offerCost(o.itemId))) continue;
       const def = ITEM_MAP[o.itemId];
-      if (isEconOnly(def) && (state.day > 8 || rng.next() > arche.econ)) continue;
+      if (isEconOnly(def) && (state.day > 8 || rng.next() > arche.econ || [...state.slots.map((x) => x.item), ...state.stash].filter((x) => x && isEconOnly(ITEM_MAP[x.itemId])).length >= 4)) continue;
       let s = itemValue(def, 1, arche) / Math.max(1, o.price * 0.25);
       const copies = [...state.slots.map((x) => x.item), ...state.stash].filter((x) => x?.itemId === def.id && x.star === 1).length;
       s += copies * 1.2;
