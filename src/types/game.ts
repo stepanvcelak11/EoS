@@ -1,315 +1,205 @@
-// ============================================================================
-// Empires of Synergy – jediný zdroj pravdy pro všechny datové modely
-// ============================================================================
+// Datové modely hry „Empires of Synergy" – autobattler s pevností, batohem a předměty na časovačích
 
-export type Lane = 'TOP' | 'MID' | 'BOT';
-export type AgeTier = 1 | 2 | 3 | 4; // I: Osada, II: Království, III: Impérium, IV: Zlatý věk
-export type BuildingCategory = 'PRODUCTION' | 'SUPPORT' | 'ECONOMY_DEFENSE';
-export type UnitRole = 'SPEARMAN' | 'ARCHER' | 'CAVALRY' | 'SIEGE' | 'HERO';
-export type StatusType = 'BURN' | 'POISON' | 'BLEED' | 'SHOCK' | 'SHIELD' | 'REGEN';
-export type Rarity = 'COMMON' | 'RARE' | 'EPIC' | 'LEGENDARY';
-export type SynergyTag = 'FIRE' | 'POISON' | 'BLEED' | 'LIGHTNING' | 'MULTICAST' | 'SHIELD' | 'ECONOMY';
-export type SlotType = 'NORMAL' | 'BURN_CRATER' | 'ECHO_SPRING' | 'POISON_SWAMP' | 'HOLY_WELL' | 'GOLD_VEIN';
-export type TerrainFeature = 'FOREST' | 'RIVER' | 'HILL';
-export type Tier = 1 | 2 | 3;
+export type Rarity = 'BRONZE' | 'SILVER' | 'GOLD' | 'DIAMOND';
+export type Tag = 'INFANTRY' | 'CAVALRY' | 'ARTILLERY' | 'FORT' | 'TRADE' | 'NAVAL' | 'MYSTIC';
+export type Star = 1 | 2 | 3;
+export type SlotType = 'NORMAL' | 'POWDER' | 'BASTION' | 'ARSENAL' | 'CHAPEL' | 'TREASURY' | 'BELFRY' | 'FURNACE';
 
-export type TriggerEvent =
-  | 'ON_BATTLE_START'
-  | 'ON_SPAWN'
-  | 'ON_ATTACK'
-  | 'ON_HIT'
-  | 'ON_CRIT'
-  | 'ON_KILL'
-  | 'ON_DEATH'
-  | 'ON_STATUS_APPLIED'; // např. při aplikaci JEDU spustí LÉČENÍ
+/** Akce provedená při výstřelu předmětu. Hodnoty pro 1★/2★/3★ se dopočítají z `v`. */
+export type ActionKind =
+  | 'DMG' // poškození nepřátelské pevnosti
+  | 'SHIELD' // štít vlastní pevnosti
+  | 'HEAL' // okamžité léčení
+  | 'BURN' // hoření na nepřítele
+  | 'POISON' // jed na nepřítele (prochází štítem)
+  | 'REGEN' // regenerace vlastní pevnosti
+  | 'SLOW' // zpomalí náhodný nepřátelský předmět (v = sekundy)
+  | 'HASTE_ADJ' // zrychlí sousední předměty (v = sekundy)
+  | 'CHARGE_ADJ' // posune časovače sousedů (v = sekundy)
+  | 'TRIGGER_ADJ' // okamžitě spustí sousední předměty (volitelně jen se štítkem)
+  | 'GROW' // trvale (v boji) zvýší vlastní poškození
+  | 'GROW_ADJ' // trvale zvýší poškození sousedů
+  | 'CLEANSE'; // odstraní vlastní hoření a jed
 
-export type ActionType =
-  | 'APPLY_STATUS' // přidá stacky Hoření/Jedu/Krvácení/Šoku/Štítu/Regenerace
-  | 'HEAL_NEAREST_ALLY'
-  | 'CHAIN_LIGHTNING' // přeskočí na N cílů
-  | 'AOE_BLAST' // plošné poškození
-  | 'MULTICAST_REPEAT' // okamžitě zopakuje útok
-  | 'REDUCE_COOLDOWN' // zkrátí cooldown mateřské budovy
-  | 'BUFF_ATTACK_SPEED';
-
-export interface StatBonuses {
-  hpPercent?: number;
-  damageFlat?: number;
-  damagePercent?: number;
-  attackSpeedPercent?: number;
-  cooldownReductionPercent?: number;
-  multicastChance?: number; // 0.0 až 1.0+ (hodnoty > 1.0 garantují extra seslání!)
-  startingShield?: number;
-  rangePercent?: number;
-  speedPercent?: number;
-  critChance?: number;
-  lifestealPercent?: number;
+export interface ItemAction {
+  k: ActionKind;
+  v: number;
+  tag?: Tag; // filtr pro TRIGGER_ADJ
 }
 
-export interface TriggerDef {
-  event: TriggerEvent;
-  filterStatus?: StatusType;
-  chance: number; // 0.0 až 1.0
-  action: ActionType;
-  value: number; // stacky, poškození nebo léčení
-  radius?: number;
-  status?: StatusType; // pro APPLY_STATUS – jaký status aplikovat
-  selfTarget?: boolean; // APPLY_STATUS na sebe (Štít, Regenerace)
+export type PassiveKind =
+  | 'ADJ_DMG' // sousední předměty +poškození
+  | 'ADJ_TAG_DMG' // sousední předměty se štítkem +poškození
+  | 'ADJ_CD' // sousední předměty rychlejší o v %
+  | 'ADJ_TAG_CD' // sousední se štítkem rychlejší o v %
+  | 'ADJ_SHIELD' // sousední štítové předměty +štít
+  | 'ADJ_CRIT' // sousední předměty +v % kritického zásahu
+  | 'ABOVE_DMG' // předmět nad tímto +poškození
+  | 'BELOW_SHIELD' // předmět pod tímto +štít
+  | 'TAG_COUNT_DMG' // +v poškození za každý další předmět se štítkem v pevnosti
+  | 'CRIT' // vlastní šance na kritický zásah (%)
+  | 'MULTI' // vlastní šance na opakování (%)
+  | 'MAXHP' // +max. životy pevnosti
+  | 'START_SHIELD' // štít na začátku boje
+  | 'START_REGEN' // regenerace na začátku boje
+  | 'START_HASTE_ALL' // na začátku boje zrychlí všechny předměty (v = sekundy)
+  | 'SHIELD_PER_GOLD' // na začátku boje štít = v × nevyužité zlato
+  | 'DAY_GOLD' // na začátku dne +zlato (funguje i z batohu)
+  | 'DAY_XP' // na začátku dne +zkušenosti (funguje i z batohu)
+  | 'GLOBAL_DMG_PCT'; // všechny předměty v pevnosti +v % poškození
+
+export interface ItemPassive {
+  k: PassiveKind;
+  v: number;
+  tag?: Tag;
 }
 
-export interface Modifier {
-  id: string;
-  sourceName: string; // např. "Kovárna", "Ohnivý kráter", "Elixír jedu"
-  isPermanent: boolean; // zlatý odznak v UI pokud true, zelený pokud false
-  statBonuses?: StatBonuses;
-  triggers?: TriggerDef[];
-  sourceNodeId?: string; // odkud pozičně pochází (pro šipky v inspektoru)
-  sealed?: boolean;
-}
-
-export interface MapNode {
-  id: string;
-  x: number; // normalizované 0..1 souřadnice na plátně království
-  y: number;
-  adjacentNodeIds: string[]; // hrany grafu pro synergie sousedství
-  slotType: SlotType;
-  terrainFeature?: TerrainFeature;
-  unlockOrder: number; // pořadí odemykání (1 = od začátku)
-}
-
-export interface PlacedBuilding {
-  instanceId: string;
-  buildingId: string;
-  nodeId: string;
-  tier: Tier;
-  lane: Lane;
-  permanentModifiers: Modifier[]; // přežije přesun budovy!
-  positionalModifiers: Modifier[]; // dynamicky přepočítávané z uzlu a sousedů
-  goldInvested: number;
-}
-
-// ---------------------------------------------------------------------------
-// Definice obsahu
-// ---------------------------------------------------------------------------
-
-export interface UnitTemplate {
-  name: string;
-  role: UnitRole;
-  hp: number;
-  damage: number;
-  attackSpeed: number; // útoků za sekundu
-  range: number; // px ve světě bitvy
-  speed: number; // px/s
-  count: number; // velikost oddílu
-  projectile?: 'ARROW' | 'BOLT' | 'STONE' | 'ORB';
-  splash?: number; // poloměr plošného poškození
-}
-
-export interface EvolutionDef {
-  name: string;
-  description: string;
-  ownModifiers?: Modifier[]; // vlastní jednotky budovy
-  auraModifiers?: Modifier[]; // dává sousedním budovám
-  extraCount?: number;
-}
-
-export interface StructureTemplate {
-  name: string;
-  hp: number;
-  damage: number;
-  attackSpeed: number;
-  range: number;
-  taunt?: number; // poloměr provokace
-  frontX: number; // vzdálenost od středu bojiště (0 = most, 1 = hrad)
-}
-
-export interface BuildingDef {
+export interface ItemDef {
   id: string;
   name: string;
-  category: BuildingCategory;
   rarity: Rarity;
-  cost: number;
-  tags: SynergyTag[];
-  icon: string;
-  description: string;
-  unit?: UnitTemplate;
-  cooldown?: number; // sekundy mezi vlnami
-  structure?: StructureTemplate;
-  goldPerDay?: [number, number, number];
-  freeRerolls?: [number, number, number];
-  auraTargets?: 'ADJACENT';
-  evolutions: [EvolutionDef, EvolutionDef, EvolutionDef];
-  buildingHp: number;
-  isHero?: boolean;
+  tags: Tag[];
+  cooldown?: number; // sekundy; bez časovače = pasivní předmět
+  actions: ItemAction[];
+  passives: ItemPassive[];
+  art: string; // klíč vlastní ikony
+  flavor: string;
 }
 
-export interface HeroDef {
-  id: string;
-  buildingId: string; // hrdina je umístěn na mapě jako speciální budova
-  name: string;
-  title: string;
-  description: string;
-  abilityName: string;
-  abilityDescription: string;
-  auraName: string;
-  auraDescription: string;
-  unit: UnitTemplate;
-  abilityCooldown: number;
-  color: string;
+export interface OwnedItem {
+  uid: string;
+  itemId: string;
+  star: Star;
+  sellBonus: number; // navýšení prodejní ceny (Pokladnice)
+}
+
+export interface FortSlot {
+  type: SlotType;
+  item: OwnedItem | null;
+}
+
+export interface ShopOffer {
+  uid: string;
+  itemId: string;
+  price: number;
+  frozen: boolean;
+  sold: boolean;
 }
 
 export interface NationDef {
   id: string;
   name: string;
-  motto: string;
+  adjective: string;
+  difficulty: 1 | 2 | 3;
+  difficultyNote: string;
   description: string;
   bonuses: string[];
   color: string;
-  accent: string;
-  globalModifier: Modifier;
-  goldBonus: number;
-  forestBonus?: boolean;
-  smithyMultiplier?: number;
-  auraMultipliers?: Record<string, number>; // zesílení aur konkrétních podpůrných budov
-  terrainAffinity?: { feature: TerrainFeature; name: string; statBonuses?: StatBonuses; triggers?: TriggerDef[] };
-  roleBonuses?: Partial<Record<UnitRole, StatBonuses>>;
-  roleTriggers?: Partial<Record<UnitRole, TriggerDef[]>>;
-  favoredTags: SynergyTag[];
-  difficulty: 1 | 2 | 3; // 1 = snadná, 2 = střední, 3 = těžká
-  difficultyNote: string;
-  prestigeLossMultiplier: number;
-  interest?: boolean; // úroky z ušetřeného zlata (1 zl. za každých 5, max 3)
-}
-
-export type ConsumableEffect =
-  | { kind: 'MODIFIER'; modifier: Omit<Modifier, 'id' | 'isPermanent'> }
-  | { kind: 'TIER_UP' }
-  | { kind: 'SEAL' };
-
-export interface ConsumableDef {
-  id: string;
-  name: string;
-  rarity: Rarity;
-  cost: number;
-  tags: SynergyTag[];
-  icon: string;
-  description: string;
-  effect: ConsumableEffect;
-}
-
-export interface SlotDef {
-  type: SlotType;
-  name: string;
-  description: string;
-  color: string;
-  glow: string;
-  icon: string;
-  modifier?: Omit<Modifier, 'id' | 'isPermanent'>;
-  goldPerDay?: number;
+  flag: string; // klíč vlajky
+  favoredTags: Tag[];
+  bannedTags?: Tag[];
+  tagDmgPct?: Partial<Record<Tag, number>>;
+  tagCdPct?: Partial<Record<Tag, number>>;
+  maxHpPct?: number;
+  maxHpFlat?: number;
+  dayGold?: number;
+  startGold?: number;
+  stashBonus?: number;
+  slotDelta?: number;
+  shieldPct?: number;
+  healPct?: number;
+  burnPct?: number;
+  poisonPct?: number;
+  regenPct?: number;
+  isolatedDmgPct?: number; // předměty bez sousedů
+  adjacencyMult?: number; // násobič pasivních efektů na sousedy
+  interest?: boolean;
+  extraShipmentChoice?: boolean;
+  multiPct?: number;
+  bronzeCdPct?: number;
+  dayXp?: number;
+  lifeLossMult?: number;
+  startLives?: number;
 }
 
 export interface PerkDef {
   id: string;
   name: string;
   description: string;
-  icon: string;
-  globalModifier?: Omit<Modifier, 'id' | 'isPermanent'>;
-  goldBonus?: number;
-  townCenterHp?: number;
-  shopDiscount?: number;
+  art: string;
+  startGold?: number;
+  startXp?: number;
+  maxHpFlat?: number;
+  maxHpPct?: number;
+  freeRerollsPerDay?: number;
+  stashBonus?: number;
+  dmgFlat?: number; // +poškození všem poškozujícím předmětům
+  startRegen?: number;
+  startShield?: number;
+  extraLives?: number;
+  interest?: boolean;
+  shopBonus?: number;
+  freeItemRarity?: Rarity;
+  burnPct?: number;
+  poisonPct?: number;
+  cdPct?: number;
 }
 
 export type EncounterEffect =
-  | { kind: 'ADD_SLOT'; slotType: SlotType; count: number }
-  | { kind: 'PERK'; perkId: string }
-  | { kind: 'FREE_BUILDING'; tier: Tier; rarity: Rarity | 'ANY' }
-  | { kind: 'FREE_CONSUMABLE'; consumableId: string; count: number }
   | { kind: 'GOLD'; amount: number }
-  | { kind: 'UNLOCK_NODE'; count: number }
   | { kind: 'XP'; amount: number }
-  | { kind: 'PRESTIGE'; amount: number };
+  | { kind: 'LIFE'; amount: number }
+  | { kind: 'FREE_ITEM'; rarity: Rarity | 'ANY'; star: Star; tag?: Tag }
+  | { kind: 'ADD_SLOT_TYPE'; slotType: SlotType }
+  | { kind: 'UPGRADE_RANDOM' }
+  | { kind: 'MAXHP'; amount: number }
+  | { kind: 'STASH'; amount: number }
+  | { kind: 'PERK'; perkId: string };
 
-export interface EncounterDef {
+export interface ChoiceDef {
   id: string;
   name: string;
   description: string;
-  icon: string;
-  category: 'SLOT' | 'PERK' | 'BUILDING' | 'CONSUMABLE' | 'ECONOMY';
+  art: string;
   effects: EncounterEffect[];
-  endlessOnly?: boolean;
-  weight: number;
+  minLevel?: number;
+  weight?: number;
 }
 
-export interface AIArchetype {
-  id: string;
+export interface SideSetup {
   name: string;
-  description: string;
   nationId: string;
-  heroId: string;
-  preferredBuildings: { id: string; weight: number }[];
-  preferredConsumables: string[];
-  preferredSlots: SlotType[];
-  laneStrategy: 'SPREAD' | 'FOCUS_MID' | 'FOCUS_TOP_BOT' | 'BALANCED';
+  level: number;
+  maxHp: number;
+  slots: FortSlot[]; // 12 pozic (3 patra × 4)
+  unlocked: number;
+  perks: string[];
+  gold: number;
+  isGhost: boolean;
+  isBoss: boolean;
 }
 
-// ---------------------------------------------------------------------------
-// Stav běhu
-// ---------------------------------------------------------------------------
-
-export type CardKind = 'BUILDING' | 'CONSUMABLE';
-
-export interface ShopCard {
-  uid: string;
-  kind: CardKind;
-  defId: string;
-  price: number;
-  sold?: boolean;
-}
-
-export interface InventoryItem {
-  uid: string;
-  kind: CardKind;
-  defId: string;
-  tier: Tier;
+export interface GhostSnapshot {
+  id: string;
+  day: number;
+  wins: number;
+  nationId: string;
+  level: number;
+  maxHp: number;
+  slots: FortSlot[];
+  unlocked: number;
+  perks: string[];
+  gold: number;
+  label: string;
+  savedAt: number;
 }
 
 export interface BattleSummary {
   day: number;
   won: boolean;
+  draw: boolean;
   opponentName: string;
   damageDealt: number;
-  bestHit: number;
-  duration: number;
-}
-
-export interface KingdomSnapshot {
-  id: string;
-  day: number;
-  nationId: string;
-  heroId: string;
-  placedBuildings: PlacedBuilding[];
-  nodes: MapNode[];
-  activePerks: string[];
-  totalPower: number;
-  label: string;
-  savedAt: number;
-}
-
-export interface OpponentState {
-  name: string;
-  archetypeId: string;
-  isGhost: boolean;
-  isBoss: boolean;
-  nationId: string;
-  heroId: string;
-  nodes: MapNode[];
-  buildings: PlacedBuilding[];
-  activePerks: string[];
-  hpMultiplier: number;
-  damageMultiplier: number;
-  townCenterHp: number;
-  bossModifiers: Modifier[];
-  totalPower: number;
 }
 
 export interface RunState {
@@ -317,55 +207,49 @@ export interface RunState {
   runId: string;
   seed: number;
   nationId: string;
-  heroId: string;
   day: number;
   gold: number;
   xp: number;
-  age: AgeTier;
-  trophies: number;
-  prestige: number;
+  level: number;
+  wins: number;
+  lives: number;
+  maxLivesBonus: number;
+  bonusMaxHp: number;
   endless: boolean;
   victoryShown: boolean;
-  victoryDay: number;
-  nodes: MapNode[];
-  bonusNodes: number;
-  buildings: PlacedBuilding[];
-  shop: ShopCard[];
-  freeRerollsLeft: number;
+  slots: FortSlot[];
+  stash: (OwnedItem | null)[];
+  shop: ShopOffer[];
   rerollCount: number;
-  inventory: InventoryItem[];
-  activePerks: string[];
-  pendingEncounter: string[] | null;
-  encounterDaysDone: number[];
+  freeRerollsLeft: number;
+  perks: string[];
+  pendingChoice: { kind: 'PERK' | 'ENCOUNTER' | 'SHIPMENT'; options: string[] } | null;
+  queuedShipments: number;
   history: BattleSummary[];
   phase: 'SHOP' | 'BATTLE' | 'ENDED';
-  opponent: OpponentState | null;
-  bestHit: number;
-  totalDamage: number;
+  opponent: SideSetup | null;
   bestBattleDamage: number;
-  ended?: 'VICTORY' | 'DEFEAT' | 'EMPEROR';
+  totalDamage: number;
+  ended?: 'VICTORY' | 'DEFEAT';
   lastIncome: number;
 }
 
 export interface HallOfFameEntry {
   runId: string;
   nationId: string;
-  heroId: string;
-  trophies: number;
+  wins: number;
   day: number;
   endedAt: number;
-  result: 'VICTORY' | 'DEFEAT' | 'EMPEROR' | 'ABANDONED';
-  totalPower: number;
+  result: 'VICTORY' | 'DEFEAT' | 'ABANDONED';
+  level: number;
   title: string;
 }
 
 export interface GlobalStats {
   totalRuns: number;
   victories: number;
-  bestEndlessStreak: number;
+  bestWins: number;
   highestBattleDamage: number;
-  bestHit: number;
   nationPlays: Record<string, number>;
-  emperorTitle: boolean;
   hallOfFame: HallOfFameEntry[];
 }

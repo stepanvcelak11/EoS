@@ -1,14 +1,14 @@
 import { useEffect } from 'react';
-import { Crown, Infinity as InfinityIcon, PartyPopper } from 'lucide-react';
-import { HERO_MAP, NATION_MAP } from '../data/nations';
-import type { RunState } from '../types/game';
+import { NATION_MAP } from '../data/nations';
 import { sound } from '../engine/soundEngine';
+import type { RunState } from '../types/game';
+import { Art, UiIcon } from './ui';
 
-export type EndKind = 'VICTORY' | 'DEFEAT' | 'EMPEROR';
+export type EndKind = 'VICTORY' | 'DEFEAT' | 'MILESTONE';
 
 interface Props {
   run: RunState;
-  kind: EndKind | 'MILESTONE';
+  kind: EndKind;
   onEnd: () => void;
   onEndless?: () => void;
 }
@@ -21,8 +21,7 @@ export default function VictoryModal({ run, kind, onEnd, onEndless }: Props) {
   }, [kind]);
   const celebrate = kind !== 'DEFEAT';
   const nation = NATION_MAP[run.nationId];
-  const wins = run.history.filter((h) => h.won).length;
-  const losses = run.history.length - wins;
+  const losses = run.history.filter((h) => !h.won).length;
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center overflow-hidden bg-black/80 p-3">
       {celebrate &&
@@ -30,51 +29,52 @@ export default function VictoryModal({ run, kind, onEnd, onEndless }: Props) {
           <span
             key={i}
             className="confetti rounded-sm"
-            style={{
-              left: `${(i * 37) % 100}%`,
-              background: COLORS[i % COLORS.length],
-              animationDuration: `${3 + (i % 5)}s`,
-              animationDelay: `${(i % 7) * 0.4}s`,
-            }}
+            style={{ left: `${(i * 37) % 100}%`, background: COLORS[i % COLORS.length], animationDuration: `${3 + (i % 5)}s`, animationDelay: `${(i % 7) * 0.4}s` }}
           />
         ))}
-      <div className="parchment anim-in relative w-full max-w-lg rounded-2xl p-5 text-center">
-        <div className="text-6xl">{kind === 'EMPEROR' ? '👑' : kind === 'DEFEAT' ? '🏳️' : '🏆'}</div>
-        <h2 className="title-font text-3xl font-bold text-stone-900">
-          {kind === 'EMPEROR' ? 'Legendární Císař!' : kind === 'DEFEAT' ? 'Říše padla' : kind === 'VICTORY' ? 'Výprava zakončena' : 'Vítězství výpravy!'}
-        </h2>
-        <p className="mt-1 text-stone-700">
-          {kind === 'EMPEROR' && 'Dosáhli jste 100 vítězství. Vaše jméno bude navždy zapsáno v kronikách jako Legendární Císař!'}
-          {kind === 'MILESTONE' && `${nation?.name} pod vedením ${HERO_MAP[run.heroId]?.name} dosáhlo 10 vítězství! Vaše sestava byla zapsána do Síně slávy.`}
-          {kind === 'VICTORY' && `Vaše výprava skončila s ${run.trophies} vítězstvími. Sláva vaší říši!`}
-          {kind === 'DEFEAT' && `Prestiž vaší říše klesla na nulu. Dosáhli jste ${run.trophies} vítězství.`}
-        </p>
-        <div className="mt-3 grid grid-cols-3 gap-1 text-xs">
-          <div className="rounded bg-stone-900/10 p-1.5">
-            <div className="text-stone-600">Vítězství</div>
-            <div className="text-lg font-bold">{wins}</div>
-          </div>
-          <div className="rounded bg-stone-900/10 p-1.5">
-            <div className="text-stone-600">Porážky</div>
-            <div className="text-lg font-bold">{losses}</div>
-          </div>
-          <div className="rounded bg-stone-900/10 p-1.5">
-            <div className="text-stone-600">Nejlepší úder</div>
-            <div className="text-lg font-bold">{Math.round(run.bestHit)}</div>
-          </div>
+      <div className="parchment anim-in relative w-full max-w-md rounded-xl p-5 text-center">
+        <div className="flex justify-center gap-2">
+          <Art k={`flag:${nation?.flag ?? run.nationId}`} size={48} />
+          <Art k={celebrate ? 'trophy' : 'heart'} size={56} />
         </div>
-        <div className="mt-5 flex flex-col gap-2">
+        <h2 className="title-font mt-2 text-3xl font-bold text-stone-900">
+          {kind === 'MILESTONE' ? 'Deset vítězství!' : kind === 'VICTORY' ? 'Tažení dokončeno' : 'Výprava skončila'}
+        </h2>
+        <p className="text-sm text-stone-700">
+          {kind === 'MILESTONE'
+            ? `${nation?.adjective ?? 'Vaše říše'} ovládla bojiště. Můžete výpravu ukončit, nebo pokračovat v nekonečném tažení – každý pátý protivník je boss.`
+            : kind === 'VICTORY'
+              ? 'Po slavném vítězství došla srdce i v nekonečném tažení.'
+              : 'Došla vám srdce. Příště zkuste jiné složení pevnosti!'}
+        </p>
+        <div className="mt-3 grid grid-cols-3 gap-2 text-sm">
+          <Stat label="Vítězství" v={run.wins} />
+          <Stat label="Porážky" v={losses} />
+          <Stat label="Den" v={run.day} />
+          <Stat label="Úroveň" v={run.level} />
+          <Stat label="Nejsilnější boj" v={run.bestBattleDamage} />
+          <Stat label="Celkem poškození" v={run.totalDamage} />
+        </div>
+        <div className="mt-4 flex flex-col gap-2">
           {kind === 'MILESTONE' && onEndless && (
-            <button className="btn-gold py-3 text-lg" onClick={onEndless}>
-              <InfinityIcon size={20} /> Vstoupit do Endless režimu (Cíl: 100 výher)
+            <button className="btn-gold text-lg" onClick={onEndless}>
+              <UiIcon name="infinity" size={18} /> Nekonečné tažení
             </button>
           )}
-          <button className={kind === 'MILESTONE' ? 'btn-stone py-2' : 'btn-gold py-3 text-lg'} onClick={onEnd}>
-            {kind === 'MILESTONE' ? <PartyPopper size={18} /> : kind === 'EMPEROR' ? <Crown size={18} /> : null}
-            {kind === 'MILESTONE' ? 'Ukončit a oslavit vítězství' : 'Zpět na hlavní obrazovku'}
+          <button className="btn-stone" onClick={onEnd}>
+            <UiIcon name="exit" size={16} /> Do hlavní nabídky
           </button>
         </div>
       </div>
+    </div>
+  );
+}
+
+function Stat({ label, v }: { label: string; v: number }) {
+  return (
+    <div className="rounded-md bg-stone-900/10 p-1.5">
+      <div className="text-[10px] text-stone-600">{label}</div>
+      <div className="font-bold">{Math.round(v)}</div>
     </div>
   );
 }

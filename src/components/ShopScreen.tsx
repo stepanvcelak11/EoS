@@ -1,31 +1,33 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BookOpen, Coins, Heart, Info, LogOut, RefreshCw, Sparkles, Swords, Trophy, Volume2, VolumeX, X } from 'lucide-react';
-import { KingdomRenderer, type KingdomView } from '../canvas/kingdomRenderer';
+import { ITEM_MAP, RARITY_COLOR, SLOT_INFO } from '../data/items';
 import { NATION_MAP } from '../data/nations';
+import { PERK_MAP } from '../data/choices';
 import {
-  AGE_NAMES,
-  AGE_ROMAN,
-  AGE_THRESHOLDS,
-  ENDLESS_GOAL,
   REROLL_COST,
   WIN_GOAL,
   XP_COST,
-  buyCard,
+  ageName,
+  buyOffer,
   buyXp,
-  canDropOn,
   computeIncome,
-  isNodeUnlocked,
-  moveBuilding,
-  placeInventory,
+  fortContext,
+  getAt,
+  maxHpOf,
+  moveItem,
   reroll,
-  sellBuilding,
-  setLane,
+  sellItem,
+  sellValue,
+  toggleFreeze,
+  unlockedSlots,
+  wouldFuse,
+  xpToNext,
   type ActionResult,
-} from '../engine/shopEngine';
+  type Loc,
+} from '../engine/run';
+import { FORT_COLS, FORT_ROWS, computeItem, fortPower, slotsForLevel } from '../engine/stats';
 import { sound } from '../engine/soundEngine';
-import type { CardKind, Lane, RunState } from '../types/game';
-import Inspector, { type InspectTarget } from './Inspector';
-import { CardFace, Modal } from './ui';
+import type { RunState } from '../types/game';
+import { Art, ItemDetail, ItemTile, Modal, SlotBadge, Stars, UiIcon } from './ui';
 import { HelpContent } from './HelpContent';
 
 interface Props {
@@ -37,14 +39,7 @@ interface Props {
   onAbandon: () => void;
 }
 
-interface Armed {
-  source: 'SHOP' | 'INV';
-  uid: string;
-  kind: CardKind;
-  defId: string;
-  price: number;
-  tier: number;
-}
+type Sel = { kind: 'offer'; uid: string } | { kind: 'owned'; loc: Loc } | null;
 
 interface Toast {
   id: number;
@@ -52,402 +47,601 @@ interface Toast {
   kind: 'ok' | 'err' | 'gold';
 }
 
+interface DragState {
+  src: { kind: 'offer'; uid: string } | { kind: 'owned'; loc: Loc };
+  itemId: string;
+  star: number;
+  x: number;
+  y: number;
+  sx: number;
+  sy: number;
+  active: boolean;
+}
+
+const FLOOR_NAMES = ['Přízemí', 'Hradby', 'Věž'];
+
+function locKey(l: Loc): string {
+  return `${l.area}:${l.idx}`;
+}
+
+function parseDrop(el: Element | null): Loc | 'sell' | null {
+  const t = el?.closest('[data-drop]') as HTMLElement | null;
+  if (!t) return null;
+  const v = t.dataset.drop!;
+  if (v === 'sell') return 'sell';
+  const [area, idx] = v.split(':');
+  return { area: area as Loc['area'], idx: +idx };
+}
+
 export default function ShopScreen({ run, muted, onToggleMute, onRunChange, onStartBattle, onAbandon }: Props) {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const rendererRef = useRef<KingdomRenderer | null>(null);
-  const [armed, setArmed] = useState<Armed | null>(null);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [selectedNode, setSelectedNode] = useState<string | null>(null);
-  const [movingId, setMovingId] = useState<string | null>(null);
-  const [draggingBuilding, setDraggingBuilding] = useState<string | null>(null);
-  const [drag, setDrag] = useState<{ armed: Armed; x: number; y: number; active: boolean } | null>(null);
-  const [hoverNode, setHoverNode] = useState<string | null>(null);
+  const [sel, setSel] = useState<Sel>(null);
+  const [drag, setDrag] = useState<DragState | null>(null);
+  const [hover, setHover] = useState<string | null>(null);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [showHelp, setShowHelp] = useState(false);
   const [showMenu, setShowMenu] = useState(false);
-  const [sheetOpen, setSheetOpen] = useState(false);
+  const [sheet, setSheet] = useState(false);
   const toastId = useRef(0);
+  const dragRef = useRef<DragState | null>(null);
   const runRef = useRef(run);
   runRef.current = run;
-
   const nation = NATION_MAP[run.nationId];
+  const unlocked = unlockedSlots(run);
+  const ctx = fortContext(run);
+  const maxHp = maxHpOf(run);
+  const income = computeIncome(run);
+  const xp = xpToNext(run);
 
   const toast = useCallback((text: string, kind: Toast['kind'] = 'ok') => {
     const id = ++toastId.current;
-    setToasts((t) => [...t.slice(-3), { id, text, kind }]);
+    setToasts((t) => [...t.slice(-2), { id, text, kind }]);
     setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 2600);
   }, []);
 
-  const handle = useCallback(
-    (res: ActionResult) => {
+  const apply = useCallback(
+    (res: ActionResult, keepSel = false) => {
       if (res.sound) sound.play(res.sound);
-      if (res.message) toast(res.message, res.ok ? (res.fusedTier ? 'gold' : 'ok') : 'err');
-      if (res.ok) onRunChange(res.state);
+      if (res.message) toast(res.message, res.ok ? (res.fusedStar ? 'gold' : 'ok') : 'err');
+      if (res.ok) {
+        onRunChange(res.state);
+        if (!keepSel) setSel(null);
+      }
       return res.ok;
     },
     [onRunChange, toast],
   );
 
-  const place = useCallback(
-    (a: Armed, nodeId: string) => {
-      const r = runRef.current;
-      const res = a.source === 'SHOP' ? buyCard(r, a.uid, nodeId) : placeInventory(r, a.uid, nodeId);
-      if (handle(res)) {
-        setArmed(null);
-        const b = res.state.buildings.find((x) => x.nodeId === nodeId);
-        if (b) {
-          setSelectedId(b.instanceId);
-          setSelectedNode(null);
-        }
-      }
-    },
-    [handle],
-  );
+  // ---------------- akce ----------------
+  const doBuy = (uid: string, target?: Loc) => apply(buyOffer(runRef.current, uid, target));
+  const doMove = (from: Loc, to: Loc) => apply(moveItem(runRef.current, from, to));
+  const doSell = (loc: Loc) => apply(sellItem(runRef.current, loc));
 
-  // --- valid nodes
-  const validNodeIds = useMemo(() => {
-    const a = drag?.armed ?? armed;
-    if (a) return new Set(run.nodes.filter((n) => canDropOn(run, a.kind, a.defId, n.id)).map((n) => n.id));
-    const mv = draggingBuilding ?? movingId;
-    if (mv) {
-      const b = run.buildings.find((x) => x.instanceId === mv);
-      return new Set(run.nodes.filter((n) => isNodeUnlocked(run, n) && n.id !== b?.nodeId).map((n) => n.id));
-    }
-    return null;
-  }, [armed, drag, movingId, draggingBuilding, run]);
-
-  // --- renderer setup
-  const cbRef = useRef({
-    onNodeTap: (_n: string | null) => {},
-    onBuildingDrop: (_i: string, _n: string | null) => {},
-    onBuildingDragStart: (_i: string) => {},
-  });
-  cbRef.current.onNodeTap = (nodeId) => {
+  const onSlotTap = (loc: Loc) => {
+    sound.unlock();
     const r = runRef.current;
-    if (armed) {
-      if (nodeId) place(armed, nodeId);
-      else setArmed(null);
+    if (loc.area === 'fort' && loc.idx >= unlockedSlots(r)) {
+      toast(`Tato pozice se odemkne na úrovni ${lockLevel(loc.idx)}.`, 'err');
       return;
     }
-    if (movingId) {
-      if (nodeId) handle(moveBuilding(r, movingId, nodeId));
-      setMovingId(null);
+    const here = getAt(r, loc);
+    if (sel?.kind === 'offer') {
+      if (!here) {
+        doBuy(sel.uid, loc);
+        return;
+      }
+    }
+    if (sel?.kind === 'owned') {
+      const same = sel.loc.area === loc.area && sel.loc.idx === loc.idx;
+      if (same) {
+        setSel(null);
+        return;
+      }
+      doMove(sel.loc, loc);
       return;
     }
-    if (!nodeId) {
-      setSelectedId(null);
-      setSelectedNode(null);
-      setSheetOpen(false);
-      return;
-    }
-    sound.play('click');
-    const b = r.buildings.find((x) => x.nodeId === nodeId);
-    if (b) {
-      setSelectedId(b.instanceId === selectedId ? null : b.instanceId);
-      setSelectedNode(null);
-      setSheetOpen(b.instanceId !== selectedId);
-    } else {
-      setSelectedId(null);
-      setSelectedNode(nodeId);
-      setSheetOpen(true);
-    }
-  };
-  cbRef.current.onBuildingDrop = (instanceId, nodeId) => {
-    setDraggingBuilding(null);
-    setHoverNode(null);
-    if (nodeId) {
-      const ok = handle(moveBuilding(runRef.current, instanceId, nodeId));
-      if (ok) setSelectedId(instanceId);
-    }
-  };
-  cbRef.current.onBuildingDragStart = (instanceId) => {
-    setDraggingBuilding(instanceId);
-    setSelectedId(instanceId);
-    setArmed(null);
+    if (here) {
+      sound.play('click');
+      setSel({ kind: 'owned', loc });
+      setSheet(true);
+    } else setSel(null);
   };
 
-  useEffect(() => {
-    if (!canvasRef.current) return;
-    const r = new KingdomRenderer(canvasRef.current, {
-      onNodeTap: (n) => cbRef.current.onNodeTap(n),
-      onBuildingDrop: (i, n) => cbRef.current.onBuildingDrop(i, n),
-      onBuildingDragStart: (i) => cbRef.current.onBuildingDragStart(i),
-    });
-    rendererRef.current = r;
-    r.start();
-    return () => r.destroy();
-  }, []);
+  const lockLevel = (idx: number) => {
+    for (let l = 1; l <= 10; l++) if (slotsForLevel(l, run.nationId) > idx) return l;
+    return 10;
+  };
 
-  useEffect(() => {
-    const a = drag?.active ? drag.armed : armed;
-    const view: KingdomView = {
-      run,
-      nationColor: nation?.color ?? '#2563eb',
-      selectedInstanceId: selectedId,
-      validNodeIds,
-      hoverNodeId: drag?.active || draggingBuilding ? hoverNode : null,
-      previewSupportId: a && a.kind === 'BUILDING' ? a.defId : null,
-      movingInstanceId: movingId,
+  // ---------------- tažení ----------------
+  const startPointer = (e: React.PointerEvent, src: DragState['src'], itemId: string, star: number) => {
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    sound.unlock();
+    const d: DragState = { src, itemId, star, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, active: false };
+    dragRef.current = d;
+    setDrag(d);
+    const move = (ev: PointerEvent) => {
+      const cur = dragRef.current;
+      if (!cur) return;
+      const moved = Math.hypot(ev.clientX - cur.sx, ev.clientY - cur.sy) > 8;
+      const next = { ...cur, x: ev.clientX, y: ev.clientY, active: cur.active || moved };
+      dragRef.current = next;
+      setDrag(next);
+      if (next.active) {
+        const tgt = parseDrop(document.elementFromPoint(ev.clientX, ev.clientY));
+        setHover(tgt === null ? null : tgt === 'sell' ? 'sell' : locKey(tgt));
+      }
     };
-    rendererRef.current?.setView(view);
-  }, [run, selectedId, validNodeIds, hoverNode, drag, armed, movingId, draggingBuilding, nation]);
-
-  // --- drag from cards (pointer events, funguje myší i dotykem)
-  useEffect(() => {
-    if (!drag) return;
-    const move = (e: PointerEvent) => {
-      setDrag((d) => {
-        if (!d) return d;
-        const active = d.active || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 8;
-        return active ? { ...d, x: e.clientX, y: e.clientY, active } : d;
-      });
-      setHoverNode(rendererRef.current?.nodeAtClient(e.clientX, e.clientY) ?? null);
-    };
-    const up = (e: PointerEvent) => {
-      const d = drag;
+    const up = (ev: PointerEvent) => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', up);
+      const cur = dragRef.current;
+      dragRef.current = null;
       setDrag(null);
-      setHoverNode(null);
-      if (!d) return;
-      if (d.active) {
-        const nodeId = rendererRef.current?.nodeAtClient(e.clientX, e.clientY);
-        if (nodeId) place(d.armed, nodeId);
+      setHover(null);
+      if (!cur) return;
+      if (!cur.active) {
+        // klepnutí
+        if (cur.src.kind === 'offer') {
+          sound.play('click');
+          setSel({ kind: 'offer', uid: cur.src.uid });
+          setSheet(true);
+        } else onSlotTap(cur.src.loc);
+        return;
+      }
+      const tgt = parseDrop(document.elementFromPoint(ev.clientX, ev.clientY));
+      if (!tgt) return;
+      if (cur.src.kind === 'offer') {
+        if (tgt === 'sell') return;
+        doBuy(cur.src.uid, tgt);
       } else {
-        // klepnutí = výběr karty
-        sound.play('click');
-        setArmed((cur) => (cur && cur.uid === d.armed.uid ? null : d.armed));
-        setSelectedId(null);
-        setSelectedNode(null);
-        setMovingId(null);
-        setSheetOpen(true);
+        if (tgt === 'sell') doSell(cur.src.loc);
+        else doMove(cur.src.loc, tgt);
       }
     };
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up);
     window.addEventListener('pointercancel', up);
-    return () => {
-      window.removeEventListener('pointermove', move);
-      window.removeEventListener('pointerup', up);
-      window.removeEventListener('pointercancel', up);
-    };
-  }, [drag, place]);
-
-  const startCardDrag = (e: React.PointerEvent, a: Armed) => {
-    if (e.button !== 0 && e.pointerType === 'mouse') return;
-    sound.unlock();
-    setDrag({ armed: a, x: e.clientX, y: e.clientY, active: false });
   };
 
-  const inspectTarget: InspectTarget = armed
-    ? { type: 'CARD', kind: armed.kind, defId: armed.defId, price: armed.price, tier: armed.tier }
-    : selectedId
-      ? { type: 'BUILDING', instanceId: selectedId }
-      : selectedNode
-        ? { type: 'NODE', nodeId: selectedNode }
-        : { type: 'OVERVIEW' };
+  // ---------------- odvozené hodnoty ----------------
+  const power = useMemo(() => Math.round(fortPower(ctx)), [run]);
+  const selOffer = sel?.kind === 'offer' ? run.shop.find((o) => o.uid === sel.uid) : undefined;
+  const selOwned = sel?.kind === 'owned' ? getAt(run, sel.loc) : null;
+  const selEff = sel?.kind === 'owned' && sel.loc.area === 'fort' ? computeItem(ctx, sel.loc.idx) : null;
+  const startShield = useMemo(() => {
+    let s = 0;
+    for (let i = 0; i < unlocked; i++) s += computeItem(ctx, i)?.startShield ?? 0;
+    return s;
+  }, [run]);
 
-  const income = computeIncome(run);
-  const xpNext = run.age < 4 ? AGE_THRESHOLDS[run.age] : AGE_THRESHOLDS[3];
-  const xpPrev = AGE_THRESHOLDS[run.age - 1];
-  const xpFrac = run.age >= 4 ? 1 : (run.xp - xpPrev) / (xpNext - xpPrev);
-  const goal = run.endless ? ENDLESS_GOAL : WIN_GOAL;
-  const freeReroll = run.freeRerollsLeft > 0;
+  const [vw, setVw] = useState(() => window.innerWidth);
+  useEffect(() => {
+    const on = () => setVw(window.innerWidth);
+    window.addEventListener('resize', on);
+    return () => window.removeEventListener('resize', on);
+  }, []);
+  const slotPx = Math.max(52, Math.min(74, Math.floor((Math.min(vw, 400) - 60) / 4)));
+  const tileSize = `${slotPx}px`;
+  const tilePx = slotPx - 6;
 
-  const inspector = (
-    <Inspector
-      run={run}
-      target={inspectTarget}
-      moving={!!movingId}
-      onLane={(id, lane: Lane) => {
-        sound.play('click');
-        onRunChange(setLane(run, id, lane));
-      }}
-      onSell={(id) => {
-        if (handle(sellBuilding(run, id))) setSelectedId(null);
-      }}
-      onMove={(id) => {
-        sound.play('click');
-        setMovingId((m) => (m === id ? null : id));
-        setSheetOpen(false);
-      }}
-    />
+  const renderSlot = (loc: Loc) => {
+    const isFort = loc.area === 'fort';
+    const locked = isFort && loc.idx >= unlocked;
+    const slot = isFort ? run.slots[loc.idx] : null;
+    const item = getAt(run, loc);
+    const key = locKey(loc);
+    const isSel = sel?.kind === 'owned' && locKey(sel.loc) === key;
+    const isHover = hover === key;
+    const dragging = drag?.active && drag.src.kind === 'owned' && locKey(drag.src.loc) === key;
+    const canTarget = !!sel && !locked && !isSel && (sel.kind === 'owned' || !item);
+    const special = slot && slot.type !== 'NORMAL';
+    return (
+      <div
+        key={key}
+        data-drop={locked ? undefined : key}
+        className="relative flex items-center justify-center rounded-lg"
+        style={{
+          width: tileSize,
+          height: tileSize,
+          background: locked
+            ? 'repeating-linear-gradient(135deg,#3a3430 0 6px,#2f2a27 6px 12px)'
+            : special
+              ? `radial-gradient(circle, ${SLOT_INFO[slot!.type].color}55, rgba(28,25,23,0.55))`
+              : isFort
+                ? 'rgba(28,25,23,0.45)'
+                : 'rgba(60,40,20,0.35)',
+          border: `2px ${item || locked ? 'solid' : 'dashed'} ${isHover ? '#fde68a' : canTarget ? 'rgba(134,239,172,0.9)' : special ? SLOT_INFO[slot!.type].color : 'rgba(255,240,210,0.25)'}`,
+          boxShadow: isHover ? '0 0 0 3px rgba(253,230,138,0.6)' : undefined,
+        }}
+        onPointerDown={(e) => {
+          if (locked) {
+            onSlotTap(loc);
+            return;
+          }
+          if (item) startPointer(e, { kind: 'owned', loc }, item.itemId, item.star);
+        }}
+        onClick={() => {
+          if (!item && !locked) onSlotTap(loc);
+        }}
+      >
+        {special && <SlotBadge type={slot!.type} size={16} />}
+        {locked ? (
+          <div className="flex flex-col items-center text-[9px] font-bold text-stone-400">
+            <Art k="lock" size={22} />
+            Úr. {lockLevel(loc.idx)}
+          </div>
+        ) : item ? (
+          <div style={{ opacity: dragging ? 0.3 : 1 }}>
+            <ItemTile item={item} size={tilePx} selected={isSel} />
+          </div>
+        ) : special ? (
+          <span className="px-1 text-center text-[9px] font-bold leading-tight text-amber-100/80">{SLOT_INFO[slot!.type].name}</span>
+        ) : null}
+      </div>
+    );
+  };
+
+  // ---------------- panel detailu ----------------
+  const detail = (
+    <div className="space-y-2">
+      {selOffer && (
+        <ItemDetail
+          def={ITEM_MAP[selOffer.itemId]}
+          star={1}
+          footer={
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button
+                className="btn-gold flex-1"
+                disabled={selOffer.sold || run.gold < selOffer.price}
+                onClick={() => {
+                  doBuy(selOffer.uid);
+                  setSheet(false);
+                }}
+              >
+                <Art k="gold" size={18} /> Koupit za {selOffer.price} {wouldFuse(run, selOffer.itemId) ? '(sloučí se!)' : ''}
+              </button>
+              <button className="btn-stone" onClick={() => onRunChange(toggleFreeze(run, selOffer.uid))}>
+                <UiIcon name={selOffer.frozen ? 'unlock' : 'lock'} size={16} /> {selOffer.frozen ? 'Odemknout' : 'Zamknout'}
+              </button>
+              <p className="w-full text-[11px] text-stone-600">Tip: klepněte na prázdnou pozici v pevnosti nebo v batohu, případně kartu přetáhněte.</p>
+            </div>
+          }
+        />
+      )}
+      {selOwned && sel?.kind === 'owned' && (
+        <ItemDetail
+          def={ITEM_MAP[selOwned.itemId]}
+          star={selOwned.star}
+          eff={selEff}
+          footer={
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button
+                className="btn-red flex-1"
+                onClick={() => {
+                  doSell(sel.loc);
+                  setSheet(false);
+                }}
+              >
+                <UiIcon name="trash" size={16} /> Prodat za {sellValue(selOwned)}
+              </button>
+              {sel.loc.area === 'stash' ? (
+                <button
+                  className="btn-green flex-1"
+                  onClick={() => {
+                    const free = run.slots.findIndex((s, i) => i < unlocked && !s.item);
+                    if (free < 0) toast('Pevnost je plná – přetáhněte předmět na obsazenou pozici pro výměnu.', 'err');
+                    else doMove(sel.loc, { area: 'fort', idx: free });
+                    setSheet(false);
+                  }}
+                >
+                  Do pevnosti
+                </button>
+              ) : (
+                <button
+                  className="btn-stone flex-1"
+                  onClick={() => {
+                    const free = run.stash.findIndex((s) => !s);
+                    if (free < 0) toast('Batoh je plný.', 'err');
+                    else doMove(sel.loc, { area: 'stash', idx: free });
+                    setSheet(false);
+                  }}
+                >
+                  Do batohu
+                </button>
+              )}
+              <p className="w-full text-[11px] text-stone-600">Tip: po výběru klepněte na jinou pozici pro přesun nebo výměnu.</p>
+            </div>
+          }
+        />
+      )}
+      {!sel && (
+        <div className="space-y-2 text-sm text-stone-800">
+          <div className="title-font text-lg font-bold text-stone-900">Přehled pevnosti</div>
+          <div className="grid grid-cols-2 gap-1.5">
+            <Stat icon="heart" label="Max. životy" value={maxHp} />
+            <Stat icon="dmg" label="Síla pevnosti" value={power} />
+            <Stat icon="shield" label="Štít na začátku" value={startShield} />
+            <Stat icon="gold" label="Příjem zítra" value={`+${income.total}`} />
+          </div>
+          <div className="rounded-md bg-stone-900/10 px-2 py-1 text-xs">
+            Příjem: základ {income.base} + úroveň {income.level}
+            {income.nation ? ` ${income.nation > 0 ? '+' : ''}${income.nation} národ` : ''}
+            {income.items ? ` + ${income.items} předměty` : ''}
+            {income.interest ? ` + ${income.interest} úroky` : ''}
+          </div>
+          <div>
+            <div className="font-bold">{nation?.name}</div>
+            <ul className="text-xs">
+              {nation?.bonuses.map((b) => (
+                <li key={b}>• {b}</li>
+              ))}
+            </ul>
+          </div>
+          {run.perks.length > 0 && (
+            <div>
+              <div className="font-bold">Výsady</div>
+              {run.perks.map((p) => (
+                <div key={p} className="flex items-center gap-1 text-xs">
+                  <Art k={PERK_MAP[p]?.art ?? 'scroll'} size={16} /> <b>{PERK_MAP[p]?.name}</b> – {PERK_MAP[p]?.description}
+                </div>
+              ))}
+            </div>
+          )}
+          <p className="text-[11px] text-stone-600">
+            Sousedé = vlevo, vpravo, nad a pod. Předměty s efektem „na začátku dne“ fungují i z batohu. Tři stejné předměty se samy sloučí.
+          </p>
+        </div>
+      )}
+    </div>
   );
 
+  const shopFull = run.shop;
+  const xpFrac = xp ? xp.have / xp.need : 1;
+
   return (
-    <div className="flex h-full flex-col bg-stone-900">
-      {/* ---------------- HUD */}
+    <div className="flex h-full flex-col overflow-hidden" style={{ background: 'radial-gradient(ellipse at 50% 0%, #4a6b3a 0%, #2a3a22 45%, #1a1714 100%)' }}>
+      {/* HUD */}
       <header className="parchment-dark z-20 flex flex-wrap items-center gap-x-3 gap-y-1 px-2 py-1.5 text-amber-50">
-        <div className="flex items-center gap-2">
-          <span className="inline-block h-5 w-3.5 rounded-sm" style={{ background: nation?.color, border: '2px solid #0c0a09' }} />
-          <span className="title-font font-bold">Den {run.day}</span>
-          {run.endless && <span className="rounded bg-purple-700 px-1.5 text-xs font-bold">Nekonečný</span>}
-        </div>
-        <div className="flex min-w-[130px] flex-col">
-          <span className="text-[11px] leading-tight">
-            Věk {AGE_ROMAN[run.age]}: <b>{AGE_NAMES[run.age]}</b> {run.age < 4 && <span className="text-amber-200/70">({run.xp}/{xpNext} XP)</span>}
-          </span>
-          <div className="h-1.5 w-full overflow-hidden rounded bg-stone-700">
-            <div className="h-full bg-sky-400 transition-all" style={{ width: `${Math.min(100, xpFrac * 100)}%` }} />
+        <div className="flex items-center gap-1.5">
+          <Art k={`flag:${nation?.flag}`} size={28} />
+          <div className="leading-tight">
+            <div className="title-font text-sm font-bold">{nation?.name}</div>
+            <div className="text-[10px] text-amber-200/80">
+              Den {run.day} · {ageName(run.level)}
+            </div>
           </div>
         </div>
-        <div className="flex items-center gap-1 font-bold text-amber-300" title="Zlato">
-          <Coins size={18} /> {run.gold}
-          <span className="text-xs font-normal text-amber-200/70">(+{income.total}/den)</span>
-        </div>
-        <div className="flex items-center gap-1 font-bold text-yellow-300" title="Trofeje">
-          <Trophy size={18} /> {run.trophies}/{goal}
-        </div>
-        <div className="flex items-center gap-1 font-bold text-rose-300" title="Prestiž">
-          <Heart size={18} /> {run.prestige}
+        <HudChip icon="gold" value={run.gold} title="Zlato" color="#fde68a" />
+        <HudChip icon="heart" value={run.lives} title="Srdce (životy výpravy)" color="#fca5a5" />
+        <HudChip icon="trophy" value={`${run.wins}/${WIN_GOAL}`} title="Vítězství" color="#fde68a" />
+        <div className="flex items-center gap-1.5" title="Úroveň a zkušenosti">
+          <Art k="xp" size={22} />
+          <div className="leading-tight">
+            <div className="text-xs font-bold">Úroveň {run.level}</div>
+            <div className="h-1.5 w-16 overflow-hidden rounded bg-stone-700">
+              <div className="h-full bg-sky-400" style={{ width: `${xpFrac * 100}%` }} />
+            </div>
+          </div>
         </div>
         <div className="ml-auto flex items-center gap-1">
-          <button className="btn-stone px-2 py-1 md:hidden" onClick={() => { setSheetOpen(true); setArmed(null); setSelectedId(null); setSelectedNode(null); }} aria-label="Přehled">
-            <Info size={16} />
+          <button className="rounded p-1.5 hover:bg-white/10" onClick={() => setShowHelp(true)} aria-label="Nápověda">
+            <UiIcon name="book" size={20} />
           </button>
-          <button className="btn-stone px-2 py-1" onClick={() => setShowHelp(true)} aria-label="Nápověda">
-            <BookOpen size={16} />
+          <button className="rounded p-1.5 hover:bg-white/10" onClick={onToggleMute} aria-label="Zvuk">
+            <UiIcon name={muted ? 'mute' : 'sound'} size={20} />
           </button>
-          <button className="btn-stone px-2 py-1" onClick={onToggleMute} aria-label="Zvuk">
-            {muted ? <VolumeX size={16} /> : <Volume2 size={16} />}
-          </button>
-          <button className="btn-stone px-2 py-1" onClick={() => setShowMenu(true)} aria-label="Nabídka">
-            <LogOut size={16} />
+          <button className="rounded p-1.5 hover:bg-white/10" onClick={() => setShowMenu(true)} aria-label="Nabídka">
+            <UiIcon name="exit" size={20} />
           </button>
         </div>
       </header>
 
-      {/* ---------------- Hlavní část */}
-      <div className="relative flex min-h-0 flex-1">
-        <div className="relative min-w-0 flex-1">
-          <canvas ref={canvasRef} className="h-full w-full" />
-          {(armed || movingId) && (
-            <div className="pointer-events-none absolute left-1/2 top-2 -translate-x-1/2 rounded-full bg-stone-900/85 px-3 py-1 text-center text-sm font-bold text-amber-100">
-              {armed ? 'Klepněte na zvýrazněné pole' : 'Klepněte na pole pro přesun'}
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto scrollbar-thin md:flex-row md:overflow-hidden">
+        {/* Pevnost + batoh */}
+        <main className="flex flex-1 flex-col items-center gap-2 p-2 md:overflow-y-auto">
+          <section className="relative w-full max-w-[400px] rounded-xl p-2 pt-7" style={{ background: 'linear-gradient(180deg,#8c8577 0%,#6f695e 60%,#5a554c 100%)', border: '3px solid #1c1917', boxShadow: 'inset 0 2px 0 rgba(255,255,255,0.25), 0 6px 18px rgba(0,0,0,0.5)' }}>
+            {/* cimbuří */}
+            <div className="absolute inset-x-2 -top-3 flex justify-between">
+              {Array.from({ length: 9 }).map((_, i) => (
+                <div key={i} className="h-4 w-6 rounded-t-sm" style={{ background: '#8c8577', border: '3px solid #1c1917', borderBottom: 'none' }} />
+              ))}
             </div>
-          )}
-          <div className="pointer-events-none absolute bottom-2 left-2 flex flex-col gap-1">
-            {toasts.map((t) => (
-              <div
-                key={t.id}
-                className="anim-in max-w-xs rounded-md px-3 py-1.5 text-sm font-bold shadow-lg"
-                style={{
-                  background: t.kind === 'err' ? '#7f1d1d' : t.kind === 'gold' ? 'linear-gradient(90deg,#f59e0b,#fbbf24)' : '#14532d',
-                  color: t.kind === 'gold' ? '#292524' : '#fef3c7',
-                  border: '2px solid #0c0a09',
-                }}
-              >
-                {t.text}
-              </div>
-            ))}
-          </div>
-        </div>
-        {/* panel inspektoru – desktop */}
-        <aside className="parchment hidden w-80 shrink-0 overflow-y-auto p-3 scrollbar-thin md:block" style={{ borderRadius: 0, borderTop: 0, borderBottom: 0 }}>
-          {inspector}
+            <div className="absolute left-2 top-1 flex items-center gap-1 text-xs font-bold text-amber-50" style={{ textShadow: '0 1px 0 #000' }}>
+              <UiIcon name="flagwave" size={14} /> Pevnost · {unlocked}/{FORT_COLS * FORT_ROWS} pozic
+            </div>
+            <div className="absolute right-2 top-1 flex items-center gap-1 text-xs font-bold text-amber-50" style={{ textShadow: '0 1px 0 #000' }}>
+              <Art k="heart" size={14} /> {maxHp}
+            </div>
+            <div className="flex flex-col gap-1.5">
+              {[2, 1, 0].map((floor) => (
+                <div key={floor} className="flex items-center gap-1.5">
+                  <div className="w-3 text-[8px] font-bold uppercase text-amber-100/60" style={{ writingMode: 'vertical-rl', transform: 'rotate(180deg)' }}>
+                    {FLOOR_NAMES[floor]}
+                  </div>
+                  <div className="flex flex-1 justify-between gap-1">{[0, 1, 2, 3].map((col) => renderSlot({ area: 'fort', idx: floor * FORT_COLS + col }))}</div>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          <section className="w-full max-w-[400px] rounded-xl p-2" style={{ background: 'linear-gradient(180deg,#7a5530,#5a3c20)', border: '3px solid #1c1917', boxShadow: 'inset 0 2px 0 rgba(255,255,255,0.18)' }}>
+            <div className="mb-1 flex items-center justify-between text-xs font-bold text-amber-50">
+              <span className="flex items-center gap-1">
+                <Art k="wagon" size={18} /> Batoh ({run.stash.filter(Boolean).length}/{run.stash.length})
+              </span>
+              <span className="text-[10px] font-normal text-amber-100/70">Zásoby a předměty „na začátku dne“</span>
+            </div>
+            <div className="grid grid-cols-5 justify-items-center gap-1 sm:grid-cols-5">{run.stash.map((_, i) => renderSlot({ area: 'stash', idx: i }))}</div>
+          </section>
+        </main>
+
+        {/* Detail (na širokých obrazovkách) */}
+        <aside className="hidden w-[340px] shrink-0 overflow-y-auto p-2 scrollbar-thin md:block">
+          <div className="parchment rounded-xl p-3">{detail}</div>
         </aside>
-        {/* spodní list – mobil */}
-        {sheetOpen && (
-          <div className="parchment anim-in absolute inset-x-0 bottom-0 z-30 max-h-[62%] overflow-y-auto rounded-t-2xl p-3 pt-7 scrollbar-thin md:hidden">
-            <button className="absolute right-2 top-1.5 rounded-full p-1" onClick={() => setSheetOpen(false)} aria-label="Zavřít">
-              <X size={20} />
-            </button>
-            {inspector}
-          </div>
-        )}
       </div>
 
-      {/* ---------------- Obchod */}
-      <footer className="parchment-dark z-20 p-2">
-        {run.inventory.length > 0 && (
-          <div className="mb-1.5 flex items-center gap-2 overflow-x-auto scrollbar-thin">
-            <span className="shrink-0 text-xs font-bold uppercase text-amber-200">Zásoby:</span>
-            {run.inventory.map((it) => {
-              const a: Armed = { source: 'INV', uid: it.uid, kind: it.kind, defId: it.defId, price: 0, tier: it.tier };
-              return (
-                <div key={it.uid} className="h-[62px] w-[104px] shrink-0 cursor-grab touch-none" onPointerDown={(e) => startCardDrag(e, a)}>
-                  <CardFace kind={it.kind} defId={it.defId} price={0} free tier={it.tier} selected={armed?.uid === it.uid} compact />
+      {/* Obchod */}
+      <footer className="parchment-dark z-20 px-2 pb-2 pt-1.5" data-drop="sell">
+        <div className="mb-1 flex items-center justify-between text-xs text-amber-100">
+          <span className="flex items-center gap-1 font-bold">
+            <Art k="stall" size={18} /> Tržiště {drag?.active && drag.src.kind === 'owned' ? '– pusťte sem pro prodej' : ''}
+          </span>
+          <span className="text-[10px] text-amber-100/70">Zámek = nabídka zůstane i po přehození a do dalšího dne</span>
+        </div>
+        <div className={`flex gap-1.5 overflow-x-auto pb-1 scrollbar-thin ${hover === 'sell' ? 'rounded-lg ring-2 ring-red-400' : ''}`}>
+          {shopFull.map((o) => {
+            const def = ITEM_MAP[o.itemId];
+            const afford = run.gold >= o.price;
+            const isSel = sel?.kind === 'offer' && sel.uid === o.uid;
+            const fuse = !o.sold && wouldFuse(run, o.itemId);
+            return (
+              <div key={o.uid} className="relative flex shrink-0 flex-col items-center">
+                {o.sold ? (
+                  <div className="flex items-center justify-center rounded-lg text-[10px] font-bold text-stone-500" style={{ width: 66, height: 66, border: '2px dashed #57534e' }}>
+                    Prodáno
+                  </div>
+                ) : (
+                  <div onPointerDown={(e) => startPointer(e, { kind: 'offer', uid: o.uid }, o.itemId, 1)} style={{ cursor: 'grab', opacity: drag?.active && drag.src.kind === 'offer' && drag.src.uid === o.uid ? 0.3 : 1 }}>
+                    <ItemTile def={def} size={66} selected={isSel} dim={!afford} badge={fuse ? <span className="absolute -left-1 -top-1 rounded bg-amber-400 px-1 text-[9px] font-bold text-stone-900" style={{ border: '1px solid #1c1917' }}>★★!</span> : undefined} />
+                  </div>
+                )}
+                {!o.sold && (
+                  <button
+                    className="absolute -right-1 -top-1 rounded-full p-0.5"
+                    style={{ background: o.frozen ? '#38bdf8' : 'rgba(28,25,23,0.8)', border: '1.5px solid #1c1917', color: o.frozen ? '#0c4a6e' : '#e7e5e4' }}
+                    onClick={() => {
+                      sound.play('click');
+                      onRunChange(toggleFreeze(run, o.uid));
+                    }}
+                    aria-label="Zamknout nabídku"
+                  >
+                    <UiIcon name={o.frozen ? 'lock' : 'unlock'} size={12} />
+                  </button>
+                )}
+                <div className="mt-0.5 flex items-center gap-0.5 text-xs font-bold" style={{ color: afford ? '#fde68a' : '#a8a29e' }}>
+                  <Art k="gold" size={13} />
+                  {o.price}
                 </div>
-              );
-            })}
-          </div>
-        )}
-        <div className="flex flex-col items-stretch gap-1.5 sm:flex-row sm:gap-2">
-          <div className="flex min-w-0 flex-1 gap-1.5 overflow-x-auto pb-0.5 scrollbar-thin sm:grid sm:grid-cols-5 sm:overflow-visible">
-            {run.shop.map((c) => {
-              const a: Armed = { source: 'SHOP', uid: c.uid, kind: c.kind, defId: c.defId, price: c.price, tier: 1 };
-              const affordable = run.gold >= c.price;
-              return (
-                <div
-                  key={c.uid}
-                  className={`h-[100px] w-[92px] shrink-0 touch-none sm:h-[118px] sm:w-auto sm:min-w-0 ${c.sold ? 'pointer-events-none' : 'cursor-grab'}`}
-                  onPointerDown={(e) => !c.sold && startCardDrag(e, a)}
-                >
-                  <CardFace kind={c.kind} defId={c.defId} price={c.price} sold={c.sold} disabled={!affordable} selected={armed?.uid === c.uid} />
+                <div className="max-w-[70px] truncate text-[9px] leading-tight" style={{ color: RARITY_COLOR[def.rarity] }}>
+                  {def.name}
                 </div>
-              );
-            })}
-          </div>
-          <div className="flex shrink-0 flex-row gap-1 sm:w-[132px] sm:flex-col">
-            <button
-              className="btn-stone flex-1 px-1 py-1.5 text-xs sm:text-sm"
-              disabled={!freeReroll && run.gold < REROLL_COST}
-              onClick={() => {
-                sound.play('reroll');
-                const res = reroll(run);
-                if (res.ok) {
-                  onRunChange(res.state);
-                  setArmed(null);
-                } else handle(res);
-              }}
-            >
-              <RefreshCw size={14} /> Přehodit {freeReroll ? `(zdarma ×${run.freeRerollsLeft})` : `(${REROLL_COST}🪙)`}
-            </button>
-            <button className="btn-stone flex-1 px-1 py-1.5 text-xs sm:text-sm" disabled={run.age >= 4 || run.gold < XP_COST} onClick={() => handle(buyXp(run))}>
-              <Sparkles size={14} /> {run.age >= 4 ? 'Max. věk' : `+4 XP (${XP_COST}🪙)`}
-            </button>
-            <button
-              className="btn-gold flex-[1.4] px-1 py-1.5 text-sm sm:text-base"
-              onClick={() => {
-                sound.play('click');
-                onStartBattle();
-              }}
-            >
-              <Swords size={16} /> Do boje!
-            </button>
-          </div>
+              </div>
+            );
+          })}
+        </div>
+        <div className="mt-1 flex items-center gap-1.5">
+          <button
+            className="btn-stone px-2 py-1.5 text-sm"
+            disabled={run.freeRerollsLeft <= 0 && run.gold < REROLL_COST}
+            onClick={() => apply(reroll(run), true)}
+          >
+            <UiIcon name="reroll" size={16} /> {run.freeRerollsLeft > 0 ? 'Zdarma' : `${REROLL_COST}`}
+          </button>
+          <button className="btn-stone px-2 py-1.5 text-sm" disabled={run.level >= 10 || run.gold < XP_COST} onClick={() => apply(buyXp(run), true)} title="Koupit zkušenosti">
+            <Art k="xp" size={16} /> +4 XP ({XP_COST})
+          </button>
+          <button
+            className="btn-stone px-2 py-1.5 text-sm md:hidden"
+            onClick={() => {
+              setSel(null);
+              setSheet(true);
+            }}
+          >
+            <UiIcon name="info" size={16} />
+          </button>
+          <button className="btn-gold pulse-glow ml-auto px-4 py-2 text-base" onClick={onStartBattle}>
+            <UiIcon name="swords" size={18} /> Do boje!
+          </button>
         </div>
       </footer>
 
-      {/* duch tažené karty */}
-      {drag?.active && (
-        <div className="pointer-events-none fixed z-50 h-[96px] w-[96px] -translate-x-1/2 -translate-y-1/2 rotate-3 opacity-90" style={{ left: drag.x, top: drag.y }}>
-          <CardFace kind={drag.armed.kind} defId={drag.armed.defId} price={drag.armed.price} tier={drag.armed.tier} selected compact />
+      {/* mobilní detail */}
+      {sheet && (
+        <div className="fixed inset-0 z-40 flex items-end bg-black/40 md:hidden" onPointerDown={(e) => e.target === e.currentTarget && setSheet(false)}>
+          <div className="parchment anim-in max-h-[75vh] w-full overflow-y-auto rounded-t-2xl p-3 scrollbar-thin">
+            <div className="mb-1 flex justify-end">
+              <button className="rounded-full p-1 text-stone-700" onClick={() => setSheet(false)} aria-label="Zavřít">
+                <UiIcon name="close" size={18} />
+              </button>
+            </div>
+            {detail}
+          </div>
         </div>
       )}
 
+      {/* táhnutý předmět */}
+      {drag?.active && (
+        <div className="pointer-events-none fixed z-50" style={{ left: drag.x - 33, top: drag.y - 40 }}>
+          <ItemTile item={{ uid: '', itemId: drag.itemId, star: drag.star as 1, sellBonus: 0 }} size={66} />
+        </div>
+      )}
+
+      {/* oznámení */}
+      <div className="pointer-events-none fixed inset-x-0 top-14 z-50 flex flex-col items-center gap-1 px-3">
+        {toasts.map((t) => (
+          <div
+            key={t.id}
+            className="anim-in rounded-lg px-3 py-1.5 text-center text-sm font-bold shadow-lg"
+            style={{
+              background: t.kind === 'err' ? '#7f1d1d' : t.kind === 'gold' ? 'linear-gradient(90deg,#f59e0b,#fde047)' : '#1c1917',
+              color: t.kind === 'gold' ? '#1c1917' : '#fef3c7',
+              border: '2px solid #0c0a09',
+            }}
+          >
+            {t.kind === 'gold' && <Stars star={3} className="mr-1" />}
+            {t.text}
+          </div>
+        ))}
+      </div>
+
       {showHelp && (
-        <Modal onClose={() => setShowHelp(false)} title="Jak hrát" wide>
+        <Modal onClose={() => setShowHelp(false)} wide title="Jak hrát">
           <HelpContent />
         </Modal>
       )}
       {showMenu && (
         <Modal onClose={() => setShowMenu(false)} title="Nabídka">
-          <p className="text-sm">Výprava se automaticky ukládá po každé akci. Můžete se kdykoliv vrátit.</p>
-          <div className="mt-4 flex flex-col gap-2">
-            <button className="btn-gold" onClick={() => setShowMenu(false)}>
-              Pokračovat ve hře
+          <div className="space-y-2">
+            <button className="btn-stone w-full" onClick={() => setShowMenu(false)}>
+              <UiIcon name="back" size={18} /> Zpět do hry
             </button>
             <button
-              className="btn-red"
+              className="btn-red w-full"
               onClick={() => {
                 setShowMenu(false);
                 onAbandon();
               }}
             >
-              <LogOut size={16} /> Vzdát výpravu a zapsat do Síně slávy
+              <UiIcon name="exit" size={18} /> Ukončit výpravu a zapsat do Síně slávy
             </button>
+            <p className="text-xs text-stone-600">Postup se ukládá automaticky – hru můžete kdykoliv zavřít a pokračovat později.</p>
           </div>
         </Modal>
       )}
+    </div>
+  );
+}
+
+function HudChip({ icon, value, title, color }: { icon: string; value: number | string; title: string; color: string }) {
+  return (
+    <div className="flex items-center gap-1" title={title}>
+      <Art k={icon} size={22} />
+      <span className="text-base font-bold" style={{ color }}>
+        {value}
+      </span>
+    </div>
+  );
+}
+
+function Stat({ icon, label, value }: { icon: string; label: string; value: number | string }) {
+  return (
+    <div className="flex items-center gap-1.5 rounded-md bg-stone-900/10 px-2 py-1">
+      <Art k={icon} size={20} />
+      <div className="leading-tight">
+        <div className="text-[10px] text-stone-600">{label}</div>
+        <div className="font-bold text-stone-900">{value}</div>
+      </div>
     </div>
   );
 }

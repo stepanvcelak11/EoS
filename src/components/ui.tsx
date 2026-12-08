@@ -1,25 +1,82 @@
 import type { ReactNode } from 'react';
-import { X } from 'lucide-react';
-import { BUILDING_MAP, CATEGORY_LABEL, RARITY_COLOR, RARITY_LABEL, TAG_COLOR, TAG_LABEL } from '../data/buildings';
-import { CONSUMABLE_MAP } from '../data/consumables';
-import { describeModifier } from '../engine/synergyEngine';
-import type { CardKind, Modifier, SynergyTag } from '../types/game';
+import { artUrl } from '../canvas/art';
+import { ITEM_MAP, RARITY_COLOR, RARITY_DARK, RARITY_LABEL, SLOT_INFO, TAG_COLOR, TAG_LABEL, starMult } from '../data/items';
+import type { EffItem } from '../engine/stats';
+import type { ItemDef, OwnedItem, SlotType, Star, Tag } from '../types/game';
 
-export function TagChip({ tag }: { tag: SynergyTag }) {
+// ---------------------------------------------------------------------------
+// Vlastní ikony
+// ---------------------------------------------------------------------------
+
+export function Art({ k, size = 32, className = '', style }: { k: string; size?: number; className?: string; style?: React.CSSProperties }) {
+  return <img src={artUrl(k, Math.max(32, Math.min(128, size)))} width={size} height={size} alt="" draggable={false} className={`pointer-events-none select-none ${className}`} style={style} />;
+}
+
+type UiName =
+  | 'play' | 'pause' | 'ff' | 'skip' | 'close' | 'book' | 'info' | 'exit' | 'reroll' | 'sound' | 'mute' | 'lock' | 'unlock'
+  | 'swords' | 'chart' | 'up' | 'down' | 'crown' | 'infinity' | 'trash' | 'back' | 'plus' | 'trophy' | 'flagwave' | 'continue';
+
+const UI_PATHS: Record<UiName, ReactNode> = {
+  play: <path d="M7 4l13 8-13 8z" />,
+  pause: <path d="M6 4h4v16H6zM14 4h4v16h-4z" />,
+  ff: <path d="M3 5l9 7-9 7zM12 5l9 7-9 7z" />,
+  skip: <path d="M4 5l10 7-10 7zM16 5h4v14h-4z" />,
+  close: <path d="M6 4l6 6 6-6 2 2-6 6 6 6-2 2-6-6-6 6-2-2 6-6-6-6z" />,
+  book: <path d="M3 5c3-1.5 6-1.5 9 1 3-2.5 6-2.5 9-1v14c-3-1.5-6-1.5-9 1-3-2.5-6-2.5-9-1z M12 6v14" />,
+  info: <path d="M12 2a10 10 0 110 20 10 10 0 010-20zM11 10h2v8h-2zM11 6h2v2h-2z" />,
+  exit: <path d="M4 3h10v4h-2V5H6v14h6v-2h2v4H4zM16 8l5 4-5 4v-3H9v-2h7z" />,
+  reroll: <path d="M12 4a8 8 0 017.4 5H22l-3.5 4.5L15 9h2.2A6 6 0 006 12H4a8 8 0 018-8zm0 16a8 8 0 01-7.4-5H2l3.5-4.5L9 15H6.8A6 6 0 0018 12h2a8 8 0 01-8 8z" />,
+  sound: <path d="M3 9h4l5-4v14l-5-4H3zM15 8a5 5 0 010 8M17.5 5.5a9 9 0 010 13" />,
+  mute: <path d="M3 9h4l5-4v14l-5-4H3zM15 9l6 6M21 9l-6 6" />,
+  lock: <path d="M7 10V8a5 5 0 0110 0v2h2v11H5V10zm2 0h6V8a3 3 0 00-6 0z" />,
+  unlock: <path d="M7 10V8a5 5 0 019.6-2l-1.8.9A3 3 0 009 8v2h10v11H5V10z" />,
+  swords: <path d="M3 3l9 9-2 2 2 2-2 2-2-2-3 3-2-2 3-3-2-2 2-2 2 2 2-2-9-9zM21 3l-6 7-2-2zM14 16l2 2 3 3 2-2-3-3 2-2-2-2z" />,
+  chart: <path d="M3 20h18v2H3zM5 10h3v8H5zM10.5 5h3v13h-3zM16 13h3v5h-3z" />,
+  up: <path d="M12 6l8 9H4z" />,
+  down: <path d="M12 18L4 9h16z" />,
+  crown: <path d="M3 18l-1-11 6 5 4-8 4 8 6-5-1 11zM3 19h18v2H3z" />,
+  infinity: <path d="M6.5 8a4 4 0 100 8c2 0 3.5-1.6 5.5-4 2-2.4 3.5-4 5.5-4a4 4 0 110 8c-2 0-3.5-1.6-5.5-4C10 9.6 8.5 8 6.5 8z" />,
+  trash: <path d="M8 3h8l1 2h4v2H3V5h4zM5 8h14l-1 13H6z" />,
+  back: <path d="M10 5l-7 7 7 7v-4h11V9H10z" />,
+  plus: <path d="M10 4h4v6h6v4h-6v6h-4v-6H4v-4h6z" />,
+  trophy: <path d="M6 3h12v3h3c0 4-2 6-4.5 6.5A6 6 0 0113 16v3h4v2H7v-2h4v-3a6 6 0 01-3.5-3.5C5 12 3 10 3 6h3zM5 8c.3 1.7 1 2.6 1.9 3L6 8zm13 0l-.9 3c.9-.4 1.6-1.3 1.9-3z" />,
+  flagwave: <path d="M5 2h2v20H5zM8 3c4-2 7 2 12 0v10c-5 2-8-2-12 0z" />,
+  continue: <path d="M4 11h11V6l7 6-7 6v-5H4z" />,
+};
+
+export function UiIcon({ name, size = 20, className = '' }: { name: UiName; size?: number; className?: string }) {
+  const stroked = name === 'book' || name === 'sound' || name === 'mute';
   return (
-    <span
-      className="rounded px-1 text-[10px] font-bold leading-4 text-white"
-      style={{ background: TAG_COLOR[tag], border: '1px solid #292524' }}
-    >
-      {TAG_LABEL[tag]}
+    <svg width={size} height={size} viewBox="0 0 24 24" className={className} aria-hidden="true">
+      <g
+        fill={stroked ? 'none' : 'currentColor'}
+        stroke={stroked ? 'currentColor' : 'rgba(20,15,10,0.55)'}
+        strokeWidth={stroked ? 2.2 : 0.8}
+        strokeLinejoin="round"
+        strokeLinecap="round"
+      >
+        {UI_PATHS[name]}
+      </g>
+    </svg>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Drobné prvky
+// ---------------------------------------------------------------------------
+
+export function Stars({ star, className = '' }: { star: number; className?: string }) {
+  return (
+    <span className={`font-bold leading-none ${className}`} style={{ color: star === 3 ? '#ffe066' : '#ffc94a', textShadow: '0 1px 0 #1c1917, 0 0 4px rgba(0,0,0,0.6)' }}>
+      {'★'.repeat(star)}
     </span>
   );
 }
 
-export function Stars({ tier, className = '' }: { tier: number; className?: string }) {
+export function TagChip({ tag }: { tag: Tag }) {
   return (
-    <span className={`font-bold ${className}`} style={{ color: tier === 3 ? '#fde047' : '#fbbf24', textShadow: '0 1px 0 #292524, 0 0 6px rgba(251,191,36,0.6)' }}>
-      {'★'.repeat(tier)}
+    <span className="rounded px-1.5 text-[10px] font-bold leading-4 text-white" style={{ background: TAG_COLOR[tag], border: '1px solid #1c1917' }}>
+      {TAG_LABEL[tag]}
     </span>
   );
 }
@@ -30,8 +87,8 @@ export function Modal({ children, onClose, wide = false, title }: { children: Re
       <div className={`parchment anim-in relative max-h-[92vh] w-full overflow-y-auto rounded-xl p-4 scrollbar-thin ${wide ? 'max-w-4xl' : 'max-w-lg'}`}>
         {title && <h2 className="title-font mb-3 pr-8 text-2xl font-bold text-stone-900">{title}</h2>}
         {onClose && (
-          <button className="absolute right-2 top-2 rounded-full p-1 text-stone-700 hover:bg-stone-900/10" onClick={onClose} aria-label="Zavřít">
-            <X size={22} />
+          <button className="absolute right-2 top-2 rounded-full p-1.5 text-stone-700 hover:bg-stone-900/10" onClick={onClose} aria-label="Zavřít">
+            <UiIcon name="close" size={20} />
           </button>
         )}
         {children}
@@ -40,100 +97,270 @@ export function Modal({ children, onClose, wide = false, title }: { children: Re
   );
 }
 
-export function ModifierBlock({ mod, gold }: { mod: Modifier; gold: boolean }) {
-  const lines = describeModifier(mod);
+export function DifficultyBadge({ d }: { d: 1 | 2 | 3 }) {
+  const col = d === 1 ? '#16a34a' : d === 2 ? '#d97706' : '#dc2626';
+  const label = d === 1 ? 'Snadný' : d === 2 ? 'Střední' : 'Těžký';
+  return (
+    <span className="inline-flex items-center gap-0.5 rounded px-1.5 text-[10px] font-bold text-white" style={{ background: col, border: '1px solid #1c1917' }}>
+      {label} {'◆'.repeat(d)}
+    </span>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Dlaždice předmětu
+// ---------------------------------------------------------------------------
+
+export function ItemTile({
+  item,
+  def,
+  size = 64,
+  selected = false,
+  dim = false,
+  cooldownFrac,
+  badge,
+}: {
+  item?: OwnedItem | null;
+  def?: ItemDef;
+  size?: number;
+  selected?: boolean;
+  dim?: boolean;
+  cooldownFrac?: number;
+  badge?: ReactNode;
+}) {
+  const d = def ?? (item ? ITEM_MAP[item.itemId] : undefined);
+  if (!d) return null;
+  const col = RARITY_COLOR[d.rarity];
+  const dark = RARITY_DARK[d.rarity];
   return (
     <div
-      className="rounded-md px-2 py-1 text-xs"
+      className={`relative flex items-center justify-center rounded-lg ${selected ? 'pulse-glow' : ''}`}
       style={{
-        background: gold ? 'linear-gradient(135deg,#fde68a,#f59e0b)' : 'linear-gradient(135deg,#bbf7d0,#4ade80)',
-        border: '1.5px solid #292524',
+        width: size,
+        height: size,
+        background: `linear-gradient(160deg, ${col} 0%, ${dark} 100%)`,
+        border: `2px solid ${selected ? '#fff3c4' : '#1c1917'}`,
+        boxShadow: `inset 0 0 0 2px rgba(255,255,255,0.18), inset 0 -${size * 0.1}px ${size * 0.15}px rgba(0,0,0,0.25), 0 2px 0 #1c1917`,
+        opacity: dim ? 0.45 : 1,
       }}
     >
-      <div className="font-bold text-stone-900">{mod.sourceName}</div>
-      {lines.map((l, i) => (
-        <div key={i} className="leading-tight text-stone-800">
-          • {l}
-        </div>
-      ))}
+      <div className="absolute inset-[3px] rounded-md" style={{ background: 'radial-gradient(circle at 50% 40%, rgba(255,250,235,0.55), rgba(255,250,235,0.08) 70%)' }} />
+      <Art k={d.art} size={size * 0.82} className="relative" />
+      {item && item.star > 1 && (
+        <span className="absolute left-0.5 top-0 text-[11px]">
+          <Stars star={item.star} />
+        </span>
+      )}
+      {d.cooldown && (
+        <span className="absolute bottom-0 right-0.5 rounded px-0.5 text-[9px] font-bold leading-3 text-amber-50" style={{ background: 'rgba(28,25,23,0.75)' }}>
+          {cooldownFrac === undefined ? `${d.cooldown}s` : ''}
+        </span>
+      )}
+      {cooldownFrac !== undefined && d.cooldown && (
+        <div className="absolute inset-x-0 bottom-0 overflow-hidden rounded-b-md" style={{ height: `${Math.round(cooldownFrac * 100)}%`, background: 'rgba(255,212,59,0.32)', borderTop: '2px solid rgba(255,230,140,0.9)' }} />
+      )}
+      {badge}
     </div>
   );
 }
 
-export function itemInfo(kind: CardKind, defId: string) {
-  if (kind === 'BUILDING') {
-    const d = BUILDING_MAP[defId];
-    return { name: d.name, icon: d.icon, rarity: d.rarity, cost: d.cost, tags: d.tags, desc: d.description, sub: CATEGORY_LABEL[d.category] };
-  }
-  const c = CONSUMABLE_MAP[defId];
-  return { name: c.name, icon: c.icon, rarity: c.rarity, cost: c.cost, tags: c.tags, desc: c.description, sub: 'Předmět' };
+export function SlotBadge({ type, size = 18 }: { type: SlotType; size?: number }) {
+  if (type === 'NORMAL') return null;
+  return (
+    <span className="absolute -right-1.5 -top-1.5 z-10 rounded-full" style={{ background: SLOT_INFO[type].color, border: '1.5px solid #1c1917', padding: 1 }} title={SLOT_INFO[type].name}>
+      <Art k={`slot_${type}`} size={size} />
+    </span>
+  );
 }
 
-export function CardFace({
-  kind,
-  defId,
-  price,
-  tier,
-  selected,
-  disabled,
-  sold,
-  free,
-  compact,
-}: {
-  kind: CardKind;
-  defId: string;
-  price?: number;
-  tier?: number;
-  selected?: boolean;
-  disabled?: boolean;
-  sold?: boolean;
-  free?: boolean;
-  compact?: boolean;
-}) {
-  const info = itemInfo(kind, defId);
-  const rc = RARITY_COLOR[info.rarity];
+// ---------------------------------------------------------------------------
+// Popis předmětu
+// ---------------------------------------------------------------------------
+
+const fmt = (n: number) => (Math.round(n * 10) / 10).toString().replace('.', ',');
+
+export function describeLines(def: ItemDef, star: Star, eff?: EffItem | null): { icon: string; text: string; boosted?: boolean }[] {
+  const F = starMult(star, 'flat');
+  const P = starMult(star, 'pct');
+  const D = starMult(star, 'dur');
+  const out: { icon: string; text: string; boosted?: boolean }[] = [];
+  const val = (base: number, effVal: number | undefined) => {
+    if (effVal === undefined) return { v: base, boosted: false };
+    return { v: effVal, boosted: Math.round(effVal) !== Math.round(base) };
+  };
+  for (const a of def.actions) {
+    switch (a.k) {
+      case 'DMG': {
+        const r = val(a.v * F, eff?.dmg);
+        out.push({ icon: 'dmg', text: `Poškození ${fmt(r.v)}`, boosted: r.boosted });
+        break;
+      }
+      case 'SHIELD': {
+        const r = val(a.v * F, eff?.shield);
+        out.push({ icon: 'shield', text: `Štít ${fmt(r.v)}`, boosted: r.boosted });
+        break;
+      }
+      case 'HEAL': {
+        const r = val(a.v * F, eff?.heal);
+        out.push({ icon: 'heal', text: `Léčení ${fmt(r.v)}`, boosted: r.boosted });
+        break;
+      }
+      case 'BURN': {
+        const r = val(a.v * F, eff?.burn);
+        out.push({ icon: 'burn', text: `Hoření ${fmt(r.v)} na nepřítele`, boosted: r.boosted });
+        break;
+      }
+      case 'POISON': {
+        const r = val(a.v * F, eff?.poison);
+        out.push({ icon: 'poison', text: `Jed ${fmt(r.v)} na nepřítele`, boosted: r.boosted });
+        break;
+      }
+      case 'REGEN': {
+        const r = val(a.v * F, eff?.regen);
+        out.push({ icon: 'regen', text: `Regenerace ${fmt(r.v)}`, boosted: r.boosted });
+        break;
+      }
+      case 'SLOW':
+        out.push({ icon: 'slow', text: `Zpomalí náhodný nepřátelský předmět na ${fmt(a.v * D)} s` });
+        break;
+      case 'HASTE_ADJ':
+        out.push({ icon: 'haste', text: `Zrychlí sousední předměty na ${fmt(a.v * D)} s` });
+        break;
+      case 'CHARGE_ADJ':
+        out.push({ icon: 'charge', text: `Posune časovače sousedů o ${fmt(a.v * D)} s` });
+        break;
+      case 'TRIGGER_ADJ':
+        out.push({ icon: 'trigger', text: `Okamžitě spustí sousední ${a.tag ? TAG_LABEL[a.tag].toLowerCase() : 'předměty'}` });
+        break;
+      case 'GROW':
+        out.push({ icon: 'grow', text: `Každý výstřel: trvale +${fmt(a.v * F)} poškození (v tomto boji)` });
+        break;
+      case 'GROW_ADJ':
+        out.push({ icon: 'grow', text: `Každý výstřel: sousedé +${fmt(a.v * F)} poškození` });
+        break;
+      case 'CLEANSE':
+        out.push({ icon: 'cleanse', text: `Odstraní ${fmt(a.v * F)} Hoření a Jedu z vaší pevnosti` });
+        break;
+    }
+  }
+  for (const p of def.passives) {
+    const tag = p.tag ? TAG_LABEL[p.tag].toLowerCase() : '';
+    switch (p.k) {
+      case 'ADJ_DMG':
+        out.push({ icon: 'dmg', text: `Sousední předměty +${fmt(p.v * F)} poškození` });
+        break;
+      case 'ADJ_TAG_DMG':
+        out.push({ icon: 'dmg', text: `Sousední ${tag} +${fmt(p.v * F)} poškození` });
+        break;
+      case 'ADJ_CD':
+        out.push({ icon: 'clock', text: `Sousední předměty o ${fmt(p.v * P)} % rychlejší` });
+        break;
+      case 'ADJ_TAG_CD':
+        out.push({ icon: 'clock', text: `Sousední ${tag} o ${fmt(p.v * P)} % rychlejší` });
+        break;
+      case 'ADJ_SHIELD':
+        out.push({ icon: 'shield', text: `Sousední štítové předměty +${fmt(p.v * F)} štítu` });
+        break;
+      case 'ADJ_CRIT':
+        out.push({ icon: 'crit', text: `Sousední předměty +${fmt(p.v * P)} % kritického zásahu` });
+        break;
+      case 'ABOVE_DMG':
+        out.push({ icon: 'dmg', text: `Předmět nad tímto +${fmt(p.v * F)} poškození` });
+        break;
+      case 'BELOW_SHIELD':
+        out.push({ icon: 'shield', text: `Předmět pod tímto +${fmt(p.v * F)} štítu` });
+        break;
+      case 'TAG_COUNT_DMG':
+        out.push({ icon: 'dmg', text: `+${fmt(p.v * F)} poškození za každou další ${tag} v pevnosti` });
+        break;
+      case 'CRIT':
+        out.push({ icon: 'crit', text: `${fmt(eff ? eff.crit * 100 : p.v * P)} % šance na kritický zásah (2×)` });
+        break;
+      case 'MULTI':
+        out.push({ icon: 'multi', text: `${fmt(eff ? eff.multi * 100 : p.v * P)} % šance vystřelit znovu` });
+        break;
+      case 'MAXHP':
+        out.push({ icon: 'heart', text: `+${fmt(p.v * F)} max. životů pevnosti` });
+        break;
+      case 'START_SHIELD':
+        out.push({ icon: 'shield', text: `Na začátku boje: štít ${fmt(p.v * F)}` });
+        break;
+      case 'START_REGEN':
+        out.push({ icon: 'regen', text: `Na začátku boje: Regenerace ${fmt(p.v * F)}` });
+        break;
+      case 'START_HASTE_ALL':
+        out.push({ icon: 'haste', text: `Na začátku boje zrychlí všechny předměty na ${fmt(p.v * D)} s` });
+        break;
+      case 'SHIELD_PER_GOLD':
+        out.push({ icon: 'shield', text: `Na začátku boje: štít ${fmt(p.v * F)} za každé nevyužité zlato (max. 40)` });
+        break;
+      case 'DAY_GOLD':
+        out.push({ icon: 'gold', text: `Na začátku dne: +${fmt(p.v * F)} zlata (i z batohu)` });
+        break;
+      case 'DAY_XP':
+        out.push({ icon: 'xp', text: `Na začátku dne: +${fmt(p.v * F)} zkušeností (i z batohu)` });
+        break;
+      case 'GLOBAL_DMG_PCT':
+        out.push({ icon: 'dmg', text: `Všechny předměty v pevnosti +${fmt(p.v * P)} % poškození` });
+        break;
+    }
+  }
+  if (eff) {
+    if (eff.startShield > 0 && !def.passives.some((p) => p.k === 'START_SHIELD' || p.k === 'SHIELD_PER_GOLD')) out.push({ icon: 'shield', text: `Na začátku boje: štít ${eff.startShield}`, boosted: true });
+    if (eff.startRegen > 0 && !def.passives.some((p) => p.k === 'START_REGEN')) out.push({ icon: 'regen', text: `Na začátku boje: Regenerace ${eff.startRegen}`, boosted: true });
+    if (eff.furnaceBurn > 0) out.push({ icon: 'burn', text: `Každý výstřel +${eff.furnaceBurn} Hoření`, boosted: true });
+    if (eff.crit > 0 && !def.passives.some((p) => p.k === 'CRIT')) out.push({ icon: 'crit', text: `${fmt(eff.crit * 100)} % šance na kritický zásah`, boosted: true });
+    if (eff.multi > 0 && !def.passives.some((p) => p.k === 'MULTI')) out.push({ icon: 'multi', text: `${fmt(eff.multi * 100)} % šance vystřelit znovu`, boosted: true });
+  }
+  return out;
+}
+
+export function ItemDetail({ def, star, eff, footer }: { def: ItemDef; star: Star; eff?: EffItem | null; footer?: ReactNode }) {
+  const lines = describeLines(def, star, eff);
+  const cd = eff?.cooldown ?? (def.cooldown ?? null);
   return (
-    <div
-      className={`relative flex h-full flex-col rounded-lg p-1.5 transition ${selected ? 'pulse-glow -translate-y-1' : ''} ${sold ? 'opacity-30' : ''} ${disabled && !sold ? 'opacity-60' : ''}`}
-      style={{
-        background: kind === 'CONSUMABLE' ? 'linear-gradient(160deg,#ede9fe,#d8b4fe 120%)' : 'linear-gradient(160deg,#fbf6e9,#e9d8ad)',
-        border: `2.5px solid ${selected ? '#f59e0b' : '#292524'}`,
-        boxShadow: `inset 0 0 0 2px ${rc}, 0 3px 0 #292524`,
-      }}
-    >
-      <div className="flex items-start justify-between gap-1">
-        <span className={compact ? 'text-xl' : 'text-2xl'}>{info.icon}</span>
-        {price !== undefined && !sold && (
-          <span className="flex items-center rounded-full px-1.5 text-xs font-bold text-stone-900" style={{ background: free ? '#86efac' : '#fcd34d', border: '1.5px solid #292524' }}>
-            {free ? 'zdarma' : `${price} 🪙`}
-          </span>
-        )}
-        {sold && <span className="text-xs font-bold text-stone-700">PRODÁNO</span>}
+    <div>
+      <div className="flex items-start gap-3">
+        <ItemTile def={def} item={{ uid: '', itemId: def.id, star, sellBonus: 0 }} size={64} />
+        <div className="min-w-0 flex-1">
+          <div className="title-font text-lg font-bold leading-tight text-stone-900">
+            {def.name} {star > 1 && <Stars star={star} />}
+          </div>
+          <div className="mt-0.5 flex flex-wrap items-center gap-1">
+            <span className="rounded px-1.5 text-[10px] font-bold leading-4 text-stone-900" style={{ background: RARITY_COLOR[def.rarity], border: '1px solid #1c1917' }}>
+              {RARITY_LABEL[def.rarity]}
+            </span>
+            {def.tags.map((t) => (
+              <TagChip key={t} tag={t} />
+            ))}
+          </div>
+          <div className="mt-1 flex items-center gap-1 text-xs font-bold text-stone-700">
+            <Art k="clock" size={14} />
+            {cd ? `Časovač ${fmt(cd)} s` : 'Pasivní předmět'}
+          </div>
+        </div>
       </div>
-      <div className={`title-font font-bold leading-tight text-stone-900 ${compact ? 'text-[11px]' : 'text-xs'}`}>
-        {info.name} {tier && tier > 1 ? <Stars tier={tier} className="text-[11px]" /> : null}
-      </div>
-      <div className="text-[9px] font-bold uppercase tracking-wide" style={{ color: rc }}>
-        {RARITY_LABEL[info.rarity]} · {info.sub}
-      </div>
-      {!compact && (
-        <div className="mt-auto flex flex-wrap gap-0.5 pt-1">
-          {info.tags.map((t) => (
-            <TagChip key={t} tag={t} />
+      <ul className="mt-2 space-y-0.5">
+        {lines.map((l, i) => (
+          <li key={i} className={`flex items-center gap-1.5 text-sm ${l.boosted ? 'font-bold text-emerald-800' : 'text-stone-800'}`}>
+            <Art k={l.icon} size={16} />
+            {l.text}
+          </li>
+        ))}
+      </ul>
+      {eff && eff.bonuses.length > 0 && (
+        <div className="mt-2 rounded-md px-2 py-1 text-xs" style={{ background: 'linear-gradient(135deg,#d9f99d,#86efac)', border: '1.5px solid #1c1917' }}>
+          <div className="font-bold text-stone-900">Aktivní bonusy z pozice</div>
+          {eff.bonuses.map((b, i) => (
+            <div key={i} className="leading-tight text-stone-800">
+              • {b}
+            </div>
           ))}
         </div>
       )}
+      <p className="mt-2 text-xs italic text-stone-600">{def.flavor}</p>
+      {star < 3 && <p className="mt-1 text-[11px] text-stone-600">3 stejné předměty {star === 1 ? '★' : '★★'} se sloučí na {star === 1 ? '★★' : '★★★'} (hodnoty ×2, ×4).</p>}
+      {footer}
     </div>
-  );
-}
-
-export function DifficultyBadge({ level }: { level: 1 | 2 | 3 }) {
-  const label = level === 1 ? 'Snadná' : level === 2 ? 'Střední' : 'Těžká';
-  const color = level === 1 ? '#16a34a' : level === 2 ? '#d97706' : '#b91c1c';
-  return (
-    <span className="inline-flex items-center gap-1 rounded px-1.5 text-[11px] font-bold text-white" style={{ background: color, border: '1.5px solid #292524' }}>
-      {'⚔'.repeat(level)}
-      <span>{label}</span>
-    </span>
   );
 }

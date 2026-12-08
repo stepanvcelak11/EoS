@@ -1,18 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import StartScreen from './components/StartScreen';
-import ShopScreen from './components/ShopScreen';
-import BattleScreen, { type BattleResult } from './components/BattleScreen';
-import EncounterModal from './components/EncounterModal';
-import VictoryModal, { type EndKind } from './components/VictoryModal';
-import { NATION_MAP } from './data/nations';
-import { generateOpponent, snapshotKingdom } from './engine/aiOpponentEngine';
-import { applyBattleResult, applyEncounter, beginDay, createRun, enterEndless } from './engine/shopEngine';
-import { sound } from './engine/soundEngine';
-import { computeTotalPower } from './engine/synergyEngine';
-import { addGhost, defaultStats, loadGhosts, loadMuted, loadRun, loadRunBackup, loadStats, loadTutorialSeen, saveMuted, saveRun, saveStats, saveTutorialSeen } from './storage/db';
-import type { GlobalStats, HallOfFameEntry, KingdomSnapshot, RunState } from './types/game';
-import { Modal } from './components/ui';
+import BattleScreen from './components/BattleScreen';
+import ChoiceModal from './components/ChoiceModal';
 import { HelpContent } from './components/HelpContent';
+import ShopScreen from './components/ShopScreen';
+import StartScreen from './components/StartScreen';
+import VictoryModal, { type EndKind } from './components/VictoryModal';
+import { Art, Modal } from './components/ui';
+import { generateOpponent, snapshotGhost } from './engine/ai';
+import { applyBattleResult, beginDay, chooseOption, createRun, enterEndless, type BattleOutcome } from './engine/run';
+import { sound } from './engine/soundEngine';
+import { addGhost, defaultStats, loadGhosts, loadMuted, loadRun, loadRunBackup, loadStats, loadTutorialSeen, saveMuted, saveRun, saveStats, saveTutorialSeen } from './storage/db';
+import type { GhostSnapshot, GlobalStats, HallOfFameEntry, RunState } from './types/game';
 
 type Screen = 'LOADING' | 'START' | 'SHOP' | 'BATTLE';
 
@@ -20,20 +18,19 @@ function hofEntry(run: RunState, result: HallOfFameEntry['result']): HallOfFameE
   return {
     runId: run.runId,
     nationId: run.nationId,
-    heroId: run.heroId,
-    trophies: run.trophies,
+    wins: run.wins,
     day: run.day,
     endedAt: Date.now(),
     result,
-    totalPower: computeTotalPower(run.buildings, run.nationId, run.activePerks),
-    title: result === 'EMPEROR' ? 'Legendární Císař' : result === 'VICTORY' ? 'Vítěz' : '',
+    level: run.level,
+    title: result === 'VICTORY' ? 'Vítěz' : '',
   };
 }
 
 function upsertHof(stats: GlobalStats, e: HallOfFameEntry): GlobalStats {
   const list = stats.hallOfFame.filter((h) => h.runId !== e.runId);
   list.push(e);
-  list.sort((a, b) => b.trophies - a.trophies || b.endedAt - a.endedAt);
+  list.sort((a, b) => b.wins - a.wins || a.day - b.day || b.endedAt - a.endedAt);
   return { ...stats, hallOfFame: list.slice(0, 50) };
 }
 
@@ -41,9 +38,9 @@ export default function App() {
   const [screen, setScreen] = useState<Screen>('LOADING');
   const [run, setRun] = useState<RunState | null>(null);
   const [stats, setStats] = useState<GlobalStats>(defaultStats());
-  const [ghosts, setGhosts] = useState<KingdomSnapshot[]>([]);
+  const [ghosts, setGhosts] = useState<GhostSnapshot[]>([]);
   const [muted, setMuted] = useState(loadMuted());
-  const [endModal, setEndModal] = useState<{ kind: EndKind | 'MILESTONE'; run: RunState } | null>(null);
+  const [endModal, setEndModal] = useState<{ kind: EndKind; run: RunState } | null>(null);
   const [showTutorial, setShowTutorial] = useState(false);
   const statsRef = useRef(stats);
   statsRef.current = stats;
@@ -58,10 +55,7 @@ export default function App() {
       const [r, s, g] = await Promise.all([loadRun(), loadStats(), loadGhosts()]);
       const backup = loadRunBackup();
       let active = r ?? backup ?? null;
-      if (r && backup && backup.runId === r.runId && JSON.stringify(backup).length !== JSON.stringify(r).length) {
-        // novější je záloha zapsaná synchronně těsně před zavřením
-        active = backup;
-      }
+      if (r && backup && backup.runId === r.runId && JSON.stringify(backup) !== JSON.stringify(r)) active = backup;
       if (active && active.phase === 'ENDED') active = null;
       setRun(active);
       setStats(s);
@@ -70,7 +64,6 @@ export default function App() {
     })();
   }, []);
 
-  // automatické ukládání po každé změně
   useEffect(() => {
     if (screen === 'LOADING') return;
     void saveRun(run);
@@ -83,9 +76,9 @@ export default function App() {
     void saveStats(next);
   }, []);
 
-  const startRun = (nationId: string, heroId: string) => {
+  const startRun = (nationId: string) => {
     if (run && run.phase !== 'ENDED') updateStats((s) => upsertHof(s, hofEntry(run, run.victoryShown ? 'VICTORY' : 'ABANDONED')));
-    const r = createRun(nationId, heroId);
+    const r = createRun(nationId);
     updateStats((s) => ({ ...s, totalRuns: s.totalRuns + 1, nationPlays: { ...s.nationPlays, [nationId]: (s.nationPlays[nationId] ?? 0) + 1 } }));
     setRun(r);
     setScreen('SHOP');
@@ -99,46 +92,42 @@ export default function App() {
   };
 
   const startBattle = () => {
-    if (!run) return;
+    if (!run || run.pendingChoice) return;
     const opp = generateOpponent(run, ghosts);
     setRun({ ...run, phase: 'BATTLE', opponent: opp });
     setScreen('BATTLE');
   };
 
-  const finishBattle = (res: BattleResult) => {
+  const finishBattle = (res: BattleOutcome) => {
     if (!run) return;
     const before = run;
     const post = applyBattleResult(before, res);
     if (res.won) {
-      const snap = snapshotKingdom(before, computeTotalPower(before.buildings, before.nationId, before.activePerks), NATION_MAP[before.nationId]?.name ?? 'Říše');
+      const snap = snapshotGhost(before);
       void addGhost(snap);
       setGhosts((g) => [...g.filter((x) => x.id !== snap.id), snap].slice(-80));
     }
     updateStats((s) => ({
       ...s,
       highestBattleDamage: Math.max(s.highestBattleDamage, res.damageDealt),
-      bestHit: Math.max(s.bestHit, res.bestHit),
-      bestEndlessStreak: Math.max(s.bestEndlessStreak, post.state.trophies),
+      bestWins: Math.max(s.bestWins, post.state.wins),
     }));
-    if (post.emperor) {
-      updateStats((s) => upsertHof({ ...s, emperorTitle: true }, hofEntry(post.state, 'EMPEROR')));
-      setRun(post.state);
-      setEndModal({ kind: 'EMPEROR', run: post.state });
-      return;
-    }
     if (post.defeated) {
       updateStats((s) => upsertHof(s, hofEntry(post.state, post.state.victoryShown ? 'VICTORY' : 'DEFEAT')));
       setRun(post.state);
+      setScreen('SHOP');
       setEndModal({ kind: post.state.victoryShown ? 'VICTORY' : 'DEFEAT', run: post.state });
       return;
     }
     if (post.showVictory) {
       updateStats((s) => upsertHof({ ...s, victories: s.victories + 1 }, hofEntry(post.state, 'VICTORY')));
-      setRun({ ...post.state, phase: 'SHOP' });
-      setEndModal({ kind: 'MILESTONE', run: post.state });
+      const st = { ...post.state, phase: 'SHOP' as const };
+      setRun(st);
+      setScreen('SHOP');
+      setEndModal({ kind: 'MILESTONE', run: st });
       return;
     }
-    setRun(beginDay(post.state));
+    setRun(beginDay({ ...post.state, phase: 'SHOP' }));
     setScreen('SHOP');
   };
 
@@ -161,8 +150,10 @@ export default function App() {
     return (
       <div className="flex h-full items-center justify-center text-amber-100">
         <div className="text-center">
-          <div className="animate-pulse text-5xl">🏰</div>
-          <div className="title-font mt-2 text-xl">Načítání říše…</div>
+          <div className="flex animate-pulse justify-center">
+            <Art k="citadel" size={72} />
+          </div>
+          <div className="title-font mt-2 text-xl">Načítání…</div>
         </div>
       </div>
     );
@@ -170,27 +161,17 @@ export default function App() {
 
   return (
     <div className="h-full" onPointerDown={() => sound.unlock()}>
-      {screen === 'START' && (
-        <StartScreen
-          savedRun={run}
-          stats={stats}
-          ghostCount={ghosts.length}
-          muted={muted}
-          onToggleMute={() => setMuted((m) => !m)}
-          onStart={startRun}
-          onContinue={continueRun}
-        />
-      )}
+      {screen === 'START' && <StartScreen savedRun={run} stats={stats} muted={muted} onToggleMute={() => setMuted((m) => !m)} onStart={startRun} onContinue={continueRun} />}
       {screen === 'SHOP' && run && (
         <ShopScreen run={run} muted={muted} onToggleMute={() => setMuted((m) => !m)} onRunChange={setRun} onStartBattle={startBattle} onAbandon={abandon} />
       )}
       {screen === 'BATTLE' && run && run.opponent && <BattleScreen key={`${run.runId}_${run.day}`} run={run} onFinish={finishBattle} />}
 
-      {screen === 'SHOP' && run && run.pendingEncounter && !endModal && (
-        <EncounterModal
+      {screen === 'SHOP' && run && run.pendingChoice && !endModal && !showTutorial && run.phase !== 'ENDED' && (
+        <ChoiceModal
           run={run}
           onChoose={(id) => {
-            const res = applyEncounter(run, id);
+            const res = chooseOption(run, id);
             if (res.sound) sound.play(res.sound);
             setRun(res.state);
           }}
@@ -201,10 +182,7 @@ export default function App() {
         <VictoryModal
           run={endModal.run}
           kind={endModal.kind}
-          onEnd={() => {
-            if (endModal.kind === 'MILESTONE') updateStats((s) => upsertHof(s, hofEntry(endModal.run, 'VICTORY')));
-            endRunToMenu();
-          }}
+          onEnd={endRunToMenu}
           onEndless={() => {
             setEndModal(null);
             setRun(beginDay(enterEndless(endModal.run)));
@@ -215,7 +193,7 @@ export default function App() {
 
       {showTutorial && (
         <Modal
-          title="Vítejte, vládce!"
+          title="Vítejte, veliteli!"
           wide
           onClose={() => {
             setShowTutorial(false);

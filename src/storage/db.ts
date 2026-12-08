@@ -1,5 +1,6 @@
 // Perzistence: IndexedDB s fallbackem na localStorage
-import type { GlobalStats, KingdomSnapshot, RunState } from '../types/game';
+import type { GhostSnapshot, GlobalStats, RunState } from '../types/game';
+import { RUN_VERSION } from '../engine/run';
 
 const DB_NAME = 'empires-of-synergy';
 const STORE = 'kv';
@@ -83,25 +84,29 @@ async function idbDel(key: string): Promise<void> {
 }
 
 // ---------------------------------------------------------------- aktivní výprava
+function valid(r: RunState | undefined | null): RunState | undefined {
+  return r && r.version === RUN_VERSION && Array.isArray(r.slots) && Array.isArray(r.stash) ? r : undefined;
+}
+
 export async function loadRun(): Promise<RunState | undefined> {
-  return idbGet<RunState>('activeRun');
+  return valid(await idbGet<RunState>('run_v5'));
 }
 
 export function saveRun(run: RunState | null): Promise<void> {
   // zrcadlo v localStorage pro případ náhlého zavření (synchronní zápis)
   try {
-    if (run) localStorage.setItem('eos_activeRun_backup', JSON.stringify(run));
-    else localStorage.removeItem('eos_activeRun_backup');
+    if (run) localStorage.setItem('eos_run_v5_backup', JSON.stringify(run));
+    else localStorage.removeItem('eos_run_v5_backup');
   } catch {
     /* ignore */
   }
-  return run ? idbSet('activeRun', run) : idbDel('activeRun');
+  return run ? idbSet('run_v5', run) : idbDel('run_v5');
 }
 
 export function loadRunBackup(): RunState | undefined {
   try {
-    const raw = localStorage.getItem('eos_activeRun_backup');
-    return raw ? (JSON.parse(raw) as RunState) : undefined;
+    const raw = localStorage.getItem('eos_run_v5_backup');
+    return raw ? valid(JSON.parse(raw) as RunState) : undefined;
   } catch {
     return undefined;
   }
@@ -110,16 +115,16 @@ export function loadRunBackup(): RunState | undefined {
 // ---------------------------------------------------------------- archiv duchů
 const GHOST_LIMIT = 80;
 
-export async function loadGhosts(): Promise<KingdomSnapshot[]> {
-  return (await idbGet<KingdomSnapshot[]>('ghostArchive')) ?? [];
+export async function loadGhosts(): Promise<GhostSnapshot[]> {
+  return (await idbGet<GhostSnapshot[]>('ghosts_v5')) ?? [];
 }
 
-export async function addGhost(snap: KingdomSnapshot): Promise<void> {
+export async function addGhost(snap: GhostSnapshot): Promise<void> {
   const list = await loadGhosts();
   const filtered = list.filter((g) => g.id !== snap.id);
   filtered.push(snap);
   while (filtered.length > GHOST_LIMIT) filtered.shift();
-  await idbSet('ghostArchive', filtered);
+  await idbSet('ghosts_v5', filtered);
 }
 
 // ---------------------------------------------------------------- statistiky
@@ -127,21 +132,21 @@ export function defaultStats(): GlobalStats {
   return {
     totalRuns: 0,
     victories: 0,
-    bestEndlessStreak: 0,
+    bestWins: 0,
     highestBattleDamage: 0,
-    bestHit: 0,
     nationPlays: {},
-    emperorTitle: false,
     hallOfFame: [],
   };
 }
 
 export async function loadStats(): Promise<GlobalStats> {
-  return { ...defaultStats(), ...((await idbGet<GlobalStats>('globalStats')) ?? {}) };
+  const s = { ...defaultStats(), ...((await idbGet<GlobalStats>('stats_v5')) ?? {}) };
+  s.hallOfFame = (s.hallOfFame ?? []).filter((h) => typeof h.wins === 'number');
+  return s;
 }
 
 export async function saveStats(stats: GlobalStats): Promise<void> {
-  await idbSet('globalStats', stats);
+  await idbSet('stats_v5', stats);
 }
 
 // ---------------------------------------------------------------- nastavení

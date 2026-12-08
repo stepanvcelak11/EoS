@@ -1,0 +1,241 @@
+// AI soupeři: simulují celou výpravu podle stejných pravidel jako hráč (stejné zlato, obchod a úrovně)
+import { AI_ARCHETYPES, BOSS_NAMES, type AIArchetype } from '../data/aiArchetypes';
+import { ITEM_MAP } from '../data/items';
+import { NATIONS, NATION_MAP } from '../data/nations';
+import { CHOICE_MAP, PERK_MAP } from '../data/choices';
+import type { GhostSnapshot, ItemDef, OwnedItem, RunState, SideSetup } from '../types/game';
+import { Rng, hashString } from '../utils/rng';
+import {
+  XP_COST,
+  beginDay,
+  buyOffer,
+  buyXp,
+  chooseOption,
+  createRun,
+  firstFreeStash,
+  maxHpOf,
+  playerSetup,
+  reroll,
+  sellItem,
+  unlockedSlots,
+  wouldFuse,
+} from './run';
+import { fortPower } from './stats';
+
+const RARITY_VAL: Record<string, number> = { BRONZE: 1, SILVER: 2, GOLD: 3.4, DIAMOND: 5.2 };
+const STAR_VAL = [0, 1, 2.6, 6];
+
+function isEconOnly(def: ItemDef): boolean {
+  return !def.cooldown && def.passives.every((p) => p.k === 'DAY_GOLD' || p.k === 'DAY_XP');
+}
+
+function itemValue(def: ItemDef, star: number, arche: AIArchetype): number {
+  let pref = 0.6;
+  for (const t of def.tags) pref = Math.max(pref, (arche.tags[t] ?? 0) * 0.6 + 0.6);
+  return RARITY_VAL[def.rarity] * STAR_VAL[star] * pref;
+}
+
+function chooseBest(state: RunState): string {
+  const pc = state.pendingChoice!;
+  let best = pc.options[0];
+  let bs = -1;
+  for (const id of pc.options) {
+    let s = 1;
+    if (pc.kind === 'PERK') {
+      const p = PERK_MAP[id];
+      s = (p.startGold ?? 0) * 0.4 + (p.maxHpFlat ?? 0) * 0.05 + (p.dmgFlat ?? 0) * 2 + (p.startShield ?? 0) * 0.1 + (p.freeItemRarity ? 3 : 0) + 1;
+    } else {
+      const c = CHOICE_MAP[id];
+      for (const ef of c.effects) {
+        if (ef.kind === 'GOLD') s += ef.amount * 0.5;
+        if (ef.kind === 'XP') s += ef.amount * 0.5;
+        if (ef.kind === 'FREE_ITEM') s += RARITY_VAL[ef.rarity === 'ANY' ? 'SILVER' : ef.rarity] * STAR_VAL[ef.star] * 2;
+        if (ef.kind === 'UPGRADE_RANDOM') s += 5;
+        if (ef.kind === 'MAXHP') s += ef.amount * 0.05;
+        if (ef.kind === 'ADD_SLOT_TYPE') s += 3;
+        if (ef.kind === 'LIFE') s += 1;
+      }
+    }
+    if (s > bs) {
+      bs = s;
+      best = id;
+    }
+  }
+  return best;
+}
+
+function resolveChoices(state: RunState): RunState {
+  let guard = 0;
+  while (state.pendingChoice && guard++ < 10) state = chooseOption(state, chooseBest(state)).state;
+  return state;
+}
+
+/** Rozmístí nejlepší předměty do pevnosti a zbytek nechá v batohu; zlepšuje výměnami dvojic */
+function arrange(state: RunState, arche: AIArchetype): RunState {
+  const un = unlockedSlots(state);
+  const all: OwnedItem[] = [];
+  state.slots.forEach((s) => s.item && all.push(s.item));
+  state.stash.forEach((s) => s && all.push(s));
+  const combat = all.filter((i) => !isEconOnly(ITEM_MAP[i.itemId]));
+  const econ = all.filter((i) => isEconOnly(ITEM_MAP[i.itemId]));
+  combat.sort((a, b) => itemValue(ITEM_MAP[b.itemId], b.star, arche) - itemValue(ITEM_MAP[a.itemId], a.star, arche));
+  const inFort = combat.slice(0, un);
+  const rest = [...combat.slice(un), ...econ];
+  const slots = state.slots.map((s, i) => ({ ...s, item: i < un ? (inFort[i] ?? null) : null }));
+  const stash: (OwnedItem | null)[] = state.stash.map(() => null);
+  rest.forEach((it, i) => {
+    if (i < stash.length) stash[i] = it;
+  });
+  let next: RunState = { ...state, slots, stash };
+  const ctx = () => ({ slots: next.slots, unlocked: un, nationId: next.nationId, perks: next.perks, gold: next.gold });
+  let best = fortPower(ctx());
+  for (let pass = 0; pass < 2; pass++) {
+    let improved = false;
+    for (let a = 0; a < un; a++) {
+      for (let b = a + 1; b < un; b++) {
+        const s2 = next.slots.map((s) => ({ ...s }));
+        const tmp = s2[a].item;
+        s2[a].item = s2[b].item;
+        s2[b].item = tmp;
+        const trial = { ...next, slots: s2 };
+        const p = fortPower({ slots: s2, unlocked: un, nationId: trial.nationId, perks: trial.perks, gold: trial.gold });
+        if (p > best + 0.01) {
+          best = p;
+          next = trial;
+          improved = true;
+        }
+      }
+    }
+    if (!improved) break;
+  }
+  return next;
+}
+
+function shopTurn(state: RunState, arche: AIArchetype, rng: Rng): RunState {
+  state = resolveChoices(state);
+  const want = Math.min(10, 1 + Math.floor(state.day * (0.5 + arche.tempo * 0.35)));
+  let g = 0;
+  while (state.level < want && state.gold >= XP_COST + 2 && g++ < 6) {
+    state = buyXp(state).state;
+    state = resolveChoices(state);
+  }
+  let rerolls = 0;
+  for (let iter = 0; iter < 14; iter++) {
+    let bestUid: string | null = null;
+    let bestScore = 0;
+    for (const o of state.shop) {
+      if (o.sold || o.price > state.gold) continue;
+      const def = ITEM_MAP[o.itemId];
+      if (isEconOnly(def) && (state.day > 8 || rng.next() > arche.econ)) continue;
+      let s = itemValue(def, 1, arche) / Math.max(1, o.price * 0.25);
+      const copies = [...state.slots.map((x) => x.item), ...state.stash].filter((x) => x?.itemId === def.id && x.star === 1).length;
+      s += copies * 1.2;
+      if (firstFreeStash(state) < 0 && !wouldFuse(state, def.id)) continue;
+      if (s > bestScore) {
+        bestScore = s;
+        bestUid = o.uid;
+      }
+    }
+    if (bestUid && bestScore > 0.5) {
+      state = buyOffer(state, bestUid).state;
+      continue;
+    }
+    if (state.gold >= 4 && rerolls < 3) {
+      state = reroll(state).state;
+      rerolls++;
+      continue;
+    }
+    break;
+  }
+  state = resolveChoices(state);
+  state = arrange(state, arche);
+  // uvolnit batoh: prodat nejslabší přebytečné předměty
+  let free = state.stash.filter((x) => !x).length;
+  while (free < 2) {
+    let worst = -1;
+    let wv = Infinity;
+    state.stash.forEach((it, i) => {
+      if (!it) return;
+      const v = isEconOnly(ITEM_MAP[it.itemId]) ? 50 : itemValue(ITEM_MAP[it.itemId], it.star, arche);
+      if (v < wv) {
+        wv = v;
+        worst = i;
+      }
+    });
+    if (worst < 0) break;
+    state = sellItem(state, { area: 'stash', idx: worst }).state;
+    free++;
+  }
+  return state;
+}
+
+export function simulateAI(seed: number, arche: AIArchetype, nationId: string, targetDay: number): RunState {
+  const rng = new Rng(seed ^ 0xa11ce);
+  let state = createRun(nationId, seed);
+  for (let d = 1; d <= targetDay; d++) {
+    state = shopTurn(state, arche, rng);
+    if (d < targetDay) state = beginDay(state);
+  }
+  return state;
+}
+
+function pickArche(rng: Rng): AIArchetype {
+  return rng.pick(AI_ARCHETYPES);
+}
+
+export function isBossFight(run: RunState): boolean {
+  return run.endless && (run.wins + 1) % 5 === 0;
+}
+
+export function generateOpponent(run: RunState, ghosts: GhostSnapshot[]): SideSetup {
+  const seed = (hashString(`${run.runId}_${run.day}_${run.history.length}`) ^ run.seed) >>> 0;
+  const rng = new Rng(seed);
+  const boss = isBossFight(run);
+  const pool = ghosts.filter((g) => g.day === run.day && !g.id.startsWith(run.runId));
+  if (!boss && pool.length && rng.chance(0.4)) {
+    const g = rng.pick(pool);
+    return {
+      name: `Duch: ${g.label}`,
+      nationId: g.nationId,
+      level: g.level,
+      maxHp: g.maxHp,
+      slots: g.slots.map((s) => ({ ...s, item: s.item ? { ...s.item } : null })),
+      unlocked: g.unlocked,
+      perks: [...g.perks],
+      gold: g.gold,
+      isGhost: true,
+      isBoss: false,
+    };
+  }
+  const arche = pickArche(rng);
+  const nationId = rng.chance(0.55) ? rng.pick(arche.nations) : rng.pick(NATIONS).id;
+  const sim = simulateAI(seed, arche, nationId, run.day + (boss ? 3 : 0));
+  const setup = playerSetup(sim);
+  const nation = NATION_MAP[nationId];
+  if (boss) {
+    setup.maxHp = Math.round(maxHpOf(sim) * 1.35);
+    setup.name = `Boss: ${BOSS_NAMES[Math.floor(run.wins / 5) % BOSS_NAMES.length]}`;
+    setup.isBoss = true;
+  } else {
+    setup.name = `${arche.title} (${nation?.name ?? ''})`;
+  }
+  return setup;
+}
+
+export function snapshotGhost(run: RunState): GhostSnapshot {
+  const s = playerSetup(run);
+  return {
+    id: `${run.runId}_d${run.day}`,
+    day: run.day,
+    wins: run.wins,
+    nationId: run.nationId,
+    level: run.level,
+    maxHp: s.maxHp,
+    slots: s.slots,
+    unlocked: s.unlocked,
+    perks: s.perks,
+    gold: s.gold,
+    label: `${NATION_MAP[run.nationId]?.name ?? 'Říše'}, den ${run.day}`,
+    savedAt: Date.now(),
+  };
+}

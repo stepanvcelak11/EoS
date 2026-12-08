@@ -1,247 +1,202 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { BarChart3, ChevronDown, ChevronUp, FastForward, Pause, Play, SkipForward } from 'lucide-react';
-import { BattleRenderer } from '../canvas/battleRenderer';
-import { STATUS_ICON, STATUS_LABEL } from '../data/buildings';
+import { BattleScene, SCENE_H, SCENE_W } from '../canvas/battleScene';
+import { ITEM_MAP } from '../data/items';
 import { NATION_MAP } from '../data/nations';
-import { Battle, DT, type MeterEntry } from '../engine/battleEngine';
-import { createBattleSetup } from '../engine/battleSetup';
+import { COMBAT_DT, Combat, OVERTIME_AT, type SideState } from '../engine/combat';
+import { lifeLoss, playerSetup, type BattleOutcome } from '../engine/run';
 import { sound, type SfxName } from '../engine/soundEngine';
-import type { RunState, StatusType } from '../types/game';
-
-export interface BattleResult {
-  won: boolean;
-  damageDealt: number;
-  bestHit: number;
-  duration: number;
-  opponentName: string;
-  multicasts: number;
-  statuses: Record<StatusType, number>;
-  top: MeterEntry[];
-}
+import { FORT_COLS } from '../engine/stats';
+import type { RunState } from '../types/game';
+import { hashString } from '../utils/rng';
+import { Art, ItemTile, UiIcon } from './ui';
 
 interface Props {
   run: RunState;
-  onFinish: (r: BattleResult) => void;
+  onFinish: (r: BattleOutcome) => void;
 }
 
 export default function BattleScreen({ run, onFinish }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const opp = run.opponent!;
-  const battle = useMemo(() => new Battle(createBattleSetup(run, opp)), [run, opp]);
+  const seed = useMemo(() => hashString(`${run.runId}_${run.day}_${run.history.length}`), [run]);
+  const combat = useMemo(() => new Combat(playerSetup(run), opp, seed), [run, opp, seed]);
   const [speed, setSpeed] = useState(1);
   const [paused, setPaused] = useState(false);
-  const [meterOpen, setMeterOpen] = useState(window.innerWidth > 768);
   const [, setTick] = useState(0);
-  const [result, setResult] = useState<BattleResult | null>(null);
+  const [done, setDone] = useState(false);
   const speedRef = useRef(speed);
   const pausedRef = useRef(paused);
   speedRef.current = speed;
   pausedRef.current = paused;
 
-  const playerColor = NATION_MAP[run.nationId]?.color ?? '#2563eb';
-  const enemyColor = opp.isBoss ? '#a16207' : NATION_MAP[opp.nationId]?.color && NATION_MAP[opp.nationId].color !== playerColor ? NATION_MAP[opp.nationId].color : '#7f1d1d';
+  const pColor = NATION_MAP[run.nationId]?.color ?? '#2563eb';
+  const oNation = NATION_MAP[opp.nationId];
+  const eColor = opp.isBoss ? '#1c1917' : oNation && oNation.color !== pColor ? oNation.color : '#7f1d1d';
 
   useEffect(() => {
-    if (!canvasRef.current) return;
-    const renderer = new BattleRenderer(canvasRef.current, [playerColor, enemyColor]);
+    const cv = canvasRef.current;
+    if (!cv) return;
+    const scene = new BattleScene(seed, [pColor, eColor]);
+    const ctx = cv.getContext('2d')!;
     let raf = 0;
     let last = performance.now();
     let acc = 0;
-    let uiTimer = 0;
-    let done = false;
+    let ui = 0;
+    let seenEv = 0;
+    let finishedFlag = false;
     const t0 = performance.now();
     const loop = (now: number) => {
       const dt = Math.min(0.1, (now - last) / 1000);
       last = now;
-      if (!pausedRef.current && !battle.finished) {
+      if (!pausedRef.current && !combat.finished) {
         acc += dt * speedRef.current;
         let steps = 0;
-        while (acc >= DT && steps < 12) {
-          battle.step();
-          acc -= DT;
+        while (acc >= COMBAT_DT && steps < 20) {
+          combat.step();
+          acc -= COMBAT_DT;
           steps++;
         }
-        if (steps >= 12) acc = 0;
       }
-      // zvuky
-      if (battle.sounds.length) {
-        const uniq = [...new Set(battle.sounds)].slice(0, 4);
-        battle.sounds.length = 0;
-        for (const s of uniq) sound.play(s as SfxName);
+      // zvuky nových událostí
+      const sfx = new Set<SfxName>();
+      for (; seenEv < combat.events.length; seenEv++) {
+        const e = combat.events[seenEv];
+        const def = ITEM_MAP[e.itemId];
+        if (e.kinds.includes('DMG')) {
+          if (def.tags.includes('ARTILLERY') || def.tags.includes('NAVAL')) sfx.add('siege');
+          else if (def.tags.includes('MYSTIC')) sfx.add('arrow');
+          else sfx.add('hit');
+        }
+        if (e.crit) sfx.add('thunder');
+        if (e.kinds.includes('BURN')) sfx.add('fire');
+        if (e.kinds.includes('HEAL') || e.kinds.includes('REGEN')) sfx.add('heal');
+        if (e.kinds.includes('TRIGGER')) sfx.add('multicast');
       }
-      renderer.render(battle, (now - t0) / 1000);
-      uiTimer += dt;
-      if (uiTimer > 0.25) {
-        uiTimer = 0;
+      [...sfx].slice(0, 3).forEach((s) => sound.play(s));
+      // vykreslení
+      const r = cv.getBoundingClientRect();
+      const dpr = Math.min(2.5, window.devicePixelRatio || 1);
+      if (cv.width !== Math.round(r.width * dpr) || cv.height !== Math.round(r.height * dpr)) {
+        cv.width = Math.max(1, Math.round(r.width * dpr));
+        cv.height = Math.max(1, Math.round(r.height * dpr));
+      }
+      const fit = Math.min(r.width / SCENE_W, r.height / SCENE_H);
+      const scale = r.height > r.width ? Math.min((r.width / SCENE_W) * 1.35, r.height / SCENE_H) : fit * 1.08;
+      const ox = (r.width - SCENE_W * scale) / 2;
+      const oy = (r.height - SCENE_H * scale) / 2;
+      ctx.setTransform(dpr * scale, 0, 0, dpr * scale, dpr * ox, dpr * oy);
+      scene.render(ctx, combat, (now - t0) / 1000, scale * dpr);
+      ui += dt;
+      if (ui > 0.1) {
+        ui = 0;
         setTick((t) => t + 1);
       }
-      if (battle.finished && !done) {
-        done = true;
-        const won = battle.winner === 0;
-        sound.play(won ? 'victory' : 'defeat');
+      if (combat.finished && !finishedFlag) {
+        finishedFlag = true;
         setTimeout(() => {
-          setResult({
-            won,
-            damageDealt: battle.totalDamage[0],
-            bestHit: battle.bestHit,
-            duration: battle.time,
-            opponentName: opp.name,
-            multicasts: battle.multicasts[0],
-            statuses: { ...battle.statusApplied[0] },
-            top: battle.topMeter(0, 5),
-          });
-        }, 900);
+          setDone(true);
+          sound.play(combat.winner === 0 ? 'victory' : 'defeat');
+        }, 900 / Math.max(1, speedRef.current));
       }
       raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);
-    return () => {
-      cancelAnimationFrame(raf);
-      renderer.destroy();
-    };
-  }, [battle, playerColor, enemyColor, opp.name]);
+    return () => cancelAnimationFrame(raf);
+  }, [combat, seed, pColor, eColor]);
 
-  const skip = () => {
-    battle.runToEnd();
-  };
+  const me = combat.sides[0];
+  const foe = combat.sides[1];
+  const won = combat.winner === 0;
+  const draw = combat.finished && combat.winner === null;
+  const top = [...me.items].sort((a, b) => b.dealt - a.dealt).slice(0, 3);
 
-  const tc0 = battle.tc[0];
-  const tc1 = battle.tc[1];
-  const top0 = battle.topMeter(0, 6);
-  const top1 = battle.topMeter(1, 3);
-  const maxDmg = Math.max(1, ...top0.map((m) => m.damage + m.healing));
-  const statuses = battle.statusApplied[0];
+  const finish = () =>
+    onFinish({
+      won,
+      draw,
+      damageDealt: Math.round(me.dealt),
+      opponentName: opp.name,
+    });
 
   return (
-    <div className="relative flex h-full flex-col bg-stone-900">
-      <header className="parchment-dark z-10 grid grid-cols-[1fr_auto_1fr] items-center gap-2 px-2 py-1.5 text-amber-50">
-        <div className="min-w-0">
-          <div className="truncate text-sm font-bold">{NATION_MAP[run.nationId]?.name}</div>
-          <HpBar frac={tc0.hp / tc0.maxHp} color="#22c55e" label={`${Math.max(0, Math.ceil(tc0.hp))}`} />
-        </div>
+    <div className="flex h-full flex-col overflow-hidden bg-stone-950">
+      {/* horní lišta: životy */}
+      <div className="parchment-dark z-10 grid grid-cols-[1fr_auto_1fr] items-center gap-2 px-2 py-1.5 text-amber-50">
+        <SideBar side={me} name={NATION_MAP[run.nationId]?.adjective ?? 'Vy'} flag={NATION_MAP[run.nationId]?.flag} color="#4ade80" />
         <div className="text-center">
-          <div className="title-font text-lg font-bold leading-none">{Math.floor(battle.time)} s</div>
-          <div className="text-[10px] text-amber-200/70">Den {run.day}</div>
+          <div className="title-font text-lg font-bold leading-none">{Math.floor(combat.t)} s</div>
+          {combat.t > OVERTIME_AT - 5 && !combat.finished && (
+            <div className="text-[10px] font-bold text-red-400">{combat.t > OVERTIME_AT ? 'Vyčerpání zásob!' : 'Brzy vyčerpání'}</div>
+          )}
         </div>
-        <div className="min-w-0 text-right">
-          <div className="truncate text-sm font-bold" style={{ color: opp.isBoss ? '#fbbf24' : undefined }}>
-            {opp.isGhost ? '👻 ' : opp.isBoss ? '👑 ' : ''}
-            {opp.name}
-          </div>
-          <HpBar frac={tc1.hp / tc1.maxHp} color="#ef4444" label={`${Math.max(0, Math.ceil(tc1.hp))}`} reverse />
-        </div>
-      </header>
+        <SideBar side={foe} name={opp.name} flag={oNation?.flag} color="#f87171" right />
+      </div>
 
+      {/* scéna */}
       <div className="relative min-h-0 flex-1">
-        <canvas ref={canvasRef} className="h-full w-full" />
-
-        {/* ovládání rychlosti */}
-        <div className="absolute bottom-2 left-1/2 flex -translate-x-1/2 gap-1 rounded-lg bg-stone-900/80 p-1">
-          <button className={paused ? 'btn-gold px-2 py-1' : 'btn-stone px-2 py-1'} onClick={() => setPaused((p) => !p)} aria-label="Pauza">
-            {paused ? <Play size={16} /> : <Pause size={16} />}
-          </button>
+        <canvas ref={canvasRef} className="absolute inset-0 h-full w-full" />
+        <div className="absolute right-2 top-2 flex gap-1">
           {[1, 2, 4].map((s) => (
-            <button
-              key={s}
-              className={speed === s && !paused ? 'btn-gold px-2.5 py-1 text-sm' : 'btn-stone px-2.5 py-1 text-sm'}
-              onClick={() => {
-                setSpeed(s);
-                setPaused(false);
-              }}
-            >
-              {s === 4 ? <FastForward size={14} /> : null}
+            <button key={s} className={`rounded-md px-2 py-1 text-xs font-bold ${speed === s ? 'bg-amber-400 text-stone-900' : 'bg-stone-900/70 text-amber-50'}`} style={{ border: '2px solid #1c1917' }} onClick={() => setSpeed(s)}>
               {s}×
             </button>
           ))}
-          <button className="btn-stone px-2 py-1 text-sm" onClick={skip} disabled={battle.finished} aria-label="Přeskočit">
-            <SkipForward size={16} />
+          <button className="rounded-md bg-stone-900/70 px-2 py-1 text-amber-50" style={{ border: '2px solid #1c1917' }} onClick={() => setPaused((p) => !p)} aria-label={paused ? 'Pokračovat' : 'Pozastavit'}>
+            <UiIcon name={paused ? 'play' : 'pause'} size={16} />
+          </button>
+          <button
+            className="rounded-md bg-stone-900/70 px-2 py-1 text-amber-50"
+            style={{ border: '2px solid #1c1917' }}
+            onClick={() => {
+              combat.runToEnd();
+            }}
+            aria-label="Přeskočit"
+          >
+            <UiIcon name="skip" size={16} />
           </button>
         </div>
-
-        {/* měřič synergií a poškození */}
-        <div className="absolute right-2 top-2 w-60 max-w-[70vw] rounded-lg bg-stone-900/85 text-amber-50 shadow-lg" style={{ border: '2px solid #0c0a09' }}>
-          <button className="flex w-full items-center justify-between px-2 py-1 text-sm font-bold" onClick={() => setMeterOpen((o) => !o)}>
-            <span className="flex items-center gap-1">
-              <BarChart3 size={14} /> Měřič synergií
-            </span>
-            {meterOpen ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-          </button>
-          {meterOpen && (
-            <div className="space-y-1 px-2 pb-2 text-xs">
-              {top0.length === 0 && <div className="text-amber-200/60">Čekání na první střet…</div>}
-              {top0.map((m) => (
-                <div key={m.srcId}>
-                  <div className="flex justify-between gap-1">
-                    <span className="truncate">
-                      {m.icon} {m.name}
-                    </span>
-                    <span className="shrink-0 font-bold">
-                      {Math.round(m.damage)}
-                      {m.healing > 0 && <span className="text-green-400"> +{Math.round(m.healing)}</span>}
-                    </span>
-                  </div>
-                  <div className="flex h-1.5 overflow-hidden rounded bg-stone-700">
-                    <div className="bg-amber-400" style={{ width: `${(m.damage / maxDmg) * 100}%` }} />
-                    <div className="bg-green-500" style={{ width: `${(m.healing / maxDmg) * 100}%` }} />
-                  </div>
-                </div>
-              ))}
-              <div className="mt-1 flex flex-wrap gap-x-2 gap-y-0.5 border-t border-stone-700 pt-1">
-                {(Object.keys(statuses) as StatusType[])
-                  .filter((s) => statuses[s] > 0)
-                  .map((s) => (
-                    <span key={s} title={STATUS_LABEL[s]}>
-                      {STATUS_ICON[s]} {Math.round(statuses[s])}
-                    </span>
-                  ))}
-                {battle.multicasts[0] > 0 && <span className="text-fuchsia-300">✨ Multicast ×{battle.multicasts[0]}</span>}
-              </div>
-              {top1.length > 0 && (
-                <div className="border-t border-stone-700 pt-1 text-red-300/80">
-                  Nepřítel: {top1.map((m) => `${m.icon} ${Math.round(m.damage)}`).join(' · ')}
-                </div>
-              )}
-            </div>
-          )}
-        </div>
+        {opp.isGhost && <div className="absolute left-2 top-2 rounded bg-violet-900/80 px-2 py-0.5 text-[10px] font-bold text-violet-100">Duch jiné výpravy</div>}
+        {opp.isBoss && <div className="absolute left-2 top-2 rounded bg-red-900/80 px-2 py-0.5 text-xs font-bold text-amber-100">BOSS</div>}
       </div>
 
-      {result && (
-        <div className="absolute inset-0 z-40 flex items-center justify-center bg-black/60 p-3">
+      {/* desky předmětů */}
+      <div className="parchment-dark grid grid-cols-2 gap-2 px-2 py-2">
+        <Board side={me} unlocked={me.setup.unlocked} label="Vaše pevnost" />
+        <Board side={foe} unlocked={foe.setup.unlocked} label="Nepřítel" />
+      </div>
+
+      {done && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3">
           <div className="parchment anim-in w-full max-w-md rounded-xl p-4 text-center">
-            <div className="text-5xl">{result.won ? '🏆' : '💀'}</div>
-            <h2 className={`title-font text-3xl font-bold ${result.won ? 'text-amber-700' : 'text-red-800'}`}>{result.won ? 'Vítězství!' : 'Porážka'}</h2>
+            <div className="flex justify-center">
+              <Art k={won ? 'trophy' : draw ? 'shield' : 'heart'} size={64} />
+            </div>
+            <h2 className="title-font mt-1 text-3xl font-bold text-stone-900">{won ? 'Vítězství!' : draw ? 'Remíza' : 'Porážka'}</h2>
             <p className="text-sm text-stone-700">
-              {result.won ? `Porazili jste: ${result.opponentName}` : `Podlehli jste: ${result.opponentName}`} · {Math.round(result.duration)} s
+              {won ? `Pevnost ${opp.name} padla.` : draw ? 'Obě pevnosti vydržely stejně – ztrácíte 1 srdce.' : `Ztrácíte ${lifeLoss(run)} ${lifeLoss(run) === 1 ? 'srdce' : 'srdce'}.`}
             </p>
-            <div className="mt-3 grid grid-cols-3 gap-1 text-xs">
-              <div className="rounded bg-stone-900/10 p-1.5">
-                <div className="text-stone-600">Poškození</div>
-                <div className="text-base font-bold">{Math.round(result.damageDealt).toLocaleString('cs-CZ')}</div>
+            <div className="mt-2 grid grid-cols-2 gap-2 text-sm">
+              <div className="rounded-md bg-stone-900/10 p-2">
+                <div className="text-[11px] text-stone-600">Vaše poškození</div>
+                <div className="text-lg font-bold">{Math.round(me.dealt)}</div>
               </div>
-              <div className="rounded bg-stone-900/10 p-1.5">
-                <div className="text-stone-600">Nejsilnější úder</div>
-                <div className="text-base font-bold">{Math.round(result.bestHit)}</div>
-              </div>
-              <div className="rounded bg-stone-900/10 p-1.5">
-                <div className="text-stone-600">Multicasty</div>
-                <div className="text-base font-bold">{result.multicasts}</div>
+              <div className="rounded-md bg-stone-900/10 p-2">
+                <div className="text-[11px] text-stone-600">Délka boje</div>
+                <div className="text-lg font-bold">{Math.round(combat.t)} s</div>
               </div>
             </div>
-            {result.top.length > 0 && (
-              <div className="mt-2 rounded bg-stone-900/10 p-2 text-left text-xs">
-                <div className="mb-1 font-bold">Kdo nesl bitvu:</div>
-                {result.top.slice(0, 3).map((m, i) => (
-                  <div key={m.srcId}>
-                    {['🥇', '🥈', '🥉'][i]} {m.icon} {m.name} – {Math.round(m.damage)} poškození
-                    {m.healing > 0 ? `, ${Math.round(m.healing)} léčení` : ''} · {m.kills} zabití
+            {top.length > 0 && (
+              <div className="mt-2 text-left">
+                <div className="text-xs font-bold text-stone-700">Nejlepší předměty</div>
+                {top.map((it) => (
+                  <div key={it.eff.idx} className="flex items-center gap-2 text-sm">
+                    <Art k={it.eff.def.art} size={22} /> {it.eff.def.name} – {Math.round(it.dealt)} poškození, {it.fires}× výstřel
                   </div>
                 ))}
               </div>
             )}
-            {!result.won && <p className="mt-2 text-sm font-bold text-red-800">Prestiž −{Math.round((10 + run.day * 2) * (NATION_MAP[run.nationId]?.prestigeLossMultiplier ?? 1))}</p>}
-            <button className="btn-gold mt-4 w-full text-lg" onClick={() => onFinish(result)}>
-              Pokračovat
+            <button className="btn-gold mt-3 w-full text-lg" onClick={finish}>
+              <UiIcon name="continue" size={18} /> Pokračovat
             </button>
           </div>
         </div>
@@ -250,14 +205,64 @@ export default function BattleScreen({ run, onFinish }: Props) {
   );
 }
 
-function HpBar({ frac, color, label, reverse }: { frac: number; color: string; label: string; reverse?: boolean }) {
+function SideBar({ side, name, flag, color, right = false }: { side: SideState; name: string; flag?: string; color: string; right?: boolean }) {
+  const frac = Math.max(0, side.hp / side.maxHp);
+  const sh = Math.min(1, side.shield / side.maxHp);
   return (
-    <div className="relative mt-0.5 h-3.5 overflow-hidden rounded bg-stone-700" style={{ border: '1.5px solid #0c0a09' }}>
-      <div
-        className="absolute inset-y-0 transition-all"
-        style={{ width: `${Math.max(0, Math.min(1, frac)) * 100}%`, background: color, [reverse ? 'right' : 'left']: 0 }}
-      />
-      <div className="absolute inset-0 text-center text-[10px] font-bold leading-[12px] text-white">🏰 {label}</div>
+    <div className={`min-w-0 ${right ? 'text-right' : ''}`}>
+      <div className={`flex items-center gap-1 ${right ? 'flex-row-reverse' : ''}`}>
+        {flag && <Art k={`flag:${flag}`} size={20} />}
+        <span className="truncate text-xs font-bold">{name}</span>
+      </div>
+      <div className="relative mt-0.5 h-3.5 overflow-hidden rounded bg-stone-800" style={{ border: '1.5px solid #0c0a09' }}>
+        <div className="absolute inset-y-0 transition-all" style={{ [right ? 'right' : 'left']: 0, width: `${frac * 100}%`, background: color }} />
+        {sh > 0 && <div className="absolute inset-y-0 opacity-70" style={{ [right ? 'right' : 'left']: 0, width: `${sh * 100}%`, background: 'repeating-linear-gradient(90deg,#bfdbfe 0 4px,#93c5fd 4px 8px)', height: '40%' }} />}
+        <div className="absolute inset-0 flex items-center justify-center text-[10px] font-bold text-white" style={{ textShadow: '0 1px 0 #000' }}>
+          {Math.max(0, Math.ceil(side.hp))} / {side.maxHp}
+        </div>
+      </div>
+      <div className={`mt-0.5 flex gap-1.5 text-[10px] font-bold ${right ? 'justify-end' : ''}`}>
+        {side.shield > 0 && <StatusPip icon="shield" v={side.shield} />}
+        {side.burn > 0 && <StatusPip icon="burn" v={side.burn} />}
+        {side.poison > 0 && <StatusPip icon="poison" v={side.poison} />}
+        {side.regen > 0 && <StatusPip icon="regen" v={side.regen} />}
+      </div>
+    </div>
+  );
+}
+
+function StatusPip({ icon, v }: { icon: string; v: number }) {
+  return (
+    <span className="flex items-center gap-0.5">
+      <Art k={icon} size={13} />
+      {Math.round(v)}
+    </span>
+  );
+}
+
+function Board({ side, unlocked, label }: { side: SideState; unlocked: number; label: string }) {
+  const tile = Math.max(30, Math.min(48, Math.floor((window.innerWidth / 2 - 30) / 4)));
+  return (
+    <div className="min-w-0">
+      <div className="mb-0.5 text-[10px] font-bold text-amber-100/80">{label}</div>
+      <div className="flex flex-col gap-0.5">
+        {[2, 1, 0].filter((f) => f * FORT_COLS < Math.max(4, unlocked)).map((floor) => (
+          <div key={floor} className="flex gap-0.5">
+            {[0, 1, 2, 3].map((col) => {
+              const idx = floor * FORT_COLS + col;
+              const it = side.byIdx.get(idx);
+              if (idx >= unlocked) return <div key={col} style={{ width: tile, height: tile }} className="rounded bg-stone-800/40" />;
+              if (!it) return <div key={col} style={{ width: tile, height: tile, border: '1px dashed rgba(255,240,210,0.15)' }} className="rounded" />;
+              const frac = it.eff.cooldown ? Math.min(1, it.timer / it.eff.cooldown) : undefined;
+              return (
+                <div key={col} style={{ transform: it.flash > 0 ? `scale(${1 + it.flash * 0.12})` : undefined }}>
+                  <ItemTile item={it.eff.item} size={tile} cooldownFrac={frac} />
+                </div>
+              );
+            })}
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

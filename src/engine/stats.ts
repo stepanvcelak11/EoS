@@ -1,0 +1,323 @@
+// Výpočet efektivních hodnot předmětů v pevnosti (hvězdy, sousedé, pozice, národ, výsady)
+import { ITEM_MAP, starMult } from '../data/items';
+import { NATION_MAP } from '../data/nations';
+import { PERK_MAP } from '../data/choices';
+import type { FortSlot, ItemDef, OwnedItem, Tag } from '../types/game';
+
+export const FORT_COLS = 4;
+export const FORT_ROWS = 3;
+export const FORT_SIZE = FORT_COLS * FORT_ROWS;
+export const MIN_COOLDOWN = 0.8;
+
+export function slotsForLevel(level: number, nationId: string): number {
+  const delta = NATION_MAP[nationId]?.slotDelta ?? 0;
+  return Math.max(2, Math.min(FORT_SIZE, 3 + level + delta));
+}
+
+export function baseHpForLevel(level: number): number {
+  return Math.round(150 + 50 * level + 12 * level * level);
+}
+
+/** Sousední pozice: vlevo, vpravo, nad, pod (index = patro*4 + sloupec, patro 0 = přízemí) */
+export function neighbors(idx: number, unlocked: number): number[] {
+  const col = idx % FORT_COLS;
+  const out: number[] = [];
+  if (col > 0) out.push(idx - 1);
+  if (col < FORT_COLS - 1) out.push(idx + 1);
+  out.push(idx + FORT_COLS);
+  out.push(idx - FORT_COLS);
+  return out.filter((n) => n >= 0 && n < unlocked);
+}
+
+export interface EffItem {
+  idx: number;
+  item: OwnedItem;
+  def: ItemDef;
+  cooldown: number | null;
+  dmg: number;
+  shield: number;
+  heal: number;
+  burn: number;
+  poison: number;
+  regen: number;
+  slow: number;
+  haste: number;
+  charge: number;
+  trigger: boolean;
+  triggerTag?: Tag;
+  grow: number;
+  growAdj: number;
+  cleanse: number;
+  crit: number;
+  multi: number;
+  furnaceBurn: number;
+  startShield: number;
+  startRegen: number;
+  startHasteAll: number;
+  maxHp: number;
+  bonuses: string[]; // lidsky čitelné zdroje bonusů
+}
+
+export interface FortContext {
+  slots: FortSlot[];
+  unlocked: number;
+  nationId: string;
+  perks: string[];
+  gold: number;
+}
+
+function has(def: ItemDef, k: string): boolean {
+  return def.actions.some((a) => a.k === k);
+}
+
+function actionVal(def: ItemDef, k: string): number {
+  return def.actions.filter((a) => a.k === k).reduce((s, a) => s + a.v, 0);
+}
+
+export function computeItem(ctx: FortContext, idx: number): EffItem | null {
+  const slot = ctx.slots[idx];
+  if (!slot?.item || idx >= ctx.unlocked) return null;
+  const item = slot.item;
+  const def = ITEM_MAP[item.itemId];
+  if (!def) return null;
+  const star = item.star;
+  const nation = NATION_MAP[ctx.nationId];
+  const perks = ctx.perks.map((p) => PERK_MAP[p]).filter(Boolean);
+  const F = starMult(star, 'flat');
+  const P = starMult(star, 'pct');
+  const D = starMult(star, 'dur');
+  const bonuses: string[] = [];
+  const adjMult = nation?.adjacencyMult ?? 1;
+
+  let dmg = actionVal(def, 'DMG') * F;
+  let shield = actionVal(def, 'SHIELD') * F;
+  let heal = actionVal(def, 'HEAL') * F;
+  let burn = actionVal(def, 'BURN') * F;
+  let poison = actionVal(def, 'POISON') * F;
+  let regen = actionVal(def, 'REGEN') * F;
+  const slow = actionVal(def, 'SLOW') * D;
+  const haste = actionVal(def, 'HASTE_ADJ') * D;
+  const charge = actionVal(def, 'CHARGE_ADJ') * D;
+  const grow = actionVal(def, 'GROW') * F;
+  const growAdj = actionVal(def, 'GROW_ADJ') * F;
+  const cleanse = actionVal(def, 'CLEANSE') * F;
+  const trig = def.actions.find((a) => a.k === 'TRIGGER_ADJ');
+  let crit = 0;
+  let multi = 0;
+  let cdPct = 0;
+  let dmgPct = 0;
+  let startShield = 0;
+  let startRegen = 0;
+  let startHasteAll = 0;
+  let maxHp = 0;
+  let furnaceBurn = 0;
+
+  for (const p of def.passives) {
+    if (p.k === 'CRIT') crit += (p.v / 100) * P;
+    if (p.k === 'MULTI') multi += (p.v / 100) * P;
+    if (p.k === 'START_SHIELD') startShield += p.v * F;
+    if (p.k === 'START_REGEN') startRegen += p.v * F;
+    if (p.k === 'START_HASTE_ALL') startHasteAll += p.v * D;
+    if (p.k === 'MAXHP') maxHp += p.v * F;
+    if (p.k === 'SHIELD_PER_GOLD') startShield += p.v * F * Math.min(ctx.gold, 40);
+    if (p.k === 'TAG_COUNT_DMG' && p.tag && dmg > 0) {
+      let n = 0;
+      ctx.slots.forEach((s, i) => {
+        if (i !== idx && i < ctx.unlocked && s.item && ITEM_MAP[s.item.itemId].tags.includes(p.tag!)) n++;
+      });
+      if (n > 0) {
+        dmg += p.v * F * n;
+        bonuses.push(`+${p.v * F * n} poškození za ${n} předmětů`);
+      }
+    }
+  }
+
+  // pozice
+  switch (slot.type) {
+    case 'POWDER':
+      if (dmg > 0) {
+        dmg += 6 * F;
+        bonuses.push(`Prachárna +${6 * F} poškození`);
+      }
+      break;
+    case 'BASTION':
+      startShield += 20 * F;
+      bonuses.push(`Bašta +${20 * F} štítu na začátku`);
+      break;
+    case 'ARSENAL':
+      cdPct += 0.15;
+      bonuses.push('Zbrojnice −15 % časovače');
+      break;
+    case 'CHAPEL':
+      startRegen += 3 * F;
+      bonuses.push(`Kaple +${3 * F} Regenerace`);
+      break;
+    case 'BELFRY':
+      multi += 0.25;
+      bonuses.push('Zvonice +25 % opakování');
+      break;
+    case 'FURNACE':
+      furnaceBurn += 2;
+      bonuses.push('Výheň +2 Hoření za výstřel');
+      break;
+    default:
+      break;
+  }
+
+  // sousedé
+  const nbs = neighbors(idx, ctx.unlocked);
+  let occupiedNbs = 0;
+  for (const n of nbs) {
+    const ns = ctx.slots[n];
+    if (!ns?.item) continue;
+    occupiedNbs++;
+    const nd = ITEM_MAP[ns.item.itemId];
+    const nF = starMult(ns.item.star, 'flat');
+    const nP = starMult(ns.item.star, 'pct');
+    for (const p of nd.passives) {
+      const v = p.v * adjMult;
+      if (p.k === 'ADJ_DMG' && dmg > 0) {
+        dmg += Math.round(v * nF);
+        bonuses.push(`${nd.name}: +${Math.round(v * nF)} poškození`);
+      } else if (p.k === 'ADJ_TAG_DMG' && dmg > 0 && p.tag && def.tags.includes(p.tag)) {
+        dmg += Math.round(v * nF);
+        bonuses.push(`${nd.name}: +${Math.round(v * nF)} poškození`);
+      } else if (p.k === 'ADJ_CD' && def.cooldown) {
+        cdPct += (v / 100) * nP;
+        bonuses.push(`${nd.name}: −${Math.round(v * nP)} % časovače`);
+      } else if (p.k === 'ADJ_TAG_CD' && def.cooldown && p.tag && def.tags.includes(p.tag)) {
+        cdPct += (v / 100) * nP;
+        bonuses.push(`${nd.name}: −${Math.round(v * nP)} % časovače`);
+      } else if (p.k === 'ADJ_SHIELD' && shield > 0) {
+        shield += Math.round(v * nF);
+        bonuses.push(`${nd.name}: +${Math.round(v * nF)} štítu`);
+      } else if (p.k === 'ADJ_CRIT' && dmg > 0) {
+        crit += (v / 100) * nP;
+        bonuses.push(`${nd.name}: +${Math.round(v * nP)} % kritického zásahu`);
+      } else if (p.k === 'ABOVE_DMG' && n === idx - FORT_COLS && dmg > 0) {
+        dmg += Math.round(v * nF);
+        bonuses.push(`${nd.name} (pod): +${Math.round(v * nF)} poškození`);
+      } else if (p.k === 'BELOW_SHIELD' && n === idx + FORT_COLS && shield > 0) {
+        shield += Math.round(v * nF);
+        bonuses.push(`${nd.name} (nad): +${Math.round(v * nF)} štítu`);
+      }
+    }
+  }
+
+  // celopevnostní
+  ctx.slots.forEach((s, i) => {
+    if (!s.item || i >= ctx.unlocked) return;
+    for (const p of ITEM_MAP[s.item.itemId].passives) {
+      if (p.k === 'GLOBAL_DMG_PCT' && dmg > 0) dmgPct += (p.v / 100) * starMult(s.item.star, 'pct');
+    }
+  });
+
+  // národ
+  if (nation) {
+    for (const t of def.tags) {
+      if (nation.tagDmgPct?.[t] && dmg > 0) dmgPct += nation.tagDmgPct[t]!;
+    }
+    if (def.tags.length && def.cooldown) {
+      // nejsilnější (v absolutní hodnotě) úprava časovače ze štítků předmětu
+      const vals = def.tags.map((t) => nation.tagCdPct?.[t] ?? 0);
+      cdPct += vals.reduce((a, b) => (Math.abs(b) > Math.abs(a) ? b : a), 0);
+    }
+    if (nation.bronzeCdPct && def.rarity === 'BRONZE' && def.cooldown) cdPct += nation.bronzeCdPct;
+    if (nation.isolatedDmgPct && occupiedNbs === 0 && dmg > 0) {
+      dmgPct += nation.isolatedDmgPct;
+      bonuses.push(`Bez sousedů +${Math.round(nation.isolatedDmgPct * 100)} % poškození`);
+    }
+    if (nation.shieldPct) {
+      shield *= 1 + nation.shieldPct;
+      startShield *= 1 + nation.shieldPct;
+    }
+    if (nation.healPct) heal *= 1 + nation.healPct;
+    if (nation.regenPct) {
+      regen *= 1 + nation.regenPct;
+      startRegen *= 1 + nation.regenPct;
+    }
+    if (nation.burnPct) burn *= 1 + nation.burnPct;
+    if (nation.poisonPct) poison *= 1 + nation.poisonPct;
+    if (nation.multiPct && def.cooldown) multi += nation.multiPct;
+  }
+  for (const pk of perks) {
+    if (pk.dmgFlat && dmg > 0) dmg += pk.dmgFlat;
+    if (pk.burnPct) burn *= 1 + pk.burnPct;
+    if (pk.poisonPct) poison *= 1 + pk.poisonPct;
+    if (pk.cdPct && def.cooldown) cdPct += pk.cdPct;
+  }
+
+  dmg = Math.round(dmg * (1 + dmgPct));
+  let cooldown: number | null = null;
+  if (def.cooldown) cooldown = Math.max(MIN_COOLDOWN, def.cooldown / Math.max(0.5, 1 + cdPct));
+
+  return {
+    idx,
+    item,
+    def,
+    cooldown,
+    dmg,
+    shield: Math.round(shield),
+    heal: Math.round(heal),
+    burn: Math.round(burn),
+    poison: Math.round(poison),
+    regen: Math.round(regen),
+    slow,
+    haste,
+    charge,
+    trigger: !!trig,
+    triggerTag: trig?.tag,
+    grow,
+    growAdj,
+    cleanse,
+    crit: Math.min(1, crit),
+    multi,
+    furnaceBurn,
+    startShield: Math.round(startShield),
+    startRegen: Math.round(startRegen),
+    startHasteAll,
+    maxHp,
+    bonuses,
+  };
+}
+
+export function computeFort(ctx: FortContext): EffItem[] {
+  const out: EffItem[] = [];
+  for (let i = 0; i < Math.min(ctx.unlocked, ctx.slots.length); i++) {
+    const e = computeItem(ctx, i);
+    if (e) out.push(e);
+  }
+  return out;
+}
+
+export function computeMaxHp(ctx: FortContext, level: number, bonusMaxHp: number): number {
+  const nation = NATION_MAP[ctx.nationId];
+  const perks = ctx.perks.map((p) => PERK_MAP[p]).filter(Boolean);
+  let hp = baseHpForLevel(level) + bonusMaxHp + (nation?.maxHpFlat ?? 0);
+  for (const e of computeFort(ctx)) hp += e.maxHp;
+  let pct = nation?.maxHpPct ?? 0;
+  for (const p of perks) {
+    hp += p.maxHpFlat ?? 0;
+    pct += p.maxHpPct ?? 0;
+  }
+  return Math.round(hp * (1 + pct));
+}
+
+/** Hrubý odhad síly pevnosti (pro AI rozmístění a přehled) */
+export function fortPower(ctx: FortContext): number {
+  let p = 0;
+  for (const e of computeFort(ctx)) {
+    const cd = e.cooldown ?? 0;
+    if (cd > 0) {
+      const rate = (1 + e.multi) / cd;
+      p += rate * (e.dmg * (1 + e.crit) + e.shield * 0.7 + e.heal * 0.8 + e.burn * 2.4 + e.poison * 4 + e.regen * 5 + e.grow * 6 + e.slow * 4 + e.haste * 5 + e.charge * 6 + (e.trigger ? 12 : 0));
+    }
+    p += e.startShield * 0.04 + e.startRegen * 0.4 + e.maxHp * 0.03;
+    // pasivní podpora: hodnota je už promítnutá do sousedů
+  }
+  return p;
+}
+
+export function hasDamage(def: ItemDef): boolean {
+  return has(def, 'DMG');
+}
