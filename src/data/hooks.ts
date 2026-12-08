@@ -16,8 +16,8 @@ export const HOOKS: Record<string, ItemHook[]> = {
   grenadier: [h('FIRE', 'BURN', 6, { max: 1 })],
   skirmisher: [h('CRIT', 'CHARGE', 1)],
   line_infantry: [h('ADJ_FIRE', 'CHARGE', 0.25)],
-  drill_sergeant: [h('ALLY_TAG', 'CHARGE_ADJ', 0.5, { tag: INF, n: 4 })],
-  royal_guard: [h('LOW_HP', 'FIRE', 2)],
+  drill_sergeant: [h('ALLY_TAG', 'CHARGE_ADJ', 0.4, { tag: INF, n: 5 })],
+  royal_guard: [h('LOW_HP', 'FIRE', 1)],
   volley_line: [h('FIRE', 'DMG_TAG', 1, { tag: INF })],
   rifleman: [h('CRIT', 'PERM_DMG', 1, { max: 2 })],
   recruit: [h('FIRE', 'SHIELD', 5, { max: 1 })],
@@ -182,6 +182,18 @@ export const HOOKS: Record<string, ItemHook[]> = {
   war_clock: [h('EVERY', 'CHARGE_ALL', 0.5, { n: 10 })],
   grand_tactician: [h('ALLY_CRIT', 'TRIGGER_ADJ', 1, { n: 4 })],
   art_of_war: [h('START', 'HASTE_ALL', 2)],
+
+  // ---------- Prokleté (kletba = nevýhoda) ----------
+  cursed_crown: [h('START', 'SELF_POISON', 3)],
+  cursed_saber: [h('FIRE', 'SELF_DMG', 6)],
+  cursed_pearl: [h('START', 'GROW_TAG', 4, { tag: NAV })],
+  cursed_idol: [h('EVERY', 'SELF_DMG', 12, { n: 5 })],
+  cursed_hourglass: [h('START', 'SELF_POISON', 2)],
+  // ---------- Kované ----------
+  forged_cuts: [h('ALLY_TAG', 'FIRE', 1, { tag: INF, n: 2 })],
+  forged_rose: [h('START', 'GROW_TAG', 10, { tag: INF })],
+  forged_core: [h('ALLY_TAG', 'BURN', 3, { tag: ART })],
+  forged_star: [h('START', 'GROW_TAG', 6, { tag: CAV }), h('ALLY_CRIT', 'HASTE', 1, { n: 3 })],
 
   // ---------- Odkaz předků ----------
   chronicler: [h('LOW_HP', 'PERM_MAXHP', 3)],

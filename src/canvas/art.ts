@@ -1614,7 +1614,73 @@ function vial(c: Ctx, liquid: string, round = true): void {
   circle(c, 25, 34, 3, 'rgba(255,255,255,0.75)', false);
 }
 
+const curseAura = (c: Ctx) => {
+  circle(c, 32, 32, 27, 'rgba(110,40,160,0.28)', false);
+  circle(c, 32, 32, 22, 'rgba(110,40,160,0.22)', false);
+};
 const ARTS_EXTRA: Record<string, (c: Ctx) => void> = {
+  cursed_crown: (c) => {
+    curseAura(c);
+    poly(c, [12, 46, 10, 20, 22, 32, 32, 14, 42, 32, 54, 20, 52, 46], '#5b3a7a');
+    poly(c, [12, 46, 52, 46, 52, 52, 12, 52], '#3b2350');
+    circle(c, 32, 38, 4, '#b0352c');
+    circle(c, 20, 40, 2.5, '#9be36b');
+    circle(c, 44, 40, 2.5, '#9be36b');
+  },
+  cursed_saber: (c) => {
+    curseAura(c);
+    poly(c, [14, 52, 46, 12, 52, 14, 20, 54], '#c9c2c2');
+    poly(c, [44, 14, 50, 10, 52, 14], '#8a1c1c');
+    line(c, 10, 46, 22, 56, '#4a2c12', 4);
+    circle(c, 30, 34, 2.5, '#b0141c', false);
+    circle(c, 38, 26, 2, '#b0141c', false);
+  },
+  cursed_pearl: (c) => {
+    poly(c, [8, 40, 20, 28, 32, 34, 44, 28, 56, 40, 32, 52], '#3d5a6b');
+    circle(c, 32, 34, 11, '#1a1224');
+    circle(c, 28, 30, 3, 'rgba(200,170,255,0.8)', false);
+    curseAura(c);
+  },
+  cursed_idol: (c) => {
+    curseAura(c);
+    poly(c, [20, 54, 22, 18, 32, 10, 42, 18, 44, 54], '#6b5a3a');
+    circle(c, 27, 26, 3, '#9be36b');
+    circle(c, 37, 26, 3, '#9be36b');
+    poly(c, [26, 38, 38, 38, 36, 44, 28, 44], '#2a1f12');
+  },
+  cursed_hourglass: (c) => {
+    curseAura(c);
+    poly(c, [16, 10, 48, 10, 48, 14, 16, 14], '#4a2c12');
+    poly(c, [16, 50, 48, 50, 48, 54, 16, 54], '#4a2c12');
+    poly(c, [20, 14, 44, 14, 34, 32, 44, 50, 20, 50, 30, 32], 'rgba(200,220,255,0.55)');
+    poly(c, [24, 46, 40, 46, 32, 36], '#8a5ad0', false);
+    poly(c, [26, 18, 38, 18, 32, 26], '#8a5ad0', false);
+  },
+  forged_cuts: (c) => {
+    poly(c, [12, 50, 44, 10, 50, 14, 18, 54], '#e6e9ee');
+    poly(c, [20, 50, 52, 12, 56, 16, 24, 54], '#c4ccd6');
+    line(c, 8, 46, 20, 58, '#7a5a35', 4);
+    star5(c, 46, 46, 6, '#f2b632');
+  },
+  forged_rose: (c) => {
+    line(c, 32, 58, 32, 30, '#2f5a2a', 3);
+    circle(c, 32, 22, 12, '#1d1a20');
+    circle(c, 32, 22, 7, '#3a2234', false);
+    poly(c, [32, 40, 22, 34, 30, 32], '#2f5a2a');
+    poly(c, [46, 50, 54, 42, 56, 46, 48, 54], '#c4ccd6');
+  },
+  forged_core: (c) => {
+    circle(c, 32, 32, 20, '#3a2a22');
+    circle(c, 32, 32, 13, '#ff7a1a', false);
+    circle(c, 32, 32, 7, '#ffd36b', false);
+    line(c, 14, 18, 22, 24, '#ff7a1a', 2);
+    line(c, 50, 46, 42, 40, '#ff7a1a', 2);
+  },
+  forged_star: (c) => {
+    poly(c, [30, 56, 30, 18, 34, 10, 38, 18, 38, 56], '#d8e3f0');
+    poly(c, [22, 50, 46, 50, 46, 54, 22, 54], '#7a5a35');
+    star5(c, 34, 30, 9, '#5fd4f0');
+  },
   voucher: (c) => {
     poly(c, [12, 14, 52, 14, 52, 50, 12, 50], '#efe2bf');
     line(c, 18, 22, 46, 22, '#7a5a35', 2);

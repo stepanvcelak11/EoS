@@ -1,6 +1,6 @@
 // Encyklopedie předmětů – všechny předměty podle národů a sad
 import { useMemo, useState } from 'react';
-import { COMMON_ITEMS, ITEM_MAP, NATION_SETS, NEUTRAL_SETS, POTIONS, RARITY_COLOR, RARITY_LABEL } from '../data/items';
+import { COMMON_ITEMS, ITEMS, ITEM_MAP, NATION_SETS, NEUTRAL_SETS, POTIONS, RARITY_COLOR, RARITY_LABEL } from '../data/items';
 import { NATIONS, NATION_MAP } from '../data/nations';
 import type { ItemDef, Star } from '../types/game';
 import { Art, ItemTile, StarExtras, TagChip, TierLines, UiIcon, describeLines } from './ui';
@@ -17,6 +17,8 @@ const GROUPS: Group[] = [
   ...NATIONS.map((n) => ({ id: n.id, name: n.name, art: `flag:${n.flag}`, desc: n.description, items: NATION_SETS[n.id] ?? [] })),
   ...Object.entries(NEUTRAL_SETS).map(([id, s]) => ({ id, name: s.name, art: s.art, desc: `Neutrální sada – vždy ve hře. ${s.desc}`, items: s.items })),
   { id: 'econ', name: 'Hospodářství', art: 'house', desc: 'Hospodářské stavby jsou společné všem národům a fungují i z batohu.', items: [...COMMON_ITEMS] },
+  { id: 'cursed', name: 'Prokleté předměty', art: 'cursed_crown', desc: 'Jen od Temného hraběte. Velmi silné, ale s kletbou, která škodí vaší pevnosti, a nelze je prodat.', items: ITEMS.filter((d) => d.special === 'CURSED').map((d) => d.id) },
+  { id: 'forged', name: 'Kované předměty', art: 'forged_cuts', desc: 'Jen od Mistra kováře. Mistrovské zbraně, které se v obchodě neprodávají.', items: ITEMS.filter((d) => d.special === 'FORGED').map((d) => d.id) },
   { id: 'potions', name: 'Lektvary a esence', art: 'vial_red', desc: 'Objevují se v obchodě od 2. dne. Přetáhněte je na předmět – vylepšení je trvalé a zůstane i po sloučení.', items: POTIONS.map((p) => p.id) },
 ];
 

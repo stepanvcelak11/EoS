@@ -101,7 +101,8 @@ export type HookDo =
   | 'TRIGGER_RANDOM' // spustí náhodný váš předmět
   | 'HASTE' | 'HASTE_ADJ' | 'HASTE_ALL' // zrychlení na v s
   | 'DMG_TAG' // poškození v × počet vašich předmětů se štítkem tag
-  | 'PERM_DMG' | 'PERM_SHIELD' | 'PERM_HEAL' | 'PERM_MAXHP'; // trvalý zisk (zůstane po boji)
+  | 'PERM_DMG' | 'PERM_SHIELD' | 'PERM_HEAL' | 'PERM_MAXHP' // trvalý zisk (zůstane po boji)
+  | 'SELF_POISON' | 'SELF_DMG'; // kletba: jed / poškození vlastní pevnosti
 export type HookIf = 'FOE_BURNING' | 'FOE_POISONED' | 'FOE_NO_SHIELD' | 'MY_SHIELD' | 'MY_LOW_HP';
 
 export interface ItemHook {
@@ -142,6 +143,8 @@ export interface ItemDef {
   charges?: number;
   /** jedinečné schopnosti předmětu */
   hooks?: ItemHook[];
+  /** zvláštní předmět mimo obchod: prokletý (silný, s nevýhodou, nelze prodat) / kovaný (od kováře) */
+  special?: 'CURSED' | 'FORGED';
 }
 
 export interface StarUpgrade {
@@ -298,6 +301,8 @@ export type EncounterEffect =
   | { kind: 'BLESSING' }
   /** n náhodných obyčejných pozic se změní na náhodné speciální */
   | { kind: 'RANDOM_SLOTS'; n: number }
+  /** náhodný zvláštní předmět (prokletý / kovaný) do batohu */
+  | { kind: 'SPECIAL_ITEM'; special: 'CURSED' | 'FORGED' }
   /** trvalé vylepšení předmětů v pevnosti (jako lektvar); one = jen jeden náhodný vhodný předmět */
   | { kind: 'BUFF'; need: 'DMG' | 'SHIELD' | 'HEAL' | 'ANY'; mods: { dmg?: number; crit?: number; shield?: number; heal?: number; cd?: number }; one?: boolean };
 

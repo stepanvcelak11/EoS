@@ -244,6 +244,7 @@ export function computeIncome(state: RunState): IncomeBreakdown {
 }
 
 function itemAllowed(state: RunState, def: ItemDef): boolean {
+  if (def.special) return false; // prokleté a kované předměty jen od návštěvníků
   if (state.pool && !COMMON_ITEMS.has(def.id)) {
     const n = ITEM_NATION[def.id];
     // neutrální sady jsou ve hře vždy
@@ -892,6 +893,7 @@ export function buyWithVoucher(state: RunState, offerUid: string): ActionResult 
 export function sellItem(state: RunState, loc: Loc): ActionResult {
   const it = getAt(state, loc);
   if (!it) return fail(state, 'Zde není žádný předmět.');
+  if (ITEM_MAP[it.itemId].special === 'CURSED') return fail(state, 'Prokletý předmět nelze prodat.');
   const next = cloneState(state);
   const v = sellValue(it);
   setAt(next, loc, null);
@@ -1098,6 +1100,15 @@ function applyEffects(state: RunState, effects: EncounterEffect[], rng: Rng): st
         if (def) {
           const ok = giveItem(state, newOwned(def.id, ef.star));
           msgs.push(ok ? `${def.name} ${'★'.repeat(ef.star)} získán.` : `${def.name} prodán (plno).`);
+        }
+        break;
+      }
+      case 'SPECIAL_ITEM': {
+        const pool = ITEMS.filter((d) => d.special === ef.special);
+        if (pool.length) {
+          const def = rng.pick(pool);
+          const ok = giveItem(state, newOwned(def.id, 1));
+          msgs.push(ok ? `${def.name} získán.` : `${def.name} se nevešel.`);
         }
         break;
       }

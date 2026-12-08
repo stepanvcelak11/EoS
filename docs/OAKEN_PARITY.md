@@ -39,6 +39,6 @@ Hráč chce i rozložení obrazovky jako v Oaken Tower (vzhled/kresby zůstávaj
 5. [x] (+Travičská dílna, Hláska, Hromosvod, Ošetřovna, Kasárna) Typy pozic (slot buffs) podle Oaken Tower: Artillery, Vitality, Multicast, Burn, Poison, Heal, Shield, Damage, Crit, Night, Hex, Shock, Midas
 6. [x] (dny 3,4,6,8,9,11; Farář, Kaplan, Biskup) Zbylé události a návštěvníci podle dnů (Priest d3, Blacksmith d4, … Cleric d8, Celestia d9 – přání se splní za 2 dny)
 7. [ ] Zbylé výsady (perky) a požehnání
-8. [ ] Prokleté předměty, kované předměty (forged), speciální předměty
+8. [x] (5 prokletých – Temný hrabě, 4 kované – Mistr kovář) Prokleté předměty, kované předměty (forged), speciální předměty
 9. [ ] Nekonečný režim (endless) podle Oaken Tower
 10. [x] Limit 10 spuštění za sekundu – ZÁMĚRNĚ NE (přání hráče): počet útoků vždy odpovídá číslům, animace se jen zředí; bez stropu; opakování se jen získává pomaleji (Přízračný nápoj vzácný, od 5. úrovně, dražší)

@@ -264,6 +264,8 @@ export class Combat {
         kinds.push('TRIGGER');
         break;
       }
+      case 'SELF_POISON': me.poison += v; kinds.push('POISON'); break;
+      case 'SELF_DMG': this.hurt(me, v, true); this.checkLow(si, depth); kinds.push('DMG'); break;
       case 'PERM_DMG':
       case 'PERM_SHIELD':
       case 'PERM_HEAL':

@@ -456,6 +456,8 @@ export function describeLines(def: ItemDef, star: Star, eff?: EffItem | null): {
     }
   }
   for (const h of scaleHooks(def, star)) out.push(hookLine(h));
+  if (def.special === 'CURSED') out.push({ icon: 'poison', text: 'Prokletý předmět: nelze prodat a v obchodě se neobjevuje' });
+  if (def.special === 'FORGED') out.push({ icon: 'crit', text: 'Kovaný předmět: mistrovské dílo, v obchodě se neobjevuje' });
   if (eff) {
     if (eff.startShield > 0 && !full.passives.some((p) => p.k === 'START_SHIELD' || p.k === 'SHIELD_PER_GOLD' || p.k === 'GAIN_SHIELD')) out.push({ icon: 'shield', text: `Na začátku boje: štít ${eff.startShield}`, boosted: true });
     if (eff.startRegen > 0 && !full.passives.some((p) => p.k === 'START_REGEN')) out.push({ icon: 'regen', text: `Na začátku boje: Regenerace ${eff.startRegen}`, boosted: true });
@@ -532,6 +534,8 @@ export function hookLine(h: ItemHook): { icon: string; text: string } {
     PERM_SHIELD: ['grow', `trvale +${v} štítu`],
     PERM_HEAL: ['grow', `trvale +${v} léčení`],
     PERM_MAXHP: ['heart', `trvale +${v} max. životů`],
+    SELF_POISON: ['poison', `KLETBA: vaše pevnost dostane ${v} jedu`],
+    SELF_DMG: ['dmg', `KLETBA: vaše pevnost utrpí ${v} poškození`],
   };
   const [icon, what] = D[h.do];
   let tail = '';

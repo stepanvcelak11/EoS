@@ -45,6 +45,18 @@ export const SLOT_INFO: Record<SlotType, { name: string; desc: string; color: st
 const I = (d: ItemDef) => d;
 
 const RAW_ITEMS: ItemDef[] = [
+  // ---------------- Prokleté předměty (Temný hrabě) – silné, s kletbou, nelze prodat ----------------
+  I({ id: 'cursed_crown', name: 'Koruna uzurpátora', rarity: 'DIAMOND', special: 'CURSED', tags: [], actions: [], passives: [{ k: 'ALL_CD', v: 18 }], art: 'cursed_crown', flavor: 'Kdo ji nasadí, už ji nesundá.' }),
+  I({ id: 'cursed_saber', name: 'Krvavá šavle', rarity: 'DIAMOND', special: 'CURSED', tags: ['CAVALRY'], cooldown: 2, actions: [{ k: 'DMG', v: 30 }], passives: [{ k: 'LIFESTEAL', v: 1 }], art: 'cursed_saber', flavor: 'Žízní po krvi – i po té vaší.' }),
+  I({ id: 'cursed_pearl', name: 'Černá perla', rarity: 'DIAMOND', special: 'CURSED', tags: ['NAVAL'], actions: [], passives: [{ k: 'GLOBAL_DMG_PCT', v: 25 }, { k: 'MAXHP', v: -150 }], art: 'cursed_pearl', flavor: 'Z vraku lodi, která nikdy nedoplula.' }),
+  I({ id: 'cursed_idol', name: 'Prokletý idol', rarity: 'DIAMOND', special: 'CURSED', tags: ['MYSTIC'], cooldown: 4, actions: [{ k: 'POISON', v: 10 }], passives: [], art: 'cursed_idol', flavor: 'Šeptá v noci jména padlých.' }),
+  I({ id: 'cursed_hourglass', name: 'Přesýpací hodiny osudu', rarity: 'DIAMOND', special: 'CURSED', tags: [], actions: [], passives: [{ k: 'ADJ_MULTI', v: 50 }, { k: 'ADJ_CRIT', v: 25 }], art: 'cursed_hourglass', flavor: 'Písek v nich teče pozpátku.' }),
+  // ---------------- Kované předměty (Mistr kovář) ----------------
+  I({ id: 'forged_cuts', name: 'Tisíc sečí', rarity: 'DIAMOND', special: 'FORGED', tags: ['INFANTRY'], cooldown: 2.5, actions: [{ k: 'DMG', v: 14 }], passives: [], art: 'forged_cuts', flavor: 'Čepel, která nikdy neodpočívá.' }),
+  I({ id: 'forged_rose', name: 'Černá růže', rarity: 'DIAMOND', special: 'FORGED', tags: ['INFANTRY'], actions: [], passives: [{ k: 'ALL_CRIT', v: 20 }], art: 'forged_rose', flavor: 'Kovář ji kul celou zimu.' }),
+  I({ id: 'forged_core', name: 'Roztavené jádro', rarity: 'DIAMOND', special: 'FORGED', tags: ['ARTILLERY'], actions: [], passives: [], art: 'forged_core', flavor: 'Žhne i po tisíci výstřelech.' }),
+  I({ id: 'forged_star', name: 'Hvězdná ocel', rarity: 'DIAMOND', special: 'FORGED', tags: ['CAVALRY'], actions: [], passives: [{ k: 'ADJ_MULTI', v: 30 }], art: 'forged_star', flavor: 'Kov z nebe, ukutý pro krále.' }),
+
   // ---------------- Pěchota ----------------
   I({ id: 'militia', name: 'Domobrana', rarity: 'BRONZE', tags: ['INFANTRY'], cooldown: 2, actions: [{ k: 'DMG', v: 6 }], passives: [], art: 'pitchfork', flavor: 'Sedláci s vidlemi a odhodláním.' }),
   I({ id: 'musketeer', name: 'Mušketýr', rarity: 'BRONZE', tags: ['INFANTRY'], cooldown: 3, actions: [{ k: 'DMG', v: 12 }], passives: [], art: 'musket', flavor: 'Nabít, zamířit, pal!' }),
@@ -52,7 +64,7 @@ const RAW_ITEMS: ItemDef[] = [
   I({ id: 'grenadier', name: 'Granátník', rarity: 'SILVER', tags: ['INFANTRY'], cooldown: 4, actions: [{ k: 'DMG', v: 16 }, { k: 'BURN', v: 3 }], passives: [], art: 'grenade', flavor: 'Doutnák, hod, výbuch.' }),
   I({ id: 'skirmisher', name: 'Ostrostřelec', rarity: 'SILVER', tags: ['INFANTRY'], cooldown: 2.5, actions: [{ k: 'DMG', v: 10 }], passives: [{ k: 'CRIT', v: 25 }], art: 'rifle', flavor: 'Míří na důstojníky.' }),
   I({ id: 'line_infantry', name: 'Řadová pěchota', rarity: 'SILVER', tags: ['INFANTRY'], cooldown: 3, actions: [{ k: 'DMG', v: 9 }], passives: [{ k: 'TAG_COUNT_DMG', v: 2, tag: 'INFANTRY' }], art: 'tricorn', flavor: 'Čím delší linie, tím ničivější salva.' }),
-  I({ id: 'drill_sergeant', name: 'Seržant drilu', rarity: 'SILVER', tags: ['INFANTRY'], actions: [], passives: [{ k: 'ADJ_TAG_CD', v: 20, tag: 'INFANTRY' }], art: 'whistle', flavor: 'Rychleji, vy líná chátro!' }),
+  I({ id: 'drill_sergeant', name: 'Seržant drilu', rarity: 'SILVER', tags: ['INFANTRY'], actions: [], passives: [{ k: 'ADJ_TAG_CD', v: 15, tag: 'INFANTRY' }], art: 'whistle', flavor: 'Rychleji, vy líná chátro!' }),
   I({ id: 'royal_guard', name: 'Královská garda', rarity: 'GOLD', tags: ['INFANTRY'], cooldown: 3.5, actions: [{ k: 'DMG', v: 30 }], passives: [{ k: 'MULTI', v: 20 }], art: 'bearskin', flavor: 'Elita v medvědích čepicích.' }),
   I({ id: 'volley_line', name: 'Salvová linie', rarity: 'GOLD', tags: ['INFANTRY'], cooldown: 6, actions: [{ k: 'DMG', v: 12 }, { k: 'TRIGGER_ADJ', v: 1, tag: 'INFANTRY' }], passives: [], art: 'volley', flavor: 'Celá řota pálí naráz.' }),
   I({ id: 'rifleman', name: 'Puškař', rarity: 'DIAMOND', tags: ['INFANTRY'], cooldown: 4, actions: [{ k: 'DMG', v: 60 }], passives: [{ k: 'CRIT', v: 30 }], art: 'scope', flavor: 'Drážkovaná hlaveň nemine.' }),

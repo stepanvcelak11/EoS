@@ -62,6 +62,9 @@ export const ENCOUNTERS: ChoiceDef[] = [
   { id: 'e_cleric_hp', name: 'Vitalita', art: 'wall', description: '+600 max. životů.', fixed: true, effects: [{ kind: 'MAXHP', amount: 600 }] },
   { id: 'e_bishop_dmg', name: 'Povznesení', art: 'crown', description: '+1000 max. životů a všechny útočící předměty v pevnosti trvale +5 poškození.', fixed: true, effects: [{ kind: 'MAXHP', amount: 1000 }, { kind: 'BUFF', need: 'DMG', mods: { dmg: 5 } }] },
   { id: 'e_bishop_luck', name: 'Benedikce', art: 'clover', description: '+950 max. životů a 2× Lektvar štěstí (zaručeně šťastná přehození).', fixed: true, effects: [{ kind: 'MAXHP', amount: 950 }, { kind: 'POTION', potionId: 'lucky_draught', count: 2 }] },
+  { id: 'e_cursed', name: 'Prokletý dar', art: 'cursed_crown', description: 'Náhodný prokletý předmět: velmi silný, ale s kletbou a nelze ho prodat.', minLevel: 5, weight: 0.7, effects: [{ kind: 'SPECIAL_ITEM', special: 'CURSED' }] },
+  { id: 'e_sharp_claws', name: 'Ostré drápy', art: 'crit', description: 'Náhodný útočící předmět v pevnosti trvale +40 % kritického zásahu.', minLevel: 5, weight: 0.7, effects: [{ kind: 'BUFF', need: 'DMG', mods: { crit: 40 }, one: true }] },
+  { id: 'e_forged', name: 'Mistrovské dílo', art: 'forged_cuts', description: 'Náhodný kovaný předmět – mistrovská zbraň, která se v obchodě neprodává.', minLevel: 4, weight: 0.8, effects: [{ kind: 'SPECIAL_ITEM', special: 'FORGED' }] },
   { id: 'e_hp', name: 'Zpevnění zdí', art: 'wall', description: '+80 max. životů pevnosti natrvalo.', effects: [{ kind: 'MAXHP', amount: 80 }] },
   { id: 'e_stash', name: 'Nový povoz', art: 'wagon', description: '6 zlatých a 10 dřeva.', effects: [{ kind: 'GOLD', amount: 6 }, { kind: 'RES', res: 'WOOD', amount: 10 }] },
   { id: 'e_natives', name: 'Spojenectví s kmenem', art: 'feather', description: 'Stříbrný předmět domorodých spojenců ★★ do batohu.', minLevel: 4, effects: [{ kind: 'FREE_ITEM', rarity: 'SILVER', star: 2, tag: 'MYSTIC' }] },
@@ -158,6 +161,8 @@ export const VISITORS: VisitorDef[] = [
   { id: 'v_priest', name: 'Farář', art: 'heart', text: 'Přichází vždy 3. den a žehná pevnosti.', options: ['e_priest_hp', 'e_priest_inc'], fixedDay: 3 },
   { id: 'v_cleric', name: 'Polní kaplan', art: 'heart', text: 'Přichází vždy 8. den – posílí hradby i morálku.', options: ['e_cleric_life', 'e_cleric_hp'], fixedDay: 8 },
   { id: 'v_bishop', name: 'Biskup', art: 'crown', text: 'Přichází vždy 11. den s velkým požehnáním.', options: ['e_bishop_dmg', 'e_bishop_luck'], fixedDay: 11 },
+  { id: 'v_count', name: 'Temný hrabě', art: 'cursed_crown', text: 'Nabízí moc, která má svou cenu.', options: ['e_cursed', 'e_sharp_claws'] },
+  { id: 'v_mastersmith', name: 'Mistr kovář', art: 'forged_cuts', text: 'Ukoval mistrovskou zbraň – nebo nabrousí vaše.', options: ['e_forged', 'e_armorer'] },
   { id: 'v_monarch', name: 'Panovník', art: 'crown_brew', text: 'Vzácný dar, nebo krvavá smlouva.', options: ['e_wish', 'e_pact'] },
 ];
 export const VISITOR_MAP: Record<string, VisitorDef> = Object.fromEntries(VISITORS.map((v) => [v.id, v]));
