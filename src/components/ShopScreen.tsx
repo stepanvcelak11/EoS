@@ -45,7 +45,7 @@ import {
 } from '../engine/run';
 import { FORT_COLS, FORT_ROWS, computeItem, fortPower, slotsForLevel } from '../engine/stats';
 import { sound } from '../engine/soundEngine';
-import type { Cost, Resource, RunState, SlotType } from '../types/game';
+import type { Cost, OwnedItem, Resource, RunState, SlotType } from '../types/game';
 import { Art, ItemDetail, ItemTile, Modal, SlotBadge, Stars, UiIcon } from './ui';
 import { HelpContent } from './HelpContent';
 
@@ -167,6 +167,7 @@ export default function ShopScreen({ run, muted, onToggleMute, onRunChange, onSt
     if (sel?.kind === 'offer') {
       if (!here) {
         doBuy(sel.uid, loc);
+        setSheet(false);
         return;
       }
     }
@@ -177,6 +178,7 @@ export default function ShopScreen({ run, muted, onToggleMute, onRunChange, onSt
         return;
       }
       doMove(sel.loc, loc);
+      setSheet(false);
       return;
     }
     if (here) {
@@ -250,6 +252,36 @@ export default function ShopScreen({ run, muted, onToggleMute, onRunChange, onSt
   // ---------------- odvozené hodnoty ----------------
   const power = useMemo(() => Math.round(fortPower(ctx)), [run]);
   const selOffer = sel?.kind === 'offer' ? run.shop.find((o) => o.uid === sel.uid) : undefined;
+  // náhled: o kolik se změní síla pevnosti, když vybraný předmět dáte na danou pozici
+  const previewSrc = drag?.active ? drag.src : sel;
+  const preview = useMemo(() => {
+    const out = new Map<number, number>();
+    if (!previewSrc) return out;
+    const ctx = fortContext(run);
+    const base = fortPower(ctx);
+    let moving: OwnedItem | null = null;
+    let fromFort = -1;
+    if (previewSrc.kind === 'offer') {
+      const o = run.shop.find((x) => x.uid === previewSrc.uid);
+      if (!o || o.sold) return out;
+      moving = { uid: 'preview', itemId: o.itemId, star: 1, sellBonus: 0 };
+    } else {
+      moving = getAt(run, previewSrc.loc);
+      if (previewSrc.loc.area === 'fort') fromFort = previewSrc.loc.idx;
+    }
+    if (!moving || ITEM_MAP[moving.itemId].chest) return out;
+    for (let i = 0; i < ctx.unlocked; i++) {
+      if (i === fromFort) continue;
+      const here = run.slots[i].item;
+      if (previewSrc.kind === 'offer' && here) continue;
+      const slots = run.slots.map((sl) => ({ ...sl }));
+      slots[i] = { ...slots[i], item: moving };
+      if (fromFort >= 0) slots[fromFort] = { ...slots[fromFort], item: here };
+      out.set(i, Math.round(fortPower({ ...ctx, slots }) - base));
+    }
+    if ([...out.values()].every((v) => v === 0)) out.clear();
+    return out;
+  }, [run, previewSrc]);
   const selOwned = sel?.kind === 'owned' ? getAt(run, sel.loc) : null;
   const selEff = sel?.kind === 'owned' && sel.loc.area === 'fort' ? computeItem(ctx, sel.loc.idx) : null;
   const startShield = useMemo(() => {
@@ -313,6 +345,15 @@ export default function ShopScreen({ run, muted, onToggleMute, onRunChange, onSt
           if (!item && !locked) onSlotTap(loc);
         }}
       >
+        {isFort && !locked && !!preview.get(loc.idx) && (
+          <span
+            className="pointer-events-none absolute bottom-0.5 left-1/2 z-10 -translate-x-1/2 whitespace-nowrap rounded px-1 text-[10px] font-bold leading-4"
+            style={{ background: preview.get(loc.idx)! > 0 ? 'rgba(21,128,61,0.92)' : preview.get(loc.idx)! < 0 ? 'rgba(153,27,27,0.92)' : 'rgba(41,37,36,0.85)', color: '#fef3c7', border: '1px solid #0c0a09' }}
+          >
+            {preview.get(loc.idx)! > 0 ? '+' : ''}
+            {preview.get(loc.idx)} síly
+          </span>
+        )}
         {special && (
           <button
             className="absolute -right-1.5 -top-1.5 z-20 h-6 w-6"
@@ -683,8 +724,8 @@ export default function ShopScreen({ run, muted, onToggleMute, onRunChange, onSt
       )}
       {/* mobilní detail */}
       {sheet && (
-        <div className={`fixed inset-0 safe-fixed z-40 flex items-end bg-black/40 ${land ? (wide ? 'hidden' : 'justify-center') : 'md:hidden'}`} onPointerDown={(e) => e.target === e.currentTarget && setSheet(false)}>
-          <div className={`parchment anim-in w-full overflow-y-auto rounded-t-2xl p-3 scrollbar-thin ${land ? 'max-h-[92vh] max-w-lg' : 'max-h-[75vh]'}`}>
+        <div className={`fixed inset-0 safe-fixed z-40 flex items-end bg-black/40 ${land ? (wide ? 'hidden' : 'pointer-events-none !items-stretch justify-end !bg-transparent') : 'md:hidden'}`} onPointerDown={(e) => e.target === e.currentTarget && setSheet(false)}>
+          <div className={`parchment anim-in w-full overflow-y-auto rounded-t-2xl p-3 scrollbar-thin ${land ? 'pointer-events-auto h-full max-w-[min(26rem,56vw)] !rounded-2xl' : 'max-h-[75vh]'}`}>
             <div className="mb-1 flex justify-end">
               <button className="rounded-full p-1 text-stone-700" onClick={() => setSheet(false)} aria-label="Zavřít">
                 <UiIcon name="close" size={18} />
