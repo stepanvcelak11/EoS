@@ -243,7 +243,8 @@ export function computeIncome(state: RunState): IncomeBreakdown {
 function itemAllowed(state: RunState, def: ItemDef): boolean {
   if (state.pool && !COMMON_ITEMS.has(def.id)) {
     const n = ITEM_NATION[def.id];
-    if (!n || !state.pool.includes(n)) return false;
+    // neutrální sady jsou ve hře vždy
+    if (!n || (!n.startsWith('n:') && !state.pool.includes(n))) return false;
   }
   const banned = NATION_MAP[state.nationId]?.bannedTags ?? [];
   return !def.tags.some((t) => banned.includes(t));

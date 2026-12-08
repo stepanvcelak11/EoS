@@ -1,14 +1,9 @@
 // Herní režimy: hodnosti obtížnosti a denní výzva
 import { NATIONS } from './nations';
-import { NEUTRAL_SETS } from './items';
 import { Rng, hashString } from '../utils/rng';
 
 /** Modifikátory výpravy (sčítají se z hodnosti a denní výzvy) */
 export interface RunMods {
-  /** násobek životů soupeřů */
-  hpMult: number;
-  /** soupeři jsou simulováni o tolik dní napřed */
-  dayAhead: number;
   /** změna počtu životů (srdcí) na startu */
   lifeDelta: number;
   /** změna denního příjmu zlata */
@@ -21,13 +16,11 @@ export interface RunMods {
   dailyRerolls: number;
 }
 
-export const NO_MODS: RunMods = { hpMult: 1, dayAhead: 0, lifeDelta: 0, incomeDelta: 0, startGold: 0, playerHpPct: 0, dailyRerolls: 0 };
+export const NO_MODS: RunMods = { lifeDelta: 0, incomeDelta: 0, startGold: 0, playerHpPct: 0, dailyRerolls: 0 };
 
 export function combineMods(...list: Partial<RunMods>[]): RunMods {
   const m = { ...NO_MODS };
   for (const p of list) {
-    m.hpMult *= p.hpMult ?? 1;
-    m.dayAhead += p.dayAhead ?? 0;
     m.lifeDelta += p.lifeDelta ?? 0;
     m.incomeDelta += p.incomeDelta ?? 0;
     m.startGold += p.startGold ?? 0;
@@ -48,11 +41,11 @@ export interface RankDef {
 /** Hodnosti – každá zahrnuje i postihy všech nižších */
 export const RANKS: RankDef[] = [
   { id: 0, name: 'Rekrut', adds: 'Základní obtížnost.', mods: {} },
-  { id: 1, name: 'Poručík', adds: 'Soupeři mají +10 % životů.', mods: { hpMult: 1.1 } },
+  { id: 1, name: 'Poručík', adds: 'Vaše pevnost má −10 % životů.', mods: { playerHpPct: -10 } },
   { id: 2, name: 'Kapitán', adds: 'Začínáte s o 2 srdce méně.', mods: { lifeDelta: -2 } },
-  { id: 3, name: 'Major', adds: 'Soupeři jsou o den napřed ve vývoji.', mods: { dayAhead: 1 } },
-  { id: 4, name: 'Plukovník', adds: 'Denní příjem −1 zlato.', mods: { incomeDelta: -1 } },
-  { id: 5, name: 'Generál', adds: 'Soupeři mají dalších +15 % životů.', mods: { hpMult: 1.15 } },
+  { id: 3, name: 'Major', adds: 'Denní příjem −1 zlato.', mods: { incomeDelta: -1 } },
+  { id: 4, name: 'Plukovník', adds: 'Pevnost má dalších −10 % životů.', mods: { playerHpPct: -10 } },
+  { id: 5, name: 'Generál', adds: 'Začínáte s dalšími 2 srdci méně.', mods: { lifeDelta: -2 } },
 ];
 
 export const MAX_RANK = RANKS.length - 1;
@@ -64,8 +57,6 @@ export function rankMods(rank: number): RunMods {
 /** Textový souhrn modifikátorů */
 export function describeMods(m: RunMods): string[] {
   const out: string[] = [];
-  if (m.hpMult !== 1) out.push(`Soupeři ${m.hpMult > 1 ? '+' : '−'}${Math.round(Math.abs(m.hpMult - 1) * 100)} % životů`);
-  if (m.dayAhead) out.push(`Soupeři o ${m.dayAhead} ${m.dayAhead === 1 ? 'den' : 'dny'} napřed`);
   if (m.lifeDelta) out.push(`${m.lifeDelta > 0 ? '+' : '−'}${Math.abs(m.lifeDelta)} srdce na startu`);
   if (m.incomeDelta) out.push(`${m.incomeDelta > 0 ? '+' : '−'}${Math.abs(m.incomeDelta)} zlato denně`);
   if (m.startGold) out.push(`+${m.startGold} zlata na startu`);
@@ -87,13 +78,13 @@ export interface DailyModDef {
 }
 
 export const DAILY_MODS: DailyModDef[] = [
-  { id: 'gold_rush', name: 'Zlatá horečka', desc: '+2 zlata denně, ale soupeři mají +15 % životů.', art: 'goldmine', mods: { incomeDelta: 2, hpMult: 1.15 } },
-  { id: 'veterans', name: 'Ostřílení protivníci', desc: 'Soupeři jsou o den napřed, vy máte +2 srdce.', art: 'swords', mods: { dayAhead: 1, lifeDelta: 2 } },
+  { id: 'gold_rush', name: 'Zlatá horečka', desc: '+2 zlata denně, ale pevnost má −15 % životů.', art: 'goldmine', mods: { incomeDelta: 2, playerHpPct: -15 } },
+  { id: 'hard_test', name: 'Tvrdá zkouška', desc: 'Jen 7 srdcí, ale na startu +5 zlata.', art: 'swords', mods: { lifeDelta: -3, startGold: 5 } },
   { id: 'glass', name: 'Křehké hradby', desc: 'Pevnost má −20 % životů, na startu +6 zlata.', art: 'wall', mods: { playerHpPct: -20, startGold: 6 } },
-  { id: 'free_market', name: 'Volný trh', desc: 'Každý den 1 přehození obchodu zdarma, soupeři +10 % životů.', art: 'stall', mods: { dailyRerolls: 1, hpMult: 1.1 } },
+  { id: 'free_market', name: 'Volný trh', desc: 'Každý den 2 přehození obchodu zdarma, příjem −1 zlato denně.', art: 'stall', mods: { dailyRerolls: 2, incomeDelta: -1 } },
   { id: 'bulwark', name: 'Den hradeb', desc: 'Pevnost má +25 % životů, příjem −1 zlato denně.', art: 'watchtower', mods: { playerHpPct: 25, incomeDelta: -1 } },
-  { id: 'last_stand', name: 'Poslední bašta', desc: 'Jen polovina srdcí, soupeři ale mají −10 % životů.', art: 'heart', mods: { lifeDelta: -5, hpMult: 0.9 } },
-  { id: 'war_chest', name: 'Válečná pokladna', desc: '+10 zlata na startu, soupeři o den napřed.', art: 'chest', mods: { startGold: 10, dayAhead: 1 } },
+  { id: 'last_stand', name: 'Poslední bašta', desc: 'Jen polovina srdcí, pevnost ale má +20 % životů.', art: 'heart', mods: { lifeDelta: -5, playerHpPct: 20 } },
+  { id: 'war_chest', name: 'Válečná pokladna', desc: '+10 zlata na startu, pevnost −10 % životů.', art: 'chest', mods: { startGold: 10, playerHpPct: -10 } },
 ];
 
 export interface DailyParams {
@@ -119,13 +110,12 @@ export function dailyParams(d = new Date()): DailyParams {
   const rng = new Rng(seed);
   const ids = rng.shuffle(NATIONS.map((n) => n.id));
   const nationId = ids[0];
-  const neutral = rng.pick(Object.keys(NEUTRAL_SETS));
   return {
     key,
     label: `${d.getDate()}. ${d.getMonth() + 1}. ${d.getFullYear()}`,
     seed,
     nationId,
-    pool: [...ids.slice(0, 8), neutral],
+    pool: ids.slice(0, 8),
     mod: rng.pick(DAILY_MODS),
   };
 }

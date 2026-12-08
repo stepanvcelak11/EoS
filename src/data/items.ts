@@ -235,6 +235,15 @@ const RAW_ITEMS: ItemDef[] = [
   I({ id: 'rifled_barrels', name: 'Drážkované hlavně', rarity: 'SILVER', tags: [], actions: [], passives: [{ k: 'ADJ_CRIT', v: 22 }], art: 'scope', flavor: 'Koule letí rovně a daleko.' }),
   I({ id: 'arms_works', name: 'Zbrojovka', rarity: 'GOLD', tags: [], actions: [], passives: [{ k: 'ADJ_DMG', v: 9 }], art: 'rammer', flavor: 'Komíny kouří dnem i nocí.' }),
   I({ id: 'master_armorer', name: 'Zbrojmistr', rarity: 'GOLD', tags: [], cooldown: 5, actions: [{ k: 'GROW_ADJ', v: 2 }], passives: [], art: 'swords', flavor: 'Brousí čepele i během bitvy.' }),
+  // Taktika
+  I({ id: 'pocket_watch', name: 'Kapesní hodinky', rarity: 'BRONZE', tags: [], actions: [], passives: [{ k: 'ADJ_CD', v: 10 }], art: 'clock', flavor: 'Každá salva přesně na vteřinu.' }),
+  I({ id: 'drill_book', name: 'Cvičební řád', rarity: 'BRONZE', tags: [], actions: [], passives: [{ k: 'ADJ_MULTI', v: 10 }], art: 'book', flavor: 'Nabít, zamířit, pal – a hned znovu.' }),
+  I({ id: 'lucky_coin', name: 'Šťastný tolar', rarity: 'BRONZE', tags: [], actions: [], passives: [{ k: 'ADJ_CRIT', v: 10 }, { k: 'ADJ_CD', v: 4 }], art: 'coin', flavor: 'Nosí ho v kapse u srdce.' }),
+  I({ id: 'semaphore', name: 'Optický telegraf', rarity: 'SILVER', tags: [], actions: [], passives: [{ k: 'ROW_CD', v: 10 }], art: 'watchtower', flavor: 'Rozkazy letí po celém patře rychlostí světla.' }),
+  I({ id: 'drillmaster', name: 'Instruktor výcviku', rarity: 'SILVER', tags: [], actions: [], passives: [{ k: 'ADJ_MULTI', v: 14 }, { k: 'ADJ_CD', v: 6 }], art: 'whistle', flavor: 'Rekruti z něj mají strach víc než z nepřítele.' }),
+  I({ id: 'war_clock', name: 'Věžní hodiny', rarity: 'GOLD', tags: [], actions: [], passives: [{ k: 'ALL_CD', v: 8 }], art: 'hourglass', flavor: 'Celá pevnost žije v jednom rytmu.' }),
+  I({ id: 'grand_tactician', name: 'Velký taktik', rarity: 'GOLD', tags: [], actions: [], passives: [{ k: 'ADJ_MULTI', v: 20 }, { k: 'ADJ_CRIT', v: 12 }], art: 'map', flavor: 'Vidí bitvu o tři tahy dopředu.' }),
+  I({ id: 'art_of_war', name: 'Umění války', rarity: 'DIAMOND', tags: [], actions: [], passives: [{ k: 'ALL_CD', v: 8 }, { k: 'ALL_CRIT', v: 10 }, { k: 'ADJ_MULTI', v: 20 }], art: 'scroll', flavor: 'Nejvyšší umění je vyhrát dřív, než bitva začne.' }),
   I({ id: 'royal_arsenal', name: 'Královská zbrojnice', rarity: 'DIAMOND', tags: [], actions: [], passives: [{ k: 'GLOBAL_DMG_PCT', v: 10 }, { k: 'ADJ_CRIT', v: 15 }], art: 'battery', flavor: 'Zbraně pro celou armádu.' }),
 ];
 
@@ -316,6 +325,7 @@ export const NATION_SETS: Record<string, string[]> = {
 export const NEUTRAL_SETS: Record<string, { name: string; art: string; desc: string; items: string[] }> = {
   'n:command': { name: 'Velitelství', art: 'flag', desc: 'Zrychlení, poškození a spouštění sousedů – hodí se ke každé armádě.', items: ['bugler', 'signal_flag', 'orderly', 'spyglass', 'staff_officer', 'church_bell', 'war_council', 'home_city_banner'] },
   'n:supply': { name: 'Zásobování a lazaret', art: 'tent', desc: 'Léčení, štíty a životy pro odolnější pevnost.', items: ['supply_wagon', 'field_surgeon', 'field_kitchen', 'field_hospital', 'quartermaster', 'apothecary', 'fortified_depot', 'grand_hospital'] },
+  'n:tactics': { name: 'Taktika', art: 'hourglass', desc: 'Rychlejší časovače, opakované výstřely a kritické zásahy pro sousedy i celou pevnost.', items: ['pocket_watch', 'drill_book', 'lucky_coin', 'semaphore', 'drillmaster', 'war_clock', 'grand_tactician', 'art_of_war'] },
   'n:arms': { name: 'Zbrojnice', art: 'swords', desc: 'Kritické zásahy a vyšší poškození pro sousední předměty.', items: ['flint', 'cartridge_box', 'powder_horn', 'gunsmith', 'rifled_barrels', 'arms_works', 'master_armorer', 'royal_arsenal'] },
 };
 /** Hospodářské stavby jsou společné všem */

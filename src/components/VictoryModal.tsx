@@ -50,7 +50,7 @@ export default function VictoryModal({ run, kind, onEnd, onEndless }: Props) {
         </h2>
         <p className="text-sm text-stone-700">
           {kind === 'MILESTONE'
-            ? `${nation?.adjective ?? 'Vaše říše'} ovládla bojiště. Můžete výpravu ukončit, nebo pokračovat v nekonečném tažení – každý pátý protivník je boss.`
+            ? `${nation?.adjective ?? 'Vaše říše'} ovládla bojiště. Můžete výpravu ukončit, nebo pokračovat v nekonečném tažení – každý pátý soupeř je šampion – nejsilnější hráč dne.`
             : kind === 'VICTORY'
               ? 'Po slavném vítězství došla srdce i v nekonečném tažení.'
               : 'Došla vám srdce. Příště zkuste jiné složení pevnosti!'}

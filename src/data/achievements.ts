@@ -42,7 +42,7 @@ export const ACHIEVEMENTS: AchDef[] = [
   },
   { id: 'endless15', name: 'Nekonečné tažení', desc: 'Dosáhněte 15 vítězství.', art: 'citadel', test: (c) => (c.run?.wins ?? 0) >= 15 },
   { id: 'endless25', name: 'Legenda kontinentu', desc: 'Dosáhněte 25 vítězství.', art: 'crown', test: (c) => (c.run?.wins ?? 0) >= 25 },
-  { id: 'boss', name: 'Krotitel bossů', desc: 'Porazte bosse v nekonečném tažení.', art: 'star_fort', test: (c) => !!c.battle?.won && c.battle.boss },
+  { id: 'boss', name: 'Přemožitel šampionů', desc: 'Porazte šampiona v nekonečném tažení.', art: 'star_fort', test: (c) => !!c.battle?.won && c.battle.boss },
   { id: 'dmg1000', name: 'Dělostřelecká přehlídka', desc: 'Způsobte 1 000 poškození v jediné bitvě.', art: 'cannon', test: (c) => (c.battle?.damage ?? 0) >= 1000 },
   { id: 'dmg3000', name: 'Ohnivá bouře', desc: 'Způsobte 3 000 poškození v jediné bitvě.', art: 'burn', test: (c) => (c.battle?.damage ?? 0) >= 3000 },
   { id: 'star3', name: 'Mistr řemesla', desc: 'Mějte v pevnosti předmět se 3 hvězdami.', art: 'hammer', test: (c) => !!c.run && fortItems(c.run).some((i) => i.star >= 3) },

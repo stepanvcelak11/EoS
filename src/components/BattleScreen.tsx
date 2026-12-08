@@ -9,7 +9,7 @@ import { sound, type SfxName } from '../engine/soundEngine';
 import { fortPower } from '../engine/stats';
 import type { RunState } from '../types/game';
 import { hashString } from '../utils/rng';
-import { Art, ItemDetail, ItemTile, Modal, UiIcon } from './ui';
+import { Art, ItemDetail, ItemTile, Modal, SlotBadge, UiIcon } from './ui';
 import type { LiveItem } from '../engine/combat';
 
 interface Props {
@@ -28,6 +28,7 @@ export default function BattleScreen({ run, onFinish }: Props) {
   const [done, setDone] = useState(false);
   const [info, setInfo] = useState<LiveItem | null>(null);
   const [intro, setIntro] = useState(getSettings().scoutReport);
+  const [showFoe, setShowFoe] = useState(false);
   const sceneRef = useRef<SideBattleScene | null>(null);
   const viewRef = useRef({ scale: 1, ox: 0, oy: 0 });
   const speedRef = useRef(speed);
@@ -186,11 +187,41 @@ export default function BattleScreen({ run, onFinish }: Props) {
             <UiIcon name="skip" size={16} />
           </button>
         </div>
-        {opp.isGhost && <div className="absolute bottom-8 left-2 rounded bg-violet-900/80 px-2 py-0.5 text-[10px] font-bold text-violet-100">Duch jiné výpravy</div>}
-        {opp.isBoss && <div className="absolute bottom-8 left-2 rounded bg-red-900/80 px-2 py-0.5 text-xs font-bold text-amber-100">BOSS</div>}
+        <button
+          className="absolute bottom-2 left-2 z-10 flex items-center gap-1 rounded-md bg-stone-900/75 px-2 py-1 text-xs font-bold text-amber-50"
+          style={{ border: '2px solid #1c1917', marginBottom: 'env(safe-area-inset-bottom)' }}
+          onClick={() => {
+            setShowFoe(true);
+            setPaused(true);
+          }}
+        >
+          <Art k="spyglass" size={16} /> Sestava soupeře
+        </button>
+        {opp.isBoss && <div className="absolute bottom-11 left-2 rounded bg-red-900/80 px-2 py-0.5 text-xs font-bold text-amber-100">ŠAMPION</div>}
       </div>
 
 
+      {showFoe && (
+        <Modal
+          title={`Sestava: ${opp.name}`}
+          onClose={() => {
+            setShowFoe(false);
+            setPaused(false);
+          }}
+        >
+          <div className="text-xs text-stone-700">
+            {oNation?.name} · úroveň {opp.level}
+            {opp.player ? ` · den ${opp.player.day} · ${opp.player.wins} výher · ${opp.player.lives}♥` : ''}
+          </div>
+          <FortGrid
+            side={foe}
+            onInfo={(it) => {
+              setShowFoe(false);
+              setInfo(it);
+            }}
+          />
+        </Modal>
+      )}
       {intro && <ScoutModal run={run} combat={combat} onInfo={setInfo} onStart={() => { setIntro(false); sound.play('fanfare'); }} />}
 
       {info && (
@@ -286,15 +317,20 @@ function ScoutModal({ run, combat, onStart, onInfo }: { run: RunState; combat: C
   const items = combat.sides[1].items;
   return (
     <div className="fixed inset-0 safe-fixed z-50 flex items-center justify-center bg-black/70 p-3">
-      <div className="parchment anim-in w-full max-w-md rounded-xl p-3">
-        <div className="text-center text-[11px] font-bold uppercase tracking-wider text-stone-600">Hlášení zvědů · Den {run.day}</div>
+      <div className="parchment anim-in max-h-full w-full max-w-md overflow-y-auto rounded-xl p-3 scrollbar-thin">
+        <div className="text-center text-[11px] font-bold uppercase tracking-wider text-stone-600">Hlášení zvědů · Den {run.day} · soupeř je hráč ve stejném dni</div>
         <div className="mt-1 flex items-center justify-center gap-2">
           {n && <Art k={`flag:${n.flag}`} size={34} />}
           <div>
             <div className="title-font text-xl font-bold leading-tight text-stone-900">{opp.name}</div>
             <div className="text-xs text-stone-700">
-              {n?.name ?? ''} · úroveň {opp.level} · {combat.sides[1].maxHp} životů {opp.isGhost ? '· duch jiné výpravy' : ''} {opp.isBoss ? '· BOSS' : ''}
+              {n?.name ?? ''} · úroveň {opp.level} · {combat.sides[1].maxHp} životů {opp.isBoss ? '· ŠAMPION' : ''}
             </div>
+            {opp.player && (
+              <div className="text-xs font-bold text-stone-800">
+                Den {opp.player.day} · bilance {opp.player.wins} {opp.player.wins === 1 ? 'výhra' : opp.player.wins >= 2 && opp.player.wins <= 4 ? 'výhry' : 'výher'} · {opp.player.lives}♥
+              </div>
+            )}
           </div>
         </div>
         <div className="mt-2">
@@ -308,20 +344,55 @@ function ScoutModal({ run, combat, onStart, onInfo }: { run: RunState; combat: C
             <div className="flex-1" style={{ background: 'linear-gradient(180deg,#f87171,#991b1b)' }} />
           </div>
         </div>
-        <div className="mt-2 text-xs font-bold text-stone-700">Nepřátelská pevnost ({items.length} předmětů)</div>
-        <div className="mt-1 flex flex-wrap gap-1">
-          {items.map((it) => (
-            <button key={it.eff.idx} onClick={() => onInfo(it)}>
-              <ItemTile item={it.eff.item} size={44} />
-            </button>
-          ))}
-          {items.length === 0 && <div className="text-xs italic text-stone-600">Pevnost je prázdná.</div>}
-        </div>
+        <div className="mt-2 text-xs font-bold text-stone-700">Sestava soupeře ({items.length} předmětů)</div>
+        <FortGrid side={combat.sides[1]} onInfo={onInfo} />
         <div className="mt-1 text-[10px] text-stone-600">Klepněte na předmět pro podrobnosti.</div>
         <button className="btn-gold mt-3 w-full text-lg" onClick={onStart}>
           <Art k="swords" size={20} /> Do boje!
         </button>
       </div>
+    </div>
+  );
+}
+
+const FLOORS = ['Přízemí', 'Hradby', 'Věž'];
+
+/** Pevnost strany jako mřížka 3 × 4 – stejně jako vlastní pevnost v obchodě */
+function FortGrid({ side, onInfo }: { side: SideState; onInfo: (it: LiveItem) => void }) {
+  const { slots, unlocked } = side.setup;
+  return (
+    <div className="mt-1 flex flex-col gap-1 rounded-lg p-1.5" style={{ background: 'linear-gradient(180deg,#78716c,#57534e)', border: '2px solid #1c1917' }}>
+      {[2, 1, 0].map((floor) => (
+        <div key={floor} className="flex items-center gap-1">
+          <div className="w-3 text-[8px] font-bold uppercase text-amber-100/70" style={{ writingMode: 'vertical-rl', transform: 'rotate(180deg)' }}>
+            {FLOORS[floor]}
+          </div>
+          <div className="grid flex-1 grid-cols-4 gap-1">
+            {[0, 1, 2, 3].map((col) => {
+              const idx = floor * 4 + col;
+              const it = side.byIdx.get(idx);
+              const slot = slots[idx];
+              const locked = idx >= unlocked;
+              return (
+                <div key={col} className="relative flex aspect-square items-center justify-center rounded-md" style={{ background: locked ? 'rgba(0,0,0,0.35)' : 'rgba(0,0,0,0.18)', border: '1.5px dashed rgba(255,255,255,0.18)' }}>
+                  {it ? (
+                    <button className="h-full w-full" onClick={() => onInfo(it)}>
+                      <ItemTile item={it.eff.item} size={52} />
+                    </button>
+                  ) : locked ? (
+                    <UiIcon name="lock" size={14} className="text-stone-300/60" />
+                  ) : null}
+                  {slot && slot.type !== 'NORMAL' && (
+                    <span className="pointer-events-none absolute -right-1 -top-1">
+                      <SlotBadge type={slot.type} size={16} />
+                    </span>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      ))}
     </div>
   );
 }

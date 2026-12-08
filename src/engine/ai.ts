@@ -1,6 +1,6 @@
 // AI soupeři: simulují celou výpravu podle stejných pravidel jako hráč (stejné zlato, obchod a úrovně)
-import { AI_ARCHETYPES, BOSS_NAMES, type AIArchetype } from '../data/aiArchetypes';
-import { ITEM_MAP, MIN_POOL, NEUTRAL_SETS } from '../data/items';
+import { AI_ARCHETYPES, type AIArchetype } from '../data/aiArchetypes';
+import { ITEM_MAP, MIN_POOL } from '../data/items';
 import { NATIONS, NATION_MAP } from '../data/nations';
 import { CHOICE_MAP, PERK_MAP } from '../data/choices';
 import type { GhostSnapshot, ItemDef, OwnedItem, RunState, SideSetup } from '../types/game';
@@ -19,9 +19,8 @@ import {
   payPlan,
   totalVillagers,
   openChest,
-  maxHpOf,
   playerSetup,
-  runMods,
+  START_LIVES,
   reroll,
   sellItem,
   unlockedSlots,
@@ -220,8 +219,7 @@ function shopTurn(state: RunState, arche: AIArchetype, rng: Rng): RunState {
 export function aiPool(rng: Rng, arche: AIArchetype, nationId: string): string[] {
   const scored = NATIONS.filter((n) => n.id !== nationId).map((n) => ({ id: n.id, s: n.favoredTags.reduce((a, t) => a + (arche.tags[t] ?? 0), 0) + rng.next() * 3 }));
   scored.sort((a, b) => b.s - a.s);
-  const neutral = Object.keys(NEUTRAL_SETS);
-  return [nationId, ...scored.slice(0, MIN_POOL - 1).map((x) => x.id), neutral[Math.floor(rng.next() * neutral.length)]];
+  return [nationId, ...scored.slice(0, MIN_POOL - 1).map((x) => x.id)];
 }
 
 export function simulateAI(seed: number, arche: AIArchetype, nationId: string, targetDay: number): RunState {
@@ -245,42 +243,70 @@ export function isBossFight(run: RunState): boolean {
   return run.endless && (run.wins + 1) % 5 === 0;
 }
 
+const NICKS = [
+  'Jarda_z_Brna', 'Husar77', 'Admirál_Nelson', 'Kapitán_Vrána', 'Mušketýr', 'Baron_Prášil', 'Fortík', 'Lady_Hamilton', 'Kanonýr_Pepa', 'Tereza_K',
+  'Vojta88', 'Grenadier', 'Old_Fritz', 'Samurajka', 'Kozák_Míša', 'Dragoun', 'Hrabě_Monte', 'Pirátka_Anna', 'Lukáš_V', 'Velitel_Ondra',
+  'MarekCZ', 'Zuzka_Pevnost', 'Tomáš_TT', 'Sultán_Sulejman', 'Petr_Veliký', 'Kubík', 'Bára_Bašta', 'Strategik', 'Hejtman', 'Nováček_Jirka',
+];
+
+/** Bilance soupeře – hráči se párují s podobnou bilancí ve stejném dni */
+function opponentRecord(rng: Rng, run: RunState): { wins: number; lives: number } {
+  const played = run.day - 1;
+  const wins = Math.max(0, Math.min(played, run.wins + rng.int(-1, 1)));
+  let lives = START_LIVES;
+  for (let d = 1; d <= played - wins; d++) lives -= d <= 3 ? 1 : d <= 7 ? 2 : 3;
+  return { wins, lives: Math.max(1, lives) };
+}
+
+/**
+ * Soupeř je jiný hráč, který hraje stejnou hru a je ve stejném dni:
+ * pevnost postavená podle stejných pravidel (bez jakýchkoli zvýhodnění),
+ * nebo uložená sestava některé z vašich dřívějších výprav.
+ */
 export function generateOpponent(run: RunState, ghosts: GhostSnapshot[]): SideSetup {
   const seed = (hashString(`${run.daily ?? run.runId}_${run.day}_${run.history.length}`) ^ run.seed) >>> 0;
   const rng = new Rng(seed);
-  const boss = isBossFight(run);
-  const mods = runMods(run);
+  const champion = isBossFight(run);
   // denní výzva je pro všechny stejná – bez duchů
   const pool = run.daily ? [] : ghosts.filter((g) => g.day === run.day && !g.id.startsWith(run.runId));
-  if (!boss && pool.length && rng.chance(0.4)) {
+  if (!champion && pool.length && rng.chance(0.4)) {
     const g = rng.pick(pool);
     return {
-      name: `Duch: ${g.label}`,
+      name: `Vaše výprava (${NATION_MAP[g.nationId]?.name ?? ''})`,
       nationId: g.nationId,
       level: g.level,
-      maxHp: Math.round(g.maxHp * mods.hpMult),
+      maxHp: g.maxHp,
       slots: g.slots.map((s) => ({ ...s, item: s.item ? { ...s.item } : null })),
       unlocked: g.unlocked,
       perks: [...g.perks],
       gold: g.gold,
       isGhost: true,
       isBoss: false,
+      player: { nick: 'Vaše dřívější výprava', wins: g.wins, lives: START_LIVES, day: g.day },
     };
   }
-  const arche = pickArche(rng);
-  const nationId = rng.chance(0.55) ? rng.pick(arche.nations) : rng.pick(NATIONS).id;
-  const sim = simulateAI(seed, arche, nationId, run.day + (boss ? 3 : 0) + mods.dayAhead);
-  const setup = playerSetup(sim);
-  setup.maxHp = Math.round(setup.maxHp * mods.hpMult);
-  const nation = NATION_MAP[nationId];
-  if (boss) {
-    setup.maxHp = Math.round(maxHpOf(sim) * 1.35 * mods.hpMult);
-    setup.name = `Boss: ${BOSS_NAMES[Math.floor(run.wins / 5) % BOSS_NAMES.length]}`;
-    setup.isBoss = true;
-  } else {
-    setup.name = `${arche.title} (${nation?.name ?? ''})`;
+  // šampion v nekonečném tažení = nejsilnější ze tří hráčů ve stejném dni (bez zvýhodnění)
+  const tries = champion ? 3 : 1;
+  let best: { setup: SideSetup; power: number } | null = null;
+  for (let i = 0; i < tries; i++) {
+    const arche = pickArche(rng);
+    const nationId = rng.chance(0.55) ? rng.pick(arche.nations) : rng.pick(NATIONS).id;
+    const sim = simulateAI((seed + i * 7919) >>> 0, arche, nationId, run.day);
+    const setup = playerSetup(sim);
+    const power = fortPower(fortContextOf(setup)) + setup.maxHp * 0.02;
+    if (!best || power > best.power) best = { setup, power };
   }
+  const setup = best!.setup;
+  const rec = opponentRecord(rng, run);
+  const nick = rng.pick(NICKS);
+  setup.player = { nick, wins: champion ? Math.max(rec.wins, run.wins) : rec.wins, lives: rec.lives, day: run.day };
+  setup.name = champion ? `Šampion ${nick}` : nick;
+  setup.isBoss = champion;
   return setup;
+}
+
+function fortContextOf(s: SideSetup) {
+  return { slots: s.slots, unlocked: s.unlocked, nationId: s.nationId, perks: s.perks, gold: s.gold };
 }
 
 export function snapshotGhost(run: RunState): GhostSnapshot {

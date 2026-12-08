@@ -5,6 +5,7 @@ import { WIN_GOAL, ageName } from '../engine/run';
 import { sound } from '../engine/soundEngine';
 import type { GlobalStats, RunState, Tag } from '../types/game';
 import { HelpContent } from './HelpContent';
+import { ItemCodex } from './ItemCodex';
 import { viewSize } from '../utils/zoom';
 import { getSettings } from '../utils/settings';
 import { Art, DifficultyBadge, ItemDetail, ItemTile, Modal, TagChip, UiIcon } from './ui';
@@ -58,6 +59,7 @@ export default function StartScreen({ savedRun, stats, onOpenSettings, onStart, 
   };
   const [showHof, setShowHof] = useState(false);
   const [showAch, setShowAch] = useState(false);
+  const [codex, setCodex] = useState<string | null>(null);
   const [showDaily, setShowDaily] = useState(false);
   const [showRank, setShowRank] = useState(false);
   // starší vítězné výpravy (před zavedením hodností) odemykají aspoň Poručíka
@@ -170,6 +172,9 @@ export default function StartScreen({ savedRun, stats, onOpenSettings, onStart, 
           <button className="btn-stone px-2 py-1 text-sm" onClick={() => setShowAch(true)} aria-label="Úspěchy">
             <Art k="trophy" size={16} /> {wide ? 'Úspěchy' : ''} <span className="text-[11px] opacity-80">{achCount}/{ACHIEVEMENTS.length}</span>
           </button>
+          <button className="btn-stone px-2 py-1 text-sm" onClick={() => setCodex(focusId)} aria-label="Encyklopedie předmětů">
+            <Art k="chest" size={16} /> {wide ? 'Předměty' : ''}
+          </button>
           <button className="btn-stone px-2 py-1 text-sm" onClick={() => setShowHelp(true)} aria-label="Jak hrát">
             <UiIcon name="book" size={16} /> {wide ? 'Jak hrát' : ''}
           </button>
@@ -223,22 +228,19 @@ export default function StartScreen({ savedRun, stats, onOpenSettings, onStart, 
             </div>
             <div className={`grid min-h-0 grid-cols-5 gap-1.5 overflow-y-auto scrollbar-thin p-0.5 ${short ? 'flex-1 auto-rows-fr' : ''}`}>{list.map(nationCard)}</div>
             <div className="mt-1.5 flex items-center gap-1.5">
-              <span className={`shrink-0 font-bold text-stone-700 ${short ? 'text-[10px]' : 'text-xs'}`}>Neutrální sady:</span>
+              <span className={`shrink-0 font-bold leading-tight text-stone-700 ${short ? 'text-[10px]' : 'text-xs'}`}>
+                Neutrální sady
+                <br />
+                <span className="font-normal">vždy ve hře</span>
+              </span>
               {Object.entries(NEUTRAL_SETS).map(([id, ns]) => {
-                const on = pool.includes(id);
                 return (
                   <button
                     key={id}
-                    onClick={() => {
-                      if (focusId === id || !on) toggle(id);
-                      setFocusId(id);
-                    }}
-                    className={`flex min-w-0 flex-1 items-center gap-1 rounded-md px-1 py-0.5 text-left font-bold ${short ? 'text-[10px]' : 'text-xs'} ${on ? 'bg-amber-200' : 'bg-amber-50/60 opacity-75'}`}
-                    style={{ border: on ? '2px solid #1c1917' : '2px solid rgba(28,25,23,0.25)', boxShadow: focusId === id ? '0 0 0 3px #fbbf24' : undefined }}
+                    onClick={() => setFocusId(id)}
+                    className={`flex min-w-0 flex-1 items-center gap-1 rounded-md bg-stone-300/70 px-1 py-0.5 text-left font-bold ${short ? 'text-[10px]' : 'text-xs'}`}
+                    style={{ border: '2px solid #57534e', boxShadow: focusId === id ? '0 0 0 3px #fbbf24' : undefined }}
                   >
-                    <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded text-[11px] leading-none text-white" style={{ background: on ? '#15803d' : 'rgba(28,25,23,0.12)', border: '1px solid #1c1917' }}>
-                      {on ? '✓' : ''}
-                    </span>
                     <Art k={ns.art} size={short ? 16 : 20} />
                     <span className="truncate">{ns.name}</span>
                   </button>
@@ -254,10 +256,10 @@ export default function StartScreen({ savedRun, stats, onOpenSettings, onStart, 
                   <Art k={NEUTRAL_SETS[focusId].art} size={short ? 36 : 48} />
                   <div>
                     <div className={`title-font font-bold leading-tight ${short ? 'text-base' : 'text-xl'}`}>{NEUTRAL_SETS[focusId].name}</div>
-                    <div className="text-[11px] font-bold text-stone-600">Neutrální sada · volitelná</div>
+                    <div className="text-[11px] font-bold text-stone-600">Neutrální sada · vždy ve hře</div>
                   </div>
                 </div>
-                <p className={`mt-1.5 text-stone-800 ${short ? 'text-[11px] leading-snug' : 'text-sm'}`}>{NEUTRAL_SETS[focusId].desc} Nepočítá se do 8 národů.</p>
+                <p className={`mt-1.5 text-stone-800 ${short ? 'text-[11px] leading-snug' : 'text-sm'}`}>{NEUTRAL_SETS[focusId].desc} Její předměty se objevují v každé výpravě a nepočítají se do 8 národů.</p>
                 <div className="mt-1.5 grid grid-cols-8 gap-0.5">
                   {NEUTRAL_SETS[focusId].items.map((id) => (
                     <button key={id} onClick={() => setItemInfo(id)} title={ITEM_MAP[id]?.name}>
@@ -265,9 +267,6 @@ export default function StartScreen({ savedRun, stats, onOpenSettings, onStart, 
                     </button>
                   ))}
                 </div>
-                <button className={`mt-1.5 rounded px-1 py-1 text-[11px] font-bold ${pool.includes(focusId) ? 'bg-stone-900/10' : 'bg-green-700 text-white'}`} onClick={() => toggle(focusId)}>
-                  {pool.includes(focusId) ? 'Odebrat ze výpravy' : '+ Přidat do výpravy'}
-                </button>
               </div>
             )}
             {nation && (
@@ -300,7 +299,12 @@ export default function StartScreen({ savedRun, stats, onOpenSettings, onStart, 
                     {records[nation.id]?.won && <span className="rounded bg-amber-400 px-1 text-stone-900">Dobyto</span>}
                   </div>
                 )}
-                <div className={`mt-1.5 font-bold text-stone-800 ${short ? 'text-[10px]' : 'text-xs'}`}>Předměty národa</div>
+                <div className={`mt-1.5 flex items-center justify-between font-bold text-stone-800 ${short ? 'text-[10px]' : 'text-xs'}`}>
+                  Předměty národa
+                  <button className="rounded bg-stone-900/10 px-1.5 text-[10px] font-bold hover:bg-stone-900/20" onClick={() => setCodex(nation.id)}>
+                    Podrobně ›
+                  </button>
+                </div>
                 <div className="mt-0.5 grid grid-cols-8 gap-0.5">
                   {(NATION_SETS[nation.id] ?? []).map((id) => (
                     <button key={id} onClick={() => setItemInfo(id)} title={ITEM_MAP[id]?.name}>
@@ -401,6 +405,7 @@ export default function StartScreen({ savedRun, stats, onOpenSettings, onStart, 
           <HelpContent />
         </Modal>
       )}
+      {codex && <ItemCodex onClose={() => setCodex(null)} initial={codex} />}
       {showRank && (
         <Modal title="Hodnosti" onClose={() => setShowRank(false)}>
           <p className="mb-2 text-sm text-stone-700">Dokončete výpravu (10 vítězství) a odemknete další hodnost. Postihy se sčítají.</p>

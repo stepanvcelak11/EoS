@@ -202,6 +202,9 @@ export function computeItem(ctx: FortContext, idx: number): EffItem | null {
       } else if (p.k === 'ADJ_CRIT' && dmg > 0) {
         crit += (v / 100) * nP;
         bonuses.push(`${nd.name}: +${Math.round(v * nP)} % kritického zásahu`);
+      } else if (p.k === 'ADJ_MULTI' && def.cooldown) {
+        multi += (v / 100) * nP;
+        bonuses.push(`${nd.name}: +${Math.round(v * nP)} % opakovaného výstřelu`);
       } else if (p.k === 'ABOVE_DMG' && n === idx - FORT_COLS && dmg > 0) {
         dmg += Math.round(v * nF);
         bonuses.push(`${nd.name} (pod): +${Math.round(v * nF)} poškození`);
@@ -216,7 +219,21 @@ export function computeItem(ctx: FortContext, idx: number): EffItem | null {
   ctx.slots.forEach((s, i) => {
     if (!s.item || i >= ctx.unlocked) return;
     for (const p of ITEM_MAP[s.item.itemId].passives) {
-      if (p.k === 'GLOBAL_DMG_PCT' && dmg > 0) dmgPct += (p.v / 100) * starMult(s.item.star, 'pct');
+      const sp = starMult(s.item.star, 'pct');
+      const name = ITEM_MAP[s.item.itemId].name;
+      if (p.k === 'GLOBAL_DMG_PCT' && dmg > 0) dmgPct += (p.v / 100) * sp;
+      if (p.k === 'ALL_CD' && def.cooldown) {
+        cdPct += (p.v / 100) * sp;
+        bonuses.push(`${name}: −${Math.round(p.v * sp)} % časovače`);
+      }
+      if (p.k === 'ALL_CRIT' && dmg > 0) {
+        crit += (p.v / 100) * sp;
+        bonuses.push(`${name}: +${Math.round(p.v * sp)} % kritického zásahu`);
+      }
+      if (p.k === 'ROW_CD' && def.cooldown && i !== idx && Math.floor(i / FORT_COLS) === Math.floor(idx / FORT_COLS)) {
+        cdPct += (p.v / 100) * sp;
+        bonuses.push(`${name} (patro): −${Math.round(p.v * sp)} % časovače`);
+      }
     }
   });
 

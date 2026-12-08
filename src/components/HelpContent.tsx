@@ -29,7 +29,7 @@ export function HelpContent() {
   return (
     <div className="space-y-3">
       <Row icon="trophy" title="Cíl">
-        Vyhrajte <b>10 bitev</b> dřív, než přijdete o všech 10 srdcí. Každý den nakupujete a stavíte pevnost, pak ji pošlete do boje proti jiné výpravě. Prohra stojí 1 srdce (dny 1–3), 2 srdce (dny 4–7), později 3. Po 10 vítězstvích můžete pokračovat v nekonečném tažení s bossy.
+        Vyhrajte <b>10 bitev</b> dřív, než přijdete o všech 10 srdcí. Každý den nakupujete a stavíte pevnost, pak ji pošlete do boje proti jinému hráči, který je ve stejném dni jako vy – před bojem i během něj vidíte celou jeho sestavu. Prohra stojí 1 srdce (dny 1–3), 2 srdce (dny 4–7), později 3. Po 10 vítězstvích můžete pokračovat v nekonečném tažení – každý pátý soupeř je šampion (nejsilnější hráč dne).
       </Row>
       <Row icon="villager" title="Osada a suroviny">
         Ekonomika stojí na <b>osadnících</b>. Před každým bojem určíte, kolik jich těží <b>jídlo, dřevo, kámen a zlato</b> – suroviny přibudou po boji. Další osadníky najmete za jídlo. Hospodářské stavby (statek, mlýn, dřevorubecký tábor, kamenolom, důl, domy, radnice) zvyšují těžbu nebo přidávají osadníky, a fungují i z batohu.
@@ -65,7 +65,7 @@ export function HelpContent() {
         Boj probíhá sám. Každý předmět má odpočet a po jeho naplnění vystřelí: poškodí, dá štít, léčí, zapálí, otráví, zrychlí nebo spustí sousedy. <b>Štít</b> pohlcuje poškození, <b>jed</b> jím proniká, <b>hoření</b> každou sekundu zraňuje a slábne. <b>Protiútok</b> udeří silou podle vašeho aktuálního štítu – obranné pevnosti tak umí i útočit. Po 30 s přichází vyčerpání zásob, které zraňuje obě strany stále víc.
       </Row>
       <Row icon="flag:britain" title="Národy">
-        Každý z 15 národů má <b>vlastní sadu 8 předmětů</b>. Před výpravou vyberete <b>alespoň 8 národů</b> – v obchodě a truhlách se pak objevují jen jejich předměty (hospodářské stavby jsou společné). Navíc můžete přibrat <b>neutrální sady</b> (Velitelství, Zásobování a lazaret, Zbrojnice) – jejich předměty posilují sousedy jakéhokoli typu. Jeden z národů je <b>vůdčí</b> (korunka): jeho bonusy platí pro vaši pevnost. Kombinujte národy, jejichž předměty spolu ladí.
+        Každý z 15 národů má <b>vlastní sadu 8 předmětů</b>. Před výpravou vyberete <b>alespoň 8 národů</b> – v obchodě a truhlách se pak objevují jen jejich předměty (hospodářské stavby jsou společné). Ve hře jsou navíc <b>vždy čtyři neutrální sady</b> (Velitelství, Zásobování a lazaret, Taktika, Zbrojnice) – jejich předměty posilují sousedy jakéhokoli typu: zrychlují časovače, dávají opakovaný výstřel (multicast), kritické zásahy, léčení či štíty. Jeden z národů je <b>vůdčí</b> (korunka): jeho bonusy platí pro vaši pevnost. Kombinujte národy, jejichž předměty spolu ladí.
       </Row>
       <Row icon="flag" title="Jednota národa">
         Máte-li v pevnosti <b>3, 5 nebo 7 předmětů stejného národa</b>, všechny zesílí o 10, 20 nebo 30 %. Neutrální sady se nepočítají.

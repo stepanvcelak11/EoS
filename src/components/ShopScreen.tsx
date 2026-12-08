@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ITEM_MAP, RARITY_COLOR, RARITY_LABEL, SLOT_INFO } from '../data/items';
 import { NATION_MAP } from '../data/nations';
 import { PERK_MAP } from '../data/choices';
@@ -7,6 +7,7 @@ import {
   REROLL_COST,
   WIN_GOAL,
   XP_COST,
+  XP_GAIN,
   ageName,
   buyOffer,
   buyXp,
@@ -49,6 +50,7 @@ import { sound } from '../engine/soundEngine';
 import type { Cost, OwnedItem, Resource, RunState, SlotType } from '../types/game';
 import { Art, ItemDetail, ItemTile, Modal, SlotBadge, Stars, UiIcon } from './ui';
 import { HelpContent } from './HelpContent';
+import { ItemCodex } from './ItemCodex';
 import { uiZoom, viewSize } from '../utils/zoom';
 
 interface Props {
@@ -99,6 +101,7 @@ export default function ShopScreen({ run, onOpenSettings, onRunChange, onStartBa
   const [hover, setHover] = useState<string | null>(null);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [showHelp, setShowHelp] = useState(false);
+  const [showCodex, setShowCodex] = useState(false);
   const [showMenu, setShowMenu] = useState(false);
   const [sheet, setSheet] = useState(false);
   const [slotInfo, setSlotInfo] = useState<SlotType | 'ALL' | null>(null);
@@ -131,8 +134,12 @@ export default function ShopScreen({ run, onOpenSettings, onRunChange, onStartBa
   }, []);
   const land = vw > vh;
   const wide = land && vh >= 600 && vw >= 1000;
+  // širokoúhlé PC/notebooky: velká pevnost vlevo, vpravo tržiště, pod ním osada a batoh
+  const wide16 = wide && vw / vh >= 1.55 && vh >= 600;
   const marketW = Math.round(Math.max(220, Math.min(wide ? 400 : 360, vw * 0.3)));
-  const offerPx = land ? Math.max(36, Math.min(72, Math.floor((marketW - 24) / 4) - 10, Math.floor((vh - 190) / 2) - 30)) : Math.max(44, Math.min(66, Math.floor((Math.min(vw, 640) - 20) / 7) - 6));
+  const wideSlot = Math.max(60, Math.min(150, Math.floor((vh - 150) / 3) - 6, Math.floor((vw * 0.5 - 76) / 4) - 6));
+  const wideRightW = vw - (wideSlot * 4 + 76) - 20;
+  const offerPx = wide16 ? Math.max(48, Math.min(84, Math.floor(wideRightW / 7) - 16)) : land ? Math.max(36, Math.min(wide ? 84 : 72, Math.floor((marketW - 24) / 4) - 10, Math.floor((vh - 190) / 2) - 30)) : Math.max(44, Math.min(66, Math.floor((Math.min(vw, 640) - 20) / 7) - 6));
 
   const toast = useCallback((text: string, kind: Toast['kind'] = 'ok') => {
     const id = ++toastId.current;
@@ -294,7 +301,7 @@ export default function ShopScreen({ run, onOpenSettings, onRunChange, onStartBa
 
   // tablety 4:3 / 16:10 – pevnost přes celou šířku, osada a batoh pod ní
   const tall = land && vh >= 640 && vw / vh < 1.6 && vw >= 900;
-  const slotPx = tall ? Math.max(60, Math.min(120, Math.floor((vw - marketW - 106) / 4) - 4, Math.floor((vh - 370) / 3) - 8)) : land ? Math.max(40, Math.min(wide ? 104 : 80, Math.floor((vh - 118) / 3) - 6, Math.floor((vw * 0.36 - 50) / 4) - 4)) : Math.max(52, Math.min(74, Math.floor((Math.min(vw, 400) - 60) / 4)));
+  const slotPx = wide16 ? wideSlot : tall ? Math.max(60, Math.min(150, Math.floor((vw - marketW - 106) / 4) - 4, Math.floor((vh - 335) / 3) - 8)) : land ? Math.max(40, Math.min(wide ? 140 : 80, Math.floor((vh - 150) / 3) - 6, Math.floor((vw * (wide ? 0.4 : 0.36) - 50) / 4) - 4)) : Math.max(52, Math.min(74, Math.floor((Math.min(vw, 400) - 60) / 4)));
   const midRef = useRef<HTMLDivElement>(null);
   const [midW, setMidW] = useState(320);
   useEffect(() => {
@@ -304,7 +311,7 @@ export default function ShopScreen({ run, onOpenSettings, onRunChange, onStartBa
     ro.observe(el);
     setMidW(el.clientWidth);
     return () => ro.disconnect();
-  }, [land, tall]);
+  }, [land, tall, wide16]);
   const stashPx = land ? Math.max(32, Math.min(tall ? 80 : slotPx, Math.floor((Math.min(midW, 400) - 30) / 5) - 4)) : slotPx;
 
   const renderSlot = (loc: Loc, px: number = slotPx) => {
@@ -392,6 +399,7 @@ export default function ShopScreen({ run, onOpenSettings, onRunChange, onStartBa
     <div className="space-y-2">
       {selOffer && (
         <ItemDetail
+          compact
           def={ITEM_MAP[selOffer.itemId]}
           star={1}
           footer={
@@ -410,13 +418,13 @@ export default function ShopScreen({ run, onOpenSettings, onRunChange, onStartBa
                 <UiIcon name={selOffer.frozen ? 'unlock' : 'lock'} size={16} /> {selOffer.frozen ? 'Odemknout' : 'Zamknout'}
               </button>
               <PlanNote run={run} cost={offerCost(selOffer.itemId)} />
-              <p className="w-full text-[11px] text-stone-600">Tip: klepněte na prázdnou pozici v pevnosti nebo v batohu, případně kartu přetáhněte.</p>
             </div>
           }
         />
       )}
       {selOwned && sel?.kind === 'owned' && (
         <ItemDetail
+          compact
           def={ITEM_MAP[selOwned.itemId]}
           star={selOwned.star}
           eff={selEff}
@@ -467,7 +475,6 @@ export default function ShopScreen({ run, onOpenSettings, onRunChange, onStartBa
                   Do batohu
                 </button>
               )}
-              <p className="w-full text-[11px] text-stone-600">Tip: po výběru klepněte na jinou pozici pro přesun nebo výměnu.</p>
             </div>
           }
         />
@@ -542,6 +549,9 @@ export default function ShopScreen({ run, onOpenSettings, onRunChange, onStartBa
           <HudChip icon="heart" value={run.lives} title="Srdce (životy výpravy)" color="#fca5a5" />
           <HudChip icon="trophy" value={`${run.wins}/${WIN_GOAL}`} title="Vítězství" color="#fde68a" />
           <div className="flex items-center">
+            <button className="rounded p-1 hover:bg-white/10" onClick={() => setShowCodex(true)} aria-label="Encyklopedie předmětů" title="Encyklopedie předmětů">
+              <Art k="chest" size={20} />
+            </button>
             <button className="rounded p-1 hover:bg-white/10" onClick={() => setShowHelp(true)} aria-label="Nápověda">
               <UiIcon name="book" size={19} />
             </button>
@@ -639,7 +649,7 @@ export default function ShopScreen({ run, onOpenSettings, onRunChange, onStartBa
         </div>
   );
   const offersEl = (
-        <div className={`${land ? 'grid grid-cols-4 justify-items-center gap-x-1 gap-y-1' : 'flex justify-between gap-1 overflow-x-auto pb-1 scrollbar-thin sm:justify-start sm:gap-1.5'} ${hover === 'sell' ? 'rounded-lg ring-2 ring-red-400' : ''}`}>
+        <div className={`${wide16 ? 'grid grid-cols-7 justify-items-center gap-x-1 gap-y-1' : land ? 'grid grid-cols-4 justify-items-center gap-x-1 gap-y-1' : 'flex justify-between gap-1 overflow-x-auto pb-1 scrollbar-thin sm:justify-start sm:gap-1.5'} ${hover === 'sell' ? 'rounded-lg ring-2 ring-red-400' : ''}`}>
           {shopFull.map((o) => {
             const def = ITEM_MAP[o.itemId];
             const afford = !!payPlan(run, offerCost(o.itemId));
@@ -680,38 +690,72 @@ export default function ShopScreen({ run, onOpenSettings, onRunChange, onStartBa
           })}
         </div>
   );
+  const ActBtn = ({ cls, icon, label, cost, onClick, disabled, title }: { cls: string; icon: ReactNode; label: string; cost: ReactNode; onClick: () => void; disabled?: boolean; title?: string }) => (
+    <button className={`${cls} flex min-w-0 flex-1 flex-col items-center justify-center !gap-0 !px-1 !py-1 leading-tight`} disabled={disabled} onClick={onClick} title={title}>
+      <span className="flex items-center gap-1 text-[13px] font-bold">
+        {icon}
+        <span className="truncate">{label}</span>
+      </span>
+      <span className="flex items-center gap-0.5 text-[11px] font-bold opacity-90">{cost}</span>
+    </button>
+  );
+  const goldCost = (n: number) => (
+    <>
+      <Art k="gold" size={12} /> {n} zl.
+    </>
+  );
+  const narrowAct = land ? !wide16 && marketW < 320 : vw < 520;
   const actionsEl = (
-        <div className={`mt-1 flex items-center ${land ? 'flex-wrap gap-1 [&>button]:px-1.5 [&>button]:py-1 [&>button]:text-xs' : 'gap-1.5'}`}>
-          <button
-            className="btn-stone px-2 py-1.5 text-sm"
-            disabled={run.freeRerollsLeft <= 0 && run.gold < REROLL_COST}
-            onClick={() => apply(reroll(run), true)}
-          >
-            <UiIcon name="reroll" size={16} /> {run.freeRerollsLeft > 0 ? 'Zdarma' : `${REROLL_COST}`}
-          </button>
-          <button className="btn-stone px-2 py-1.5 text-sm" disabled={run.level >= 10 || run.gold < XP_COST} onClick={() => apply(buyXp(run), true)} title="Koupit 4 zkušenosti za 4 zlaté">
-            <Art k="xp" size={16} />+4·{XP_COST}
-          </button>
-          {lvlCost !== null && (
-            <button
-              className="btn-green px-2 py-1.5 text-sm"
-              disabled={run.gold < lvlCost}
-              onClick={() => apply(levelUp(run), true)}
-              title={lvlPrev ? `Úroveň ${run.level + 1}: +${lvlPrev.hp} životů, +${lvlPrev.income} příjem${lvlPrev.slot ? ', +1 místo' : ''}, truhla` : ''}
-            >
-              <UiIcon name="up" size={14} /> Úr. {run.level + 1} · {lvlCost}
-            </button>
-          )}
-          <button
-            className={`btn-stone px-2 py-1.5 text-sm ${land && wide ? 'hidden' : land ? '' : 'md:hidden'}`}
-            onClick={() => {
-              setSel(null);
-              setSheet(true);
-            }}
-          >
-            <UiIcon name="info" size={16} />
-          </button>
-          <button className={`btn-gold pulse-glow ml-auto ${land ? '!py-2 !text-base w-full' : 'px-3 py-2 text-base'}`} onClick={onStartBattle}>
+        <div className="mt-1 flex flex-col gap-1">
+          <div className="flex gap-1">
+            <ActBtn
+              cls="btn-stone"
+              icon={<UiIcon name="reroll" size={15} />}
+              label={narrowAct ? 'Přehodit' : 'Nová nabídka'}
+              cost={run.freeRerollsLeft > 0 ? 'zdarma' : goldCost(REROLL_COST)}
+              disabled={run.freeRerollsLeft <= 0 && run.gold < REROLL_COST}
+              onClick={() => apply(reroll(run), true)}
+              title="Přehodí nezamčené předměty na tržišti"
+            />
+            <ActBtn
+              cls="btn-stone"
+              icon={<Art k="xp" size={15} />}
+              label={narrowAct ? `+${XP_GAIN} zk.` : `+${XP_GAIN} zkušenosti`}
+              cost={
+                <>
+                  {goldCost(XP_COST)}
+                  {xp && !narrowAct && <span className="ml-1 opacity-75">({xp.have}/{xp.need})</span>}
+                </>
+              }
+              disabled={run.level >= 10 || run.gold < XP_COST}
+              onClick={() => apply(buyXp(run), true)}
+              title={`Koupit ${XP_GAIN} zkušenosti za ${XP_COST} zlaté`}
+            />
+            {lvlCost !== null && (
+              <ActBtn
+                cls="btn-green"
+                icon={<UiIcon name="up" size={14} />}
+                label={narrowAct ? `Úr. ${run.level + 1}` : `Úroveň ${run.level + 1}`}
+                cost={goldCost(lvlCost)}
+                disabled={run.gold < lvlCost}
+                onClick={() => apply(levelUp(run), true)}
+                title={lvlPrev ? `Úroveň ${run.level + 1}: +${lvlPrev.hp} životů, +${lvlPrev.income} příjem${lvlPrev.slot ? ', +1 místo' : ''}, truhla` : ''}
+              />
+            )}
+            {!(land && wide) && (
+              <button
+                className={`btn-stone !px-2 ${land ? '' : 'md:hidden'}`}
+                onClick={() => {
+                  setSel(null);
+                  setSheet(true);
+                }}
+                aria-label="Přehled"
+              >
+                <UiIcon name="info" size={16} />
+              </button>
+            )}
+          </div>
+          <button className={`btn-gold pulse-glow w-full ${land ? '!py-2 !text-base' : 'px-3 py-2 text-base'}`} onClick={onStartBattle}>
             <UiIcon name="swords" size={18} /> Do boje!
           </button>
         </div>
@@ -806,6 +850,7 @@ export default function ShopScreen({ run, onOpenSettings, onRunChange, onStartBa
         ))}
       </div>
 
+      {showCodex && <ItemCodex onClose={() => setShowCodex(false)} initial={run.nationId} />}
       {showHelp && (
         <Modal onClose={() => setShowHelp(false)} wide title="Jak hrát">
           <HelpContent />
@@ -835,6 +880,38 @@ export default function ShopScreen({ run, onOpenSettings, onRunChange, onStartBa
   );
 
   const bg = { background: 'radial-gradient(ellipse at 50% 0%, #4a6b3a 0%, #2a3a22 45%, #1a1714 100%)' };
+  if (wide16) {
+    return (
+      <div className="flex h-full flex-col overflow-hidden" style={bg}>
+        {hudEl}
+        <div className="flex min-h-0 flex-1 gap-2 p-1.5 pb-safe">
+          <main className="flex min-h-0 shrink-0 flex-col items-center overflow-y-auto scrollbar-thin pt-2" style={{ width: slotPx * 4 + 76 }}>
+            {fortEl}
+          </main>
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-1.5">
+            <footer className="parchment-dark flex min-h-0 flex-1 flex-col rounded-xl px-2 pb-1.5 pt-1" data-drop="sell">
+              {marketHead}
+              <div className="min-h-0 flex-1 overflow-y-auto scrollbar-thin">
+                {offersEl}
+                {(selOffer || selOwned) && <div className="parchment anim-in mx-auto mt-2 max-w-xl rounded-xl p-2.5 text-sm">{detail}</div>}
+                {!selOffer && !selOwned && <div className="mt-3 text-center text-[11px] text-amber-100/50">Klepněte na předmět pro podrobnosti · táhněte pro koupi či přesun</div>}
+              </div>
+              {actionsEl}
+            </footer>
+            <div className="flex shrink-0 items-stretch gap-1.5">
+              <div className="min-w-0 flex-1">
+                <VillagePanel run={run} onChange={onRunChange} apply={apply} compact={midW < 340} />
+              </div>
+              <div ref={midRef} className="flex min-w-0 flex-1 flex-col items-center">
+                {stashEl}
+              </div>
+            </div>
+          </div>
+        </div>
+        {overlaysEl}
+      </div>
+    );
+  }
   if (tall) {
     return (
       <div className="flex h-full flex-col overflow-hidden" style={bg}>
@@ -962,11 +1039,8 @@ function CostView({ cost, size = 16, have }: { cost: Cost; size?: number; have?:
 function PlanNote({ run, cost }: { run: RunState; cost: Cost }) {
   const plan = payPlan(run, cost);
   const all = goldOnlyPrice(cost);
-  return (
-    <p className="w-full text-[11px] text-stone-700">
-      {plan ? (plan.exchanged > 0 ? `Chybějící suroviny doplatíte zlatem: +${plan.exchanged} zl.` : 'Zaplatíte surovinami.') : `Nestačí suroviny ani zlato (čistě za zlato by to stálo ${all} zl.).`}
-    </p>
-  );
+  if (plan && plan.exchanged === 0) return null;
+  return <p className="w-full text-[11px] text-stone-700">{plan ? `Doplatíte zlatem: +${plan.exchanged} zl.` : `Nestačí suroviny (za zlato ${all} zl.).`}</p>;
 }
 
 function VillagePanel({ run, onChange, apply, compact = false }: { run: RunState; onChange: (r: RunState) => void; apply: (r: ActionResult, keep?: boolean) => boolean; compact?: boolean }) {
@@ -983,10 +1057,10 @@ function VillagePanel({ run, onChange, apply, compact = false }: { run: RunState
         </span>
         <span className="flex items-center gap-1">
         <button className={`${market ? 'btn-gold' : 'btn-stone'} py-1 text-xs ${compact ? 'px-1' : 'px-2'}`} onClick={() => setMarket((m) => !m)} title="Tržiště – výměna surovin za zlato">
-          <Art k="stall" size={14} /> {!compact && 'Trh'}
+          <Art k="stall" size={14} /> Trh
         </button>
         <button className={`btn-stone py-1 text-xs ${compact ? 'px-1' : 'px-2'}`} disabled={run.res.FOOD < cost} onClick={() => apply(hireVillager(run), true)} title="Najmout dalšího osadníka">
-          +{compact ? '' : ' Osadník'} <Art k="food" size={14} />
+          + Osadník <Art k="food" size={14} />
           {cost}
         </button>
         </span>
@@ -1016,7 +1090,8 @@ function VillagePanel({ run, onChange, apply, compact = false }: { run: RunState
         <div className="flex flex-col gap-0.5">
           {(['FOOD', 'WOOD', 'STONE', 'GOLD'] as Resource[]).map((r) => (
             <div key={r} className="flex items-center gap-1 rounded-md bg-black/20 px-1 py-0.5 text-amber-50">
-              <Art k={RES_ART[r]} size={16} />
+              <Art k={RES_ART[r]} size={18} />
+              <span className="w-12 text-[11px] font-bold">{RES_LABEL[r]}</span>
               {r !== 'FOOD' ? (
                 <button className="h-5 w-5 rounded bg-stone-900/60 text-xs font-bold leading-none" disabled={w[r] <= 0} onClick={() => onChange(setWork(run, r as 'WOOD', -1))} aria-label={`Méně na ${RES_LABEL[r]}`}>
                   −
@@ -1032,7 +1107,7 @@ function VillagePanel({ run, onChange, apply, compact = false }: { run: RunState
               ) : (
                 <span className="w-5" />
               )}
-              <span className="ml-auto text-[10px] text-lime-200">+{y[r]}</span>
+              <span className="ml-auto text-[11px] font-bold text-lime-200">+{y[r]}/den</span>
             </div>
           ))}
         </div>

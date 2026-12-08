@@ -40,6 +40,10 @@ export type PassiveKind =
   | 'ADJ_TAG_CD' // sousední se štítkem rychlejší o v %
   | 'ADJ_SHIELD' // sousední štítové předměty +štít
   | 'ADJ_CRIT' // sousední předměty +v % kritického zásahu
+  | 'ADJ_MULTI' // sousední předměty +v % šance vystřelit znovu
+  | 'ROW_CD' // ostatní předměty ve stejném patře rychlejší o v %
+  | 'ALL_CD' // všechny předměty v pevnosti rychlejší o v %
+  | 'ALL_CRIT' // všechny útočící předměty +v % kritického zásahu
   | 'ABOVE_DMG' // předmět nad tímto +poškození
   | 'BELOW_SHIELD' // předmět pod tímto +štít
   | 'TAG_COUNT_DMG' // +v poškození za každý další předmět se štítkem v pevnosti
@@ -189,6 +193,8 @@ export interface SideSetup {
   gold: number;
   isGhost: boolean;
   isBoss: boolean;
+  /** soupeř jako jiný hráč: přezdívka a jeho bilance ve stejném dni */
+  player?: { nick: string; wins: number; lives: number; day: number };
 }
 
 export interface GhostSnapshot {

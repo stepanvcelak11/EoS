@@ -286,6 +286,18 @@ export function describeLines(def: ItemDef, star: Star, eff?: EffItem | null): {
       case 'ADJ_CRIT':
         out.push({ icon: 'crit', text: `Sousední předměty +${fmt(p.v * P)} % kritického zásahu` });
         break;
+      case 'ADJ_MULTI':
+        out.push({ icon: 'multi', text: `Sousední předměty +${fmt(p.v * P)} % šance vystřelit znovu` });
+        break;
+      case 'ROW_CD':
+        out.push({ icon: 'clock', text: `Ostatní předměty ve stejném patře o ${fmt(p.v * P)} % rychlejší` });
+        break;
+      case 'ALL_CD':
+        out.push({ icon: 'clock', text: `Všechny předměty v pevnosti o ${fmt(p.v * P)} % rychlejší` });
+        break;
+      case 'ALL_CRIT':
+        out.push({ icon: 'crit', text: `Všechny útočící předměty +${fmt(p.v * P)} % kritického zásahu` });
+        break;
       case 'ABOVE_DMG':
         out.push({ icon: 'dmg', text: `Předmět nad tímto +${fmt(p.v * F)} poškození` });
         break;
@@ -349,8 +361,49 @@ export function describeLines(def: ItemDef, star: Star, eff?: EffItem | null): {
   return out;
 }
 
-export function ItemDetail({ def, star, eff, footer }: { def: ItemDef; star: Star; eff?: EffItem | null; footer?: ReactNode }) {
-  const lines = describeLines(def, star, eff);
+const NUM_RE = /(\d+(?:,\d+)?)/;
+
+/** Řádky účinku s hodnotami všech hvězd: „6 › 12 › 24“, aktuální hvězda zvýrazněná (jako v Oaken Tower) */
+export function TierLines({ def, star, eff, size = 'sm' }: { def: ItemDef; star: Star; eff?: EffItem | null; size?: 'sm' | 'xs' }) {
+  const cur = describeLines(def, star, eff);
+  const tiers = ([1, 2, 3] as Star[]).map((s) => describeLines(def, s));
+  const txt = size === 'sm' ? 'text-sm' : 'text-xs leading-snug';
+  return (
+    <ul className="space-y-0.5">
+      {cur.map((l, i) => {
+        const parts = l.text.split(NUM_RE);
+        const tp = tiers.map((t) => t[i]?.text.split(NUM_RE));
+        const ok = tp.every((p) => p && p.length === parts.length && p.every((x, j) => j % 2 === 1 || x === parts[j]));
+        return (
+          <li key={i} className={`flex items-start gap-1.5 ${txt} ${l.boosted ? 'font-bold text-emerald-800' : 'text-stone-800'}`}>
+            <Art k={l.icon} size={size === 'sm' ? 16 : 13} className="mt-0.5 shrink-0" />
+            <span>
+              {parts.map((p, j) => {
+                if (j % 2 === 0 || !ok) return <span key={j}>{p}</span>;
+                const vals = tp.map((t) => t![j]);
+                if (vals[0] === vals[1] && vals[1] === vals[2]) return <span key={j}>{p}</span>;
+                return (
+                  <span key={j} className="whitespace-nowrap">
+                    {vals.map((v, k) => (
+                      <span key={k}>
+                        {k > 0 && <span className="mx-0.5 text-stone-400">›</span>}
+                        <span className={k === star - 1 ? 'rounded bg-amber-300/80 px-0.5 font-bold text-stone-900' : 'text-stone-500'}>{k === star - 1 ? p : v}</span>
+                      </span>
+                    ))}
+                  </span>
+                );
+              })}
+            </span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+export function ItemDetail({ def, star: ownStar, eff: ownEff, footer, compact = false }: { def: ItemDef; star: Star; eff?: EffItem | null; footer?: ReactNode; compact?: boolean }) {
+  const star = ownStar;
+  const eff = ownEff;
   const cd = eff?.cooldown ?? (def.cooldown ?? null);
   return (
     <div>
@@ -384,14 +437,9 @@ export function ItemDetail({ def, star, eff, footer }: { def: ItemDef; star: Sta
           </div>
         </div>
       </div>
-      <ul className="mt-2 space-y-0.5">
-        {lines.map((l, i) => (
-          <li key={i} className={`flex items-center gap-1.5 text-sm ${l.boosted ? 'font-bold text-emerald-800' : 'text-stone-800'}`}>
-            <Art k={l.icon} size={16} />
-            {l.text}
-          </li>
-        ))}
-      </ul>
+      <div className="mt-2">
+        <TierLines def={def} star={star} eff={eff} />
+      </div>
       {eff && eff.bonuses.length > 0 && (
         <div className="mt-2 rounded-md px-2 py-1 text-xs" style={{ background: 'linear-gradient(135deg,#d9f99d,#86efac)', border: '1.5px solid #1c1917' }}>
           <div className="font-bold text-stone-900">Aktivní bonusy z pozice</div>
@@ -402,8 +450,8 @@ export function ItemDetail({ def, star, eff, footer }: { def: ItemDef; star: Sta
           ))}
         </div>
       )}
-      <p className="mt-2 text-xs italic text-stone-600">{def.flavor}</p>
-      {star < 3 && <p className="mt-1 text-[11px] text-stone-600">3 stejné předměty {star === 1 ? '★' : '★★'} se sloučí na {star === 1 ? '★★' : '★★★'} (hodnoty ×2, ×4).</p>}
+      {!compact && <p className="mt-2 text-xs italic text-stone-600">{def.flavor}</p>}
+{ownStar < 3 && !compact && <p className="mt-1 text-[11px] text-stone-600">Hodnoty: ★ › ★★ › ★★★ (zvýrazněná je aktuální). 3 stejné předměty se sloučí ve vyšší hvězdu.</p>}
       {footer}
     </div>
   );

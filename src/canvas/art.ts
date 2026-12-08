@@ -349,19 +349,62 @@ const ARTS: Record<string, (c: Ctx) => void> = {
 
   // ---------------- suroviny a osada ----------------
   food: (c) => {
-    // snop obilí a bochník
-    for (let i = -3; i <= 3; i++) line(c, 30 + i * 1.5, 50, 26 + i * 4, 14, '#c9a227', 2);
-    for (let i = -3; i <= 3; i++) poly(c, [24 + i * 4, 18, 26 + i * 4, 8, 29 + i * 4, 18, 26 + i * 4, 22], '#e9c46a');
-    poly(c, [20, 34, 40, 34, 38, 39, 22, 39], '#8a5a2b');
+    // pečená kýta s kostí a červené jablko – jasný symbol jídla i v malé velikosti
+    c.save();
+    c.translate(3, 2);
+    const ol = (w = 1.8) => {
+      c.lineWidth = w;
+      c.strokeStyle = OUT;
+      c.stroke();
+    };
+    // kost
+    c.save();
+    c.translate(44, 20);
+    c.rotate(-0.75);
+    c.fillStyle = '#f5efe0';
     c.beginPath();
-    c.ellipse(44, 50, 14, 9, 0, 0, Math.PI * 2);
-    c.fillStyle = '#c98b3c';
+    c.rect(-3.5, -2, 7, 16);
     c.fill();
-    c.lineWidth = 1.6;
-    c.strokeStyle = OUT;
-    c.stroke();
-    line(c, 38, 46, 42, 52, '#f1d39a', 1.6);
-    line(c, 44, 45, 48, 51, '#f1d39a', 1.6);
+    ol(1.6);
+    for (const dx of [-4, 4]) {
+      c.beginPath();
+      c.arc(dx, -3, 4.2, 0, Math.PI * 2);
+      c.fillStyle = '#f5efe0';
+      c.fill();
+      ol(1.6);
+    }
+    c.restore();
+    // maso
+    c.save();
+    c.translate(28, 36);
+    c.rotate(-0.75);
+    c.beginPath();
+    c.ellipse(0, 0, 14, 19, 0, 0, Math.PI * 2);
+    c.fillStyle = '#a0522d';
+    c.fill();
+    ol(2);
+    c.beginPath();
+    c.ellipse(-3, -4, 8, 12, 0, 0, Math.PI * 2);
+    c.fillStyle = '#c8743c';
+    c.fill();
+    c.beginPath();
+    c.ellipse(-5, -8, 3, 5, 0, 0, Math.PI * 2);
+    c.fillStyle = 'rgba(255,230,190,0.75)';
+    c.fill();
+    c.restore();
+    // jablko
+    c.beginPath();
+    c.arc(47, 47, 10, 0, Math.PI * 2);
+    c.fillStyle = '#d62828';
+    c.fill();
+    ol(1.8);
+    c.beginPath();
+    c.arc(44, 43, 3, 0, Math.PI * 2);
+    c.fillStyle = 'rgba(255,255,255,0.55)';
+    c.fill();
+    line(c, 47, 37, 49, 32, '#5b3a1a', 2);
+    poly(c, [49, 34, 56, 31, 52, 37], '#4caf50');
+    c.restore();
   },
   wood: (c) => {
     const log = (x: number, y: number) => {
