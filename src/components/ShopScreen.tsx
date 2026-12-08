@@ -50,6 +50,8 @@ import {
   potionNeedsTarget,
   usePotion,
   luckBreakdown,
+  isEncounterDay,
+  RARITY_ODDS,
   LUCKY_INFO,
   LUCK_CAP,
   type ActionResult,
@@ -682,7 +684,47 @@ export default function ShopScreen({ run, onOpenSettings, onRunChange, onStartBa
             <div className="grid grid-cols-5 justify-items-center gap-1 sm:grid-cols-5">{Array.from({ length: stashShown(run) }, (_, i) => renderSlot({ area: 'stash', idx: i }, stashPx))}</div>
           </section>
   );
+  const perkDefs = run.perks.map((id) => PERK_MAP[id]).filter(Boolean);
+  const nextVisit = [1, 2, 3, 4, 5, 6].map((d) => run.day + d).find((d) => isEncounterDay({ ...run, day: d }));
+  const idleInfo = (
+    <div className="mt-3 space-y-2">
+      <div className="text-center text-[11px] text-amber-100/50">Klepněte na předmět pro podrobnosti · táhněte pro koupi či přesun</div>
+      {nextVisit && (
+        <div className="text-center text-[11px] text-amber-100/70">
+          <Art k="villager" size={14} /> Další návštěvník přijde {nextVisit === run.day + 1 ? 'zítra' : `za ${nextVisit - run.day} ${nextVisit - run.day < 5 ? "dny" : "dní"}`} ({nextVisit}. den)
+        </div>
+      )}
+      {(perkDefs.length > 0 || run.perDay) && (
+        <div className="mx-auto max-w-xl rounded-lg px-2 py-1.5 text-[11px] text-amber-50" style={{ background: 'rgba(28,25,23,0.35)', border: '1px solid rgba(28,25,23,0.6)' }}>
+          <div className="mb-1 font-bold text-amber-200">Výsady a požehnání</div>
+          <div className="grid gap-1 sm:grid-cols-2">
+            {perkDefs.map((p) => (
+              <div key={p.id} className="flex items-start gap-1.5">
+                <Art k={p.art} size={20} />
+                <div className="leading-tight">
+                  <b className={p.blessing ? 'text-emerald-300' : ''}>{p.name}</b> <span className="text-amber-100/75">– {p.description}</span>
+                </div>
+              </div>
+            ))}
+            {run.perDay && (
+              <div className="flex items-start gap-1.5">
+                <Art k="scroll" size={20} />
+                <div className="leading-tight">
+                  <b>Každý den navíc</b>{' '}
+                  <span className="text-amber-100/75">
+                    – {[run.perDay.xp && `+${run.perDay.xp} zkušeností`, run.perDay.gold && `+${run.perDay.gold} zl.`, run.perDay.rerolls && `+${run.perDay.rerolls} přehození (sčítají se)`].filter(Boolean).join(', ')}
+                  </span>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
   const luck = luckBreakdown(run);
+  const oddsRow = RARITY_ODDS[Math.min(10, run.level)];
+  const oddsSum = Object.values(oddsRow).reduce((a, b) => a + b, 0) || 1;
   const marketHead = (
         <div className="mb-1">
           <div className="flex items-center justify-between gap-1 text-xs text-amber-100">
@@ -690,6 +732,19 @@ export default function ShopScreen({ run, onOpenSettings, onRunChange, onStartBa
               <Art k="stall" size={18} /> Tržiště {drag?.active && drag.src.kind === 'owned' ? '– pusťte sem pro prodej' : ''}
             </span>
             {!land && !luck.total && <span className="text-[10px] text-amber-100/70">Klepni = info · táhni = koupit · zámek = podržet</span>}
+            <span
+              className="ml-auto flex shrink-0 items-center gap-1 rounded-full px-1.5 text-[10px] font-bold leading-5"
+              style={{ background: 'rgba(28,25,23,0.55)', border: '1px solid #1c1917' }}
+              title="Šance na vzácnost zboží při vaší úrovni"
+            >
+              {(['BRONZE', 'SILVER', 'GOLD', 'DIAMOND'] as const).map((r) =>
+                oddsRow[r] > 0 ? (
+                  <span key={r} style={{ color: RARITY_COLOR[r] }}>
+                    {Math.round((oddsRow[r] / oddsSum) * 100)}%
+                  </span>
+                ) : null,
+              )}
+            </span>
             <button
               className="flex shrink-0 items-center gap-0.5 rounded-full px-1.5 text-[11px] font-bold leading-5"
               style={{ background: luck.total ? 'rgba(22,163,74,0.85)' : 'rgba(28,25,23,0.55)', border: '1px solid #1c1917', color: '#f0fdf4' }}
@@ -1000,7 +1055,7 @@ export default function ShopScreen({ run, onOpenSettings, onRunChange, onStartBa
               <div className="min-h-0 flex-1 overflow-y-auto scrollbar-thin">
                 {offersEl}
                 {(selOffer || selOwned) && <div className="parchment anim-in mx-auto mt-2 max-w-xl rounded-xl p-2.5 text-sm">{detail}</div>}
-                {!selOffer && !selOwned && <div className="mt-3 text-center text-[11px] text-amber-100/50">Klepněte na předmět pro podrobnosti · táhněte pro koupi či přesun</div>}
+                {!selOffer && !selOwned && <>{idleInfo}</>}
               </div>
               {actionsEl}
             </footer>
@@ -1035,7 +1090,7 @@ export default function ShopScreen({ run, onOpenSettings, onRunChange, onStartBa
             <div className="min-h-0 flex-1 overflow-y-auto scrollbar-thin">
               {offersEl}
               {wide && (selOffer || selOwned) && <div className="parchment anim-in mt-2 rounded-xl p-2.5 text-sm">{detail}</div>}
-              {wide && !selOffer && !selOwned && <div className="mt-3 text-center text-[11px] text-amber-100/50">Klepněte na předmět pro podrobnosti · táhněte pro koupi či přesun</div>}
+              {wide && !selOffer && !selOwned && <>{idleInfo}</>}
             </div>
             {actionsEl}
           </footer>
@@ -1059,7 +1114,7 @@ export default function ShopScreen({ run, onOpenSettings, onRunChange, onStartBa
             <div className="min-h-0 flex-1 overflow-y-auto scrollbar-thin">
               {offersEl}
               {wide && (selOffer || selOwned) && <div className="parchment anim-in mt-2 rounded-xl p-2.5 text-sm">{detail}</div>}
-              {wide && !selOffer && !selOwned && <div className="mt-3 text-center text-[11px] text-amber-100/50">Klepněte na předmět pro podrobnosti · táhněte pro koupi či přesun</div>}
+              {wide && !selOffer && !selOwned && <>{idleInfo}</>}
             </div>
             {actionsEl}
           </footer>
