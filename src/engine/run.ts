@@ -17,8 +17,15 @@ export const START_LIVES = 10;
 /** úrovně nejsou omezené – za 10. úrovní už jen roste pevnost, příjem a truhly */
 export const MAX_LEVEL = Infinity;
 /** kumulativní XP pro úroveň l (1 → 0, 2 → 4, 3 → 10, … 10 → 108, dál stále rychleji) */
+/** XP potřebné na další úroveň – podle originálu (4 × úroveň + 48), v naší měně ÷ 5 */
+export function levelStepXp(l: number): number {
+  return Math.round((4 * l + 48) / 5);
+}
+/** Celkové XP pro dosažení úrovně l */
 export function levelXp(l: number): number {
-  return l <= 1 ? 0 : (l - 1) * (l + 2);
+  let x = 0;
+  for (let k = 1; k < l; k++) x += levelStepXp(k);
+  return x;
 }
 export const AGE_NAMES = ['Věk objevů', 'Koloniální věk', 'Věk pevností', 'Průmyslový věk', 'Císařský věk'];
 
@@ -26,17 +33,18 @@ export function ageName(level: number): string {
   return AGE_NAMES[Math.min(4, Math.floor((level - 1) / 2))];
 }
 
+/** Šance na vzácnost podle úrovně – stejné jako v originále (od 7. úrovně se už nemění) */
 export const RARITY_ODDS: Record<number, Record<Rarity, number>> = {
-  1: { BRONZE: 90, SILVER: 10, GOLD: 0, DIAMOND: 0 },
-  2: { BRONZE: 78, SILVER: 22, GOLD: 0, DIAMOND: 0 },
-  3: { BRONZE: 62, SILVER: 32, GOLD: 6, DIAMOND: 0 },
-  4: { BRONZE: 48, SILVER: 38, GOLD: 13, DIAMOND: 1 },
-  5: { BRONZE: 38, SILVER: 40, GOLD: 19, DIAMOND: 3 },
-  6: { BRONZE: 30, SILVER: 40, GOLD: 24, DIAMOND: 6 },
-  7: { BRONZE: 22, SILVER: 38, GOLD: 30, DIAMOND: 10 },
-  8: { BRONZE: 18, SILVER: 36, GOLD: 33, DIAMOND: 13 },
-  9: { BRONZE: 15, SILVER: 33, GOLD: 36, DIAMOND: 16 },
-  10: { BRONZE: 12, SILVER: 30, GOLD: 38, DIAMOND: 20 },
+  1: { BRONZE: 75, SILVER: 25, GOLD: 0, DIAMOND: 0 },
+  2: { BRONZE: 65, SILVER: 30, GOLD: 5, DIAMOND: 0 },
+  3: { BRONZE: 54, SILVER: 35, GOLD: 10, DIAMOND: 1 },
+  4: { BRONZE: 50, SILVER: 30, GOLD: 15, DIAMOND: 5 },
+  5: { BRONZE: 40, SILVER: 30, GOLD: 20, DIAMOND: 10 },
+  6: { BRONZE: 30, SILVER: 30, GOLD: 25, DIAMOND: 15 },
+  7: { BRONZE: 20, SILVER: 30, GOLD: 30, DIAMOND: 20 },
+  8: { BRONZE: 20, SILVER: 30, GOLD: 30, DIAMOND: 20 },
+  9: { BRONZE: 20, SILVER: 30, GOLD: 30, DIAMOND: 20 },
+  10: { BRONZE: 20, SILVER: 30, GOLD: 30, DIAMOND: 20 },
 };
 
 export type Loc = { area: 'fort' | 'stash'; idx: number };
@@ -234,7 +242,8 @@ function pay(state: RunState, plan: NonNullable<ReturnType<typeof payPlan>>): vo
 }
 
 export function computeIncome(state: RunState): IncomeBreakdown {
-  const base = 3 + runMods(state).incomeDelta;
+  // jako v originále: příjem 40 + 5 × úroveň (v naší měně ÷ 5 → 8 + úroveň); osada přidává navíc
+  const base = 8 + runMods(state).incomeDelta;
   const level = state.level;
   const nation = NATION_MAP[state.nationId]?.dayGold ?? 0;
   const items = dayPassiveSum(state, 'DAY_GOLD');
@@ -986,7 +995,7 @@ export function buyXp(state: RunState): ActionResult {
     state: next,
     ok: true,
     sound: up ? 'levelup' : 'coin',
-    message: up ? `Úroveň ${next.level}! Nová pozice v pevnosti, víc životů, lepší zboží a zásilka z metropole.` : undefined,
+    message: up ? `Úroveň ${next.level}! Víc životů, vyšší příjem a lepší zboží.` : undefined,
   };
 }
 

@@ -38,7 +38,7 @@ export function HelpContent() {
         Na trhu je 7 nabídek. Vojáci se platí hlavně jídlem, stavby a opevnění dřevem a kamenem, děla, lodě a jízda i zlatem. Chybějící suroviny se doplatí zlatem (1 zl. za 2 suroviny) – za zlato jde koupit vše, jen dráž. Tlačítkem <b>Trh</b> v osadě můžete 10 surovin prodat za 3 zl. nebo koupit za 5 zl. <b>Přehození</b> nabídky stojí 1 zl., zámkem si nabídku podržíte na další den. Metropole posílá denně 3 zl. + úroveň.
       </Row>
       <Row icon="xp" title="Úroveň a věky">
-        Za 4 zlaté koupíte 4 zkušenosti (každý den navíc +2), nebo tlačítkem <b>Úr.</b> rovnou postoupíte. Každá úroveň dá víc životů pevnosti, +1 zl. denně, vzácnější zboží a <b>truhlu</b> do batohu (otevřete = výběr 1 ze 3 předmětů, nebo ji prodejte). Liché úrovně přinášejí i <b>zásilku z metropole</b>. Úrovně procházejí věky od Věku objevů po Císařský věk a <b>nejsou omezené</b> – za 10. úrovní dál rostou životy, příjem a truhly.
+        Každý den získáte +2 zkušenosti; tlačítkem <b>Úroveň</b> dokoupíte zbytek zlatem (1 zl. za zkušenost). Úroveň stojí víc zkušeností, čím je vyšší (jako v originále). Každá úroveň dá víc životů pevnosti (zhruba +30 až +50 %), +1 zl. denně a vzácnější zboží (šance se zvyšují do 7. úrovně). <b>Truhlu</b> dostanete za sloučení tří stejných předmětů. Liché úrovně přinášejí i <b>zásilku z metropole</b>. Úrovně <b>nejsou omezené</b>.
       </Row>
       <Row icon="chest" title="Batoh">
         Koupené předměty jdou do batohu (nebo rovnou na hradby). Batoh je <b>neomezený</b> – když se zaplní, přibude další řada. V batohu předměty nebojují, ale můžete je kdykoli přesouvat. Předměty se zlatem či zkušenostmi „za den“ fungují i z batohu.

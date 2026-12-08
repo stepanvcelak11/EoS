@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ITEM_MAP, ITEM_NATION, NEUTRAL_SETS, RARITY_COLOR, RARITY_LABEL, SLOT_INFO, TAG_LABEL } from '../data/items';
+import { ITEM_MAP, ITEM_NATION, NEUTRAL_SETS, RARITY_COLOR, SLOT_INFO, TAG_LABEL } from '../data/items';
 import { NATION_MAP } from '../data/nations';
 import { CHOICE_MAP, ENCOUNTER_DAYS, PERK_MAP } from '../data/choices';
 import { DAILY_MODS, RANKS } from '../data/modes';
@@ -579,7 +579,7 @@ export default function ShopScreen({ run, onOpenSettings, onRunChange, onStartBa
                 <Art k="xp" size={16} /> Úroveň {run.level + 1} přinese:
               </div>
               <div>
-                +{lvlPrev.hp} max. životů · +{lvlPrev.income} zl. denně{lvlPrev.slot ? ' · +1 místo v pevnosti' : ''} · {RARITY_LABEL[lvlPrev.chest].replace(/ý$/, 'á').toLowerCase()} truhla
+                +{lvlPrev.hp} max. životů · +{lvlPrev.income} zl. denně
                 {lvlPrev.shipment ? ' · zásilka z metropole' : ''}
               </div>
             </div>

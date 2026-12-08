@@ -85,5 +85,11 @@ C. Návštěvníci podle dnů přesně jako v originále
 D. Efekty předmětů: každý předmět jiný, efekty podle originálu (rodiny → národy), ne „kopie s lepšími čísly“
 E. Celkový vzhled blíž screenshotům (bohatší kresba)
 
+## Úrovně, životy, příjem (podle originálu)
+- [x] XP na další úroveň 4 × úroveň + 48 (v naší měně ÷ 5), každý den +2 XP, zbytek za zlato 1:1
+- [x] Příjem 40 + 5 × úroveň (÷ 5 → 8 + úroveň); osada přidává navíc
+- [x] Šance na vzácnost přesně jako v originále, od 7. úrovně beze změny
+- [x] Životy: +30 až +50 % za úroveň do 15 000, pak +850 klesající na +450; měřítko HP_SCALE 0,3 a dočasně zmírněný exponent HP_CURVE_EXP 0,65 – po převzetí čísel předmětů z originálu (bod D) dát exponent 1
+
 ## Vyvážení (simulace, 10 archetypů AI, dny 3/6/10/14)
 Po zrušení slučování na ★★★: výhry archetypů většinou 28–78 %; Kupecká liga je slabá 6. den (13 %), což je u ekonomické strategie čekané.

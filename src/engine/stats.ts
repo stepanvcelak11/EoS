@@ -15,8 +15,25 @@ export function slotsForLevel(_level: number, nationId: string): number {
   return Math.max(2, Math.min(FORT_SIZE, FORT_SIZE + delta));
 }
 
+/** Růst životů za úroveň podle originálu: zhruba +30 % až +50 % za úroveň do 15 000,
+ *  pak +850 a postupně méně (nejméně +450) */
+const HP_GROWTH = [0.3, 0.36, 0.42, 0.47, 0.5, 0.5, 0.48, 0.37];
+/** Měřítko vůči originálu (naše předměty mají zatím menší čísla) */
+export const HP_SCALE = 0.3;
+const HP_TABLE: number[] = (() => {
+  const t = [0, 500];
+  for (let l = 2; l <= 200; l++) {
+    const prev = t[l - 1];
+    if (prev < 15000) t.push(prev * (1 + (HP_GROWTH[l - 2] ?? 0.3)));
+    else t.push(prev + Math.max(450, 850 - 50 * (l - 1 - t.findIndex((x) => x >= 15000))));
+  }
+  return t;
+})();
+/** Dočasně zmírněný tvar křivky (exponent < 1), dokud předměty nemají čísla z originálu (pak 1) */
+export const HP_CURVE_EXP = 0.65;
 export function baseHpForLevel(level: number): number {
-  return Math.round(110 + 35 * level + 5 * level * level);
+  const t = HP_TABLE[Math.max(1, Math.min(200, level))];
+  return Math.round(500 * Math.pow(t / 500, HP_CURVE_EXP) * HP_SCALE);
 }
 
 /** Sousední pozice: vlevo, vpravo, nad, pod (index = patro*2 + sloupec, patro 0 = přízemí) */
