@@ -30,6 +30,7 @@ jedinečnou mechaniku podle vzoru Oaken Tower (typ jednotky = kind, národ = fam
 
 ## Rozložení obrazovky
 Hráč chce i rozložení obrazovky jako v Oaken Tower (vzhled/kresby zůstávají vlastní).
+Čeká na screenshot / popis od hráče (obrázky ze Steamu jsou z vývojového prostředí blokované).
 
 ## Rozpracováno / zbývá
 1. [x] Bojové stavy: krvácení (bleed), šok (shock), upíří léčení (lifesteal), náboje (charges), min. časovač 1 s
@@ -42,3 +43,6 @@ Hráč chce i rozložení obrazovky jako v Oaken Tower (vzhled/kresby zůstávaj
 8. [x] (5 prokletých – Temný hrabě, 4 kované – Mistr kovář) Prokleté předměty, kované předměty (forged), speciální předměty
 9. [x] (konec 100. den, Podezřelý kupec 18. den, odložené efekty) Nekonečný režim (endless) podle Oaken Tower
 10. [x] Limit 10 spuštění za sekundu – ZÁMĚRNĚ NE (přání hráče): počet útoků vždy odpovídá číslům, animace se jen zředí; bez stropu; opakování se jen získává pomaleji (Přízračný nápoj vzácný, od 5. úrovně, dražší)
+
+## Vyvážení (simulace, 10 archetypů AI, dny 3/6/10/14)
+Po zrušení slučování na ★★★: výhry archetypů většinou 28–78 %; Kupecká liga je slabá 6. den (13 %), což je u ekonomické strategie čekané.
