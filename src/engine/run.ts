@@ -542,6 +542,36 @@ export function firstFreeStash(state: RunState): number {
   return i >= 0 ? i : state.stash.length;
 }
 
+/** Položí předmět na volné místo v inventáři (jako v Oaken Tower – kamkoliv na podlahu) */
+export function placeInStash(state: RunState, idx: number, pos: [number, number]): RunState {
+  const it = state.stash[idx];
+  if (!it) return state;
+  const stash = [...state.stash];
+  stash[idx] = { ...it, pos: [Math.max(0, Math.min(1, pos[0])), Math.max(0, Math.min(1, pos[1]))] };
+  return { ...state, stash };
+}
+
+/** Seřadí inventář: stejné předměty a národy k sobě, lektvary a truhly na konec */
+export function sortStash(state: RunState): RunState {
+  const items = state.stash.filter((x): x is OwnedItem => !!x).map((x) => ({ ...x }));
+  const grp = (o: OwnedItem) => {
+    const d = ITEM_MAP[o.itemId];
+    return d.chest ? 3 : d.potion ? 2 : d.special ? 1 : 0;
+  };
+  items.sort((a, b) => {
+    const da = ITEM_MAP[a.itemId];
+    const db = ITEM_MAP[b.itemId];
+    return (
+      grp(a) - grp(b) ||
+      (ITEM_NATION[a.itemId] ?? 'zz').localeCompare(ITEM_NATION[b.itemId] ?? 'zz') ||
+      da.name.localeCompare(db.name, 'cs') ||
+      b.star - a.star
+    );
+  });
+  items.forEach((x) => delete x.pos);
+  return { ...state, stash: tidyStash(items) };
+}
+
 export function firstFreeFort(state: RunState): number {
   const un = unlockedSlots(state);
   for (let i = 0; i < un; i++) if (!state.slots[i].item) return i;

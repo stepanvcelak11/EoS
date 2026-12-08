@@ -133,6 +133,7 @@ export function ItemTile({
   cooldownFrac,
   badge,
   showNation = true,
+  bare = false,
 }: {
   item?: OwnedItem | null;
   def?: ItemDef;
@@ -143,6 +144,8 @@ export function ItemTile({
   badge?: ReactNode;
   /** zobrazit vlajku národa / znak neutrální sady v rohu */
   showNation?: boolean;
+  /** bez rámečku – předmět leží volně na polici / podlaze (jako v Oaken Tower) */
+  bare?: boolean;
 }) {
   const d = def ?? (item ? ITEM_MAP[item.itemId] : undefined);
   if (!d) return null;
@@ -158,20 +161,27 @@ export function ItemTile({
       style={{
         width: size,
         height: size,
-        background: `linear-gradient(160deg, ${col} 0%, ${dark} 100%)`,
-        border: `2px solid ${selected ? '#fff3c4' : '#1c1917'}`,
-        boxShadow: `inset 0 0 0 2px rgba(255,255,255,0.18), inset 0 -${size * 0.1}px ${size * 0.15}px rgba(0,0,0,0.25), 0 2px 0 #1c1917`,
+        ...(bare
+          ? {
+              background: selected ? 'radial-gradient(circle, rgba(255,243,196,0.45), transparent 70%)' : `radial-gradient(circle at 50% 55%, ${col}55, transparent 68%)`,
+              filter: 'drop-shadow(0 3px 2px rgba(0,0,0,0.6))',
+            }
+          : {
+              background: `linear-gradient(160deg, ${col} 0%, ${dark} 100%)`,
+              border: `2px solid ${selected ? '#fff3c4' : '#1c1917'}`,
+              boxShadow: `inset 0 0 0 2px rgba(255,255,255,0.18), inset 0 -${size * 0.1}px ${size * 0.15}px rgba(0,0,0,0.25), 0 2px 0 #1c1917`,
+            }),
         opacity: dim ? 0.45 : 1,
       }}
     >
-      <div className="absolute inset-[3px] rounded-md" style={{ background: 'radial-gradient(circle at 50% 40%, rgba(255,250,235,0.55), rgba(255,250,235,0.08) 70%)' }} />
-      <Art k={d.art} size={size * 0.82} className="relative" />
+      {!bare && <div className="absolute inset-[3px] rounded-md" style={{ background: 'radial-gradient(circle at 50% 40%, rgba(255,250,235,0.55), rgba(255,250,235,0.08) 70%)' }} />}
+      <Art k={d.art} size={size * (bare ? 0.92 : 0.82)} className="relative" />
       {item && item.star > 1 && (
         <span className="absolute left-0.5 top-0 text-[11px]">
           <Stars star={item.star} />
         </span>
       )}
-      {d.rarity === 'DIAMOND' && <div className="shine pointer-events-none absolute inset-[3px] rounded-md opacity-60" />}
+      {d.rarity === 'DIAMOND' && !bare && <div className="shine pointer-events-none absolute inset-[3px] rounded-md opacity-60" />}
       {grows && (
         <span className="absolute bottom-0 left-0.5 flex items-center rounded px-0.5 text-[9px] font-bold leading-3 text-lime-100" style={{ background: 'rgba(20,83,45,0.85)' }} title="Sílí s každou bitvou v pevnosti">
           ▲{vetOnly ? Math.min(12, item?.vet ?? 0) : item?.vet ?? 0}

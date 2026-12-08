@@ -160,6 +160,8 @@ export interface OwnedItem {
   vet?: number; // počet odbojovaných bitev (Veterán)
   /** trvalá vylepšení z lektvarů a esencí */
   mods?: ItemMods;
+  /** volná pozice v inventáři (zlomky šířky a výšky plochy), bez ní se srovná do mřížky */
+  pos?: [number, number];
 }
 
 export interface ItemMods {
