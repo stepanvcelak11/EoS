@@ -85,12 +85,12 @@ const RAW_ITEMS: ItemDef[] = [
   I({ id: 'market', name: 'Tržiště', rarity: 'BRONZE', tags: ['TRADE'], actions: [], passives: [{ k: 'DAY_GOLD', v: 1 }], art: 'stall', flavor: 'Funguje i z batohu.' }),
   I({ id: 'school', name: 'Kolej', rarity: 'BRONZE', tags: ['TRADE'], actions: [], passives: [{ k: 'DAY_XP', v: 1 }], art: 'book', flavor: 'Vzdělaní důstojníci, lepší velení. Funguje i z batohu.' }),
   I({ id: 'trading_post', name: 'Obchodní stanice', rarity: 'SILVER', tags: ['TRADE'], actions: [], passives: [{ k: 'DAY_GOLD', v: 2 }], art: 'trading_post', flavor: 'Kožešiny za olovo. Funguje i z batohu.' }),
-  I({ id: 'treasurer', name: 'Pokladník', rarity: 'SILVER', tags: ['TRADE', 'FORT'], actions: [], passives: [{ k: 'SHIELD_PER_GOLD', v: 3 }], art: 'chest', flavor: 'Zlato v truhle chrání lépe než zeď.' }),
+  I({ id: 'treasurer', name: 'Pokladník', rarity: 'SILVER', tags: ['TRADE', 'FORT'], actions: [], passives: [{ k: 'SHIELD_PER_GOLD', v: 4 }], art: 'chest', flavor: 'Zlato v truhle chrání lépe než zeď.' }),
   I({ id: 'bank', name: 'Banka', rarity: 'GOLD', tags: ['TRADE'], actions: [], passives: [{ k: 'DAY_GOLD', v: 4 }], art: 'bank', flavor: 'Úvěr na válku. Funguje i z batohu.' }),
   I({ id: 'mercenary_camp', name: 'Žoldnéřský tábor', rarity: 'GOLD', tags: ['TRADE', 'INFANTRY'], cooldown: 3, actions: [{ k: 'DMG', v: 22 }], passives: [{ k: 'DAY_GOLD', v: 1 }], art: 'coins_sword', flavor: 'Bojují, dokud se platí.' }),
 
   // ---------------- Loďstvo ----------------
-  I({ id: 'caravel', name: 'Karavela', rarity: 'BRONZE', tags: ['NAVAL'], cooldown: 3, actions: [{ k: 'DMG', v: 7 }, { k: 'HEAL', v: 3 }], passives: [], art: 'caravel', flavor: 'Malá loď, velké objevy.' }),
+  I({ id: 'caravel', name: 'Karavela', rarity: 'BRONZE', tags: ['NAVAL'], cooldown: 2.8, actions: [{ k: 'DMG', v: 8 }, { k: 'HEAL', v: 4 }], passives: [], art: 'caravel', flavor: 'Malá loď, velké objevy.' }),
   I({ id: 'frigate', name: 'Fregata', rarity: 'SILVER', tags: ['NAVAL'], cooldown: 3.5, actions: [{ k: 'DMG', v: 20 }], passives: [], art: 'frigate', flavor: 'Třicet děl na každém boku.' }),
   I({ id: 'fire_ship', name: 'Zápalná loď', rarity: 'SILVER', tags: ['NAVAL'], cooldown: 5, actions: [{ k: 'BURN', v: 9 }], passives: [], art: 'fireship', flavor: 'Hořící vrak plující do přístavu.' }),
   I({ id: 'harbor', name: 'Přístav', rarity: 'SILVER', tags: ['NAVAL', 'TRADE'], actions: [], passives: [{ k: 'ADJ_TAG_CD', v: 20, tag: 'NAVAL' }, { k: 'DAY_GOLD', v: 1 }], art: 'anchor', flavor: 'Zásoby, opravy a clo.' }),
@@ -142,7 +142,7 @@ const RAW_ITEMS: ItemDef[] = [
 
   // ================= Národní předměty =================
   // Nizozemí
-  I({ id: 'fluyt', name: 'Fluita', rarity: 'BRONZE', tags: ['NAVAL', 'TRADE'], cooldown: 3.5, actions: [{ k: 'DMG', v: 6 }], passives: [{ k: 'DAY_GOLD', v: 1 }], art: 'fluyt', flavor: 'Levná nákladní loď, která vydělá i v míru.' }),
+  I({ id: 'fluyt', name: 'Fluita', rarity: 'BRONZE', tags: ['NAVAL', 'TRADE'], cooldown: 3, actions: [{ k: 'DMG', v: 8 }], passives: [{ k: 'DAY_GOLD', v: 1 }], art: 'fluyt', flavor: 'Levná nákladní loď, která vydělá i v míru.' }),
   I({ id: 'polder_dyke', name: 'Poldrová hráz', rarity: 'BRONZE', tags: ['FORT'], actions: [], passives: [{ k: 'START_SHIELD', v: 18 }, { k: 'MAXHP', v: 25 }], art: 'polder', flavor: 'Moře zadržené lidskou vůlí.' }),
   I({ id: 'amsterdam_exchange', name: 'Amsterdamská burza', rarity: 'DIAMOND', tags: ['TRADE'], actions: [], passives: [{ k: 'DAY_GOLD', v: 5 }, { k: 'SHIELD_PER_GOLD', v: 3 }], art: 'exchange', flavor: 'První akcie světa – a první krach.' }),
   // Portugalsko
@@ -194,7 +194,7 @@ const RAW_ITEMS: ItemDef[] = [
   I({ id: 'war_junk', name: 'Válečná džunka', rarity: 'GOLD', tags: ['NAVAL'], cooldown: 4.5, actions: [{ k: 'DMG', v: 24 }, { k: 'BURN', v: 5 }], passives: [], art: 'war_junk', flavor: 'Plachty z bambusu, paluby plné ohně.' }),
   // Mughalská říše
   I({ id: 'camel_rider', name: 'Velbloudí jezdec', rarity: 'BRONZE', tags: ['CAVALRY'], cooldown: 3, actions: [{ k: 'DMG', v: 7 }, { k: 'SLOW', v: 1 }], passives: [], art: 'camel', flavor: 'Koně se velbloudů bojí.' }),
-  I({ id: 'zamindar', name: 'Zamíndár', rarity: 'BRONZE', tags: ['TRADE'], actions: [], passives: [{ k: 'DAY_GOLD', v: 1 }, { k: 'SHIELD_PER_GOLD', v: 1 }], art: 'coin', flavor: 'Výběrčí daní z úrodných polí.' }),
+  I({ id: 'zamindar', name: 'Zamíndár', rarity: 'BRONZE', tags: ['TRADE'], actions: [], passives: [{ k: 'DAY_GOLD', v: 1 }, { k: 'SHIELD_PER_GOLD', v: 2 }], art: 'coin', flavor: 'Výběrčí daní z úrodných polí.' }),
   I({ id: 'bargir', name: 'Bargír', rarity: 'BRONZE', tags: ['CAVALRY'], cooldown: 2.4, actions: [{ k: 'DMG', v: 6 }], passives: [], art: 'horse', flavor: 'Jezdec na státním koni.' }),
   I({ id: 'mysore_rocket', name: 'Mysorské rakety', rarity: 'SILVER', tags: ['ARTILLERY'], cooldown: 3, actions: [{ k: 'DMG', v: 7 }, { k: 'BURN', v: 3 }], passives: [{ k: 'CRIT', v: 10 }], art: 'rocket', flavor: 'Železné tubusy, které děsí i Brity.' }),
   I({ id: 'sowar', name: 'Sovár', rarity: 'SILVER', tags: ['CAVALRY'], cooldown: 2.5, actions: [{ k: 'DMG', v: 11 }], passives: [{ k: 'CRIT', v: 20 }], art: 'saber', flavor: 'Jezdec v zbroji z řetízků.' }),

@@ -129,6 +129,7 @@ export default function BattleScreen({ run, onFinish }: Props) {
       won,
       draw,
       damageDealt: Math.round(me.dealt),
+      itemDamage: Object.fromEntries(me.items.filter((i) => i.dealt > 0).map((i) => [i.eff.item.uid, Math.round(i.dealt)])),
       opponentName: opp.name,
     });
 

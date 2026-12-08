@@ -243,6 +243,8 @@ export interface RunState {
   pendingChoice: { kind: 'PERK' | 'ENCOUNTER' | 'SHIPMENT' | 'CHEST'; options: string[]; chestUid?: string } | null;
   queuedShipments: number;
   history: BattleSummary[];
+  /** celkové poškození jednotlivých předmětů za výpravu (podle uid) */
+  itemDamage?: Record<string, number>;
   phase: 'SHOP' | 'BATTLE' | 'ENDED';
   opponent: SideSetup | null;
   bestBattleDamage: number;

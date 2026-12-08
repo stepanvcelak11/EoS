@@ -824,12 +824,19 @@ export interface BattleOutcome {
   draw: boolean;
   damageDealt: number;
   opponentName: string;
+  /** poškození jednotlivých předmětů v této bitvě (uid → poškození) */
+  itemDamage?: Record<string, number>;
 }
 
 export function applyBattleResult(state: RunState, res: BattleOutcome): { state: RunState; showVictory: boolean; defeated: boolean; livesLost: number } {
   const next = cloneState(state);
   next.history = [...state.history, { day: state.day, won: res.won, draw: res.draw, opponentName: res.opponentName, damageDealt: res.damageDealt }];
   next.totalDamage += res.damageDealt;
+  if (res.itemDamage) {
+    const acc = { ...(state.itemDamage ?? {}) };
+    for (const [k, v] of Object.entries(res.itemDamage)) acc[k] = (acc[k] ?? 0) + v;
+    next.itemDamage = acc;
+  }
   next.bestBattleDamage = Math.max(next.bestBattleDamage, res.damageDealt);
   let livesLost = 0;
   // Veteráni v pevnosti získají zkušenost z bitvy
