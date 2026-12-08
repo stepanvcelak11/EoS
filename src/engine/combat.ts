@@ -51,6 +51,16 @@ export interface SideState {
   items: LiveItem[];
   byIdx: Map<number, LiveItem>;
   dealt: number;
+  /** kdo přispěl k hoření/jedu na této straně (pro přehled poškození) */
+  burnBy: Map<LiveItem, number>;
+  poisonBy: Map<LiveItem, number>;
+}
+
+function credit(by: Map<LiveItem, number>, amount: number): void {
+  let tot = 0;
+  for (const v of by.values()) tot += v;
+  if (tot <= 0) return;
+  for (const [it, v] of by) it.dealt += (amount * v) / tot;
 }
 
 export class Combat {
@@ -98,6 +108,8 @@ export class Combat {
       items,
       byIdx: new Map(items.map((i) => [i.eff.idx, i])),
       dealt: 0,
+      burnBy: new Map(),
+      poisonBy: new Map(),
     };
   }
 
@@ -134,7 +146,10 @@ export class Combat {
           const [hp, ab] = this.hurt(foe, amount);
           dealtNow += hp + ab;
           absorbedNow += ab;
-          if (e.furnaceBurn) foe.burn += e.furnaceBurn;
+          if (e.furnaceBurn) {
+            foe.burn += e.furnaceBurn;
+            foe.burnBy.set(it, (foe.burnBy.get(it) ?? 0) + e.furnaceBurn);
+          }
           kinds.push('DMG');
           break;
         }
@@ -148,10 +163,12 @@ export class Combat {
           break;
         case 'BURN':
           foe.burn += e.burn;
+          foe.burnBy.set(it, (foe.burnBy.get(it) ?? 0) + e.burn);
           kinds.push('BURN');
           break;
         case 'POISON':
           foe.poison += e.poison;
+          foe.poisonBy.set(it, (foe.poisonBy.get(it) ?? 0) + e.poison);
           kinds.push('POISON');
           break;
         case 'REGEN':
@@ -259,12 +276,15 @@ export class Combat {
           const amount = s.burn;
           const [hp, ab] = this.hurt(s, amount);
           this.sides[(1 - si) as 0 | 1].dealt += hp + ab;
+          credit(s.burnBy, hp + ab);
           this.ticks.push({ t: this.t, side: si, kind: 'BURN', amount });
           s.burn = Math.floor(s.burn * 0.8);
+          for (const [k, v] of s.burnBy) s.burnBy.set(k, v * 0.8);
         }
         if (s.poison > 0) {
           this.hurt(s, s.poison, true);
           this.sides[(1 - si) as 0 | 1].dealt += s.poison;
+          credit(s.poisonBy, s.poison);
           this.ticks.push({ t: this.t, side: si, kind: 'POISON', amount: s.poison });
         }
         if (s.regen > 0 && s.hp > 0) {

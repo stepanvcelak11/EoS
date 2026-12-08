@@ -442,41 +442,45 @@ export default function ShopScreen({ run, muted, onToggleMute, onRunChange, onSt
   return (
     <div className="flex h-full flex-col overflow-hidden" style={{ background: 'radial-gradient(ellipse at 50% 0%, #4a6b3a 0%, #2a3a22 45%, #1a1714 100%)' }}>
       {/* HUD */}
-      <header className="parchment-dark z-20 flex flex-wrap items-center gap-x-3 gap-y-1 px-2 py-1.5 text-amber-50">
-        <div className="flex items-center gap-1.5">
-          <Art k={`flag:${nation?.flag}`} size={28} />
-          <div className="leading-tight">
-            <div className="title-font text-sm font-bold">{nation?.name}</div>
-            <div className="text-[10px] text-amber-200/80">
+      <header className="parchment-dark z-20 px-2 py-1 text-amber-50">
+        <div className="flex items-center gap-2">
+          <Art k={`flag:${nation?.flag}`} size={26} />
+          <div className="min-w-0 flex-1 leading-tight">
+            <div className="title-font truncate text-sm font-bold">{nation?.name}</div>
+            <div className="truncate text-[10px] text-amber-200/80">
               Den {run.day} · {ageName(run.level)}
             </div>
           </div>
-        </div>
-        <HudChip icon="gold" value={run.gold} title="Zlato" color="#fde68a" />
-        <HudChip icon="food" value={run.res.FOOD} title="Jídlo" color="#fcd9a0" />
-        <HudChip icon="wood" value={run.res.WOOD} title="Dřevo" color="#e7c08a" />
-        <HudChip icon="stone" value={run.res.STONE} title="Kámen" color="#d6d3d1" />
-        <HudChip icon="heart" value={run.lives} title="Srdce (životy výpravy)" color="#fca5a5" />
-        <HudChip icon="trophy" value={`${run.wins}/${WIN_GOAL}`} title="Vítězství" color="#fde68a" />
-        <div className="flex items-center gap-1.5" title="Úroveň a zkušenosti">
-          <Art k="xp" size={22} />
-          <div className="leading-tight">
-            <div className="text-xs font-bold">Úroveň {run.level}</div>
-            <div className="h-1.5 w-16 overflow-hidden rounded bg-stone-700">
-              <div className="h-full bg-sky-400" style={{ width: `${xpFrac * 100}%` }} />
-            </div>
+          <HudChip icon="heart" value={run.lives} title="Srdce (životy výpravy)" color="#fca5a5" />
+          <HudChip icon="trophy" value={`${run.wins}/${WIN_GOAL}`} title="Vítězství" color="#fde68a" />
+          <div className="flex items-center">
+            <button className="rounded p-1 hover:bg-white/10" onClick={() => setShowHelp(true)} aria-label="Nápověda">
+              <UiIcon name="book" size={19} />
+            </button>
+            <button className="rounded p-1 hover:bg-white/10" onClick={onToggleMute} aria-label="Zvuk">
+              <UiIcon name={muted ? 'mute' : 'sound'} size={19} />
+            </button>
+            <button className="rounded p-1 hover:bg-white/10" onClick={() => setShowMenu(true)} aria-label="Nabídka">
+              <UiIcon name="exit" size={19} />
+            </button>
           </div>
         </div>
-        <div className="ml-auto flex items-center gap-1">
-          <button className="rounded p-1.5 hover:bg-white/10" onClick={() => setShowHelp(true)} aria-label="Nápověda">
-            <UiIcon name="book" size={20} />
-          </button>
-          <button className="rounded p-1.5 hover:bg-white/10" onClick={onToggleMute} aria-label="Zvuk">
-            <UiIcon name={muted ? 'mute' : 'sound'} size={20} />
-          </button>
-          <button className="rounded p-1.5 hover:bg-white/10" onClick={() => setShowMenu(true)} aria-label="Nabídka">
-            <UiIcon name="exit" size={20} />
-          </button>
+        <div className="mt-0.5 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5">
+            <HudChip icon="gold" value={run.gold} title="Zlato" color="#fde68a" />
+            <HudChip icon="food" value={run.res.FOOD} title="Jídlo" color="#fcd9a0" />
+            <HudChip icon="wood" value={run.res.WOOD} title="Dřevo" color="#e7c08a" />
+            <HudChip icon="stone" value={run.res.STONE} title="Kámen" color="#d6d3d1" />
+          </div>
+          <div className="flex items-center gap-1" title="Úroveň a zkušenosti">
+            <Art k="xp" size={18} />
+            <div className="leading-tight">
+              <div className="text-[11px] font-bold">Úr. {run.level}</div>
+              <div className="h-1.5 w-14 overflow-hidden rounded bg-stone-700">
+                <div className="h-full bg-sky-400" style={{ width: `${xpFrac * 100}%` }} />
+              </div>
+            </div>
+          </div>
         </div>
       </header>
 
@@ -680,9 +684,9 @@ export default function ShopScreen({ run, muted, onToggleMute, onRunChange, onSt
 
 function HudChip({ icon, value, title, color }: { icon: string; value: number | string; title: string; color: string }) {
   return (
-    <div className="flex items-center gap-1" title={title}>
-      <Art k={icon} size={22} />
-      <span className="text-base font-bold" style={{ color }}>
+    <div className="flex items-center gap-0.5" title={title}>
+      <Art k={icon} size={20} />
+      <span className="text-[15px] font-bold" style={{ color }}>
         {value}
       </span>
     </div>
