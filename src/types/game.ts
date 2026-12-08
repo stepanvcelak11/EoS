@@ -252,7 +252,7 @@ export interface SideSetup {
   nationId: string;
   level: number;
   maxHp: number;
-  slots: FortSlot[]; // 12 pozic (3 patra × 4)
+  slots: FortSlot[]; // 12 pozic (4 patra × 3)
   unlocked: number;
   perks: string[];
   gold: number;

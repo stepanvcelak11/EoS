@@ -38,13 +38,13 @@ export function HelpContent() {
         Na trhu je 7 nabídek. Vojáci se platí hlavně jídlem, stavby a opevnění dřevem a kamenem, děla, lodě a jízda i zlatem. Chybějící suroviny se doplatí zlatem (1 zl. za 2 suroviny) – za zlato jde koupit vše, jen dráž. Tlačítkem <b>Trh</b> v osadě můžete 10 surovin prodat za 3 zl. nebo koupit za 5 zl. <b>Přehození</b> nabídky stojí 1 zl., zámkem si nabídku podržíte na další den. Metropole posílá denně 3 zl. + úroveň.
       </Row>
       <Row icon="xp" title="Úroveň a věky">
-        Za 4 zlaté koupíte 4 zkušenosti (každý den navíc +2), nebo tlačítkem <b>Úr.</b> rovnou postoupíte. Každá úroveň dá víc životů pevnosti, +1 zl. denně, často nové místo v pevnosti, vzácnější zboží a <b>truhlu</b> do batohu (otevřete = výběr 1 ze 3 předmětů, nebo ji prodejte). Liché úrovně přinášejí i <b>zásilku z metropole</b>. Úrovně procházejí věky od Věku objevů po Císařský věk a <b>nejsou omezené</b> – za 10. úrovní dál rostou životy, příjem a truhly.
+        Za 4 zlaté koupíte 4 zkušenosti (každý den navíc +2), nebo tlačítkem <b>Úr.</b> rovnou postoupíte. Každá úroveň dá víc životů pevnosti, +1 zl. denně, vzácnější zboží a <b>truhlu</b> do batohu (otevřete = výběr 1 ze 3 předmětů, nebo ji prodejte). Liché úrovně přinášejí i <b>zásilku z metropole</b>. Úrovně procházejí věky od Věku objevů po Císařský věk a <b>nejsou omezené</b> – za 10. úrovní dál rostou životy, příjem a truhly.
       </Row>
       <Row icon="chest" title="Batoh">
         Koupené předměty jdou do batohu (nebo rovnou na hradby). Batoh je <b>neomezený</b> – když se zaplní, přibude další řada. V batohu předměty nebojují, ale můžete je kdykoli přesouvat. Předměty se zlatem či zkušenostmi „za den“ fungují i z batohu.
       </Row>
       <Row icon="slot_BASTION" title="Pevnost a sousedství">
-        Pevnost má 3 patra po 4 místech. Předmět můžete dát na jakékoli odemčené místo. Mnoho předmětů posiluje <b>sousedy</b> (vlevo, vpravo, nad a pod) – rozmístění rozhoduje. Některá místa jsou zvláštní:
+        Pevnost je věž o 4 patrech po 3 místech (celkem 12). Předmět můžete dát na jakékoli odemčené místo. Mnoho předmětů posiluje <b>sousedy</b> (vlevo, vpravo, nad a pod) – rozmístění rozhoduje. Některá místa jsou zvláštní:
         <ul className="mt-1 space-y-0.5">
           {(Object.keys(SLOT_INFO) as SlotType[])
             .filter((s) => s !== 'NORMAL')

@@ -17,7 +17,7 @@ const GROUPS: Group[] = [
   ...NATIONS.map((n) => ({ id: n.id, name: n.name, art: `flag:${n.flag}`, desc: n.description, items: NATION_SETS[n.id] ?? [] })),
   ...Object.entries(NEUTRAL_SETS).map(([id, s]) => ({ id, name: s.name, art: s.art, desc: `Neutrální sada – vždy ve hře. ${s.desc}`, items: s.items })),
   { id: 'econ', name: 'Hospodářství', art: 'house', desc: 'Hospodářské stavby jsou společné všem národům a fungují i z batohu.', items: [...COMMON_ITEMS] },
-  { id: 'potions', name: 'Lektvary a esence', art: 'vial_red', desc: 'Objevují se v obchodě od 2. dne. Přetáhněte je na předmět (nebo klepněte na lektvar a pak na předmět) – vylepšení je trvalé a zůstane i po sloučení.', items: POTIONS.map((p) => p.id) },
+  { id: 'potions', name: 'Lektvary a esence', art: 'vial_red', desc: 'Objevují se v obchodě od 2. dne. Přetáhněte je na předmět – vylepšení je trvalé a zůstane i po sloučení.', items: POTIONS.map((p) => p.id) },
 ];
 
 const fmtCd = (n: number) => (Math.round(n * 10) / 10).toString().replace('.', ',');

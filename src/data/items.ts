@@ -45,7 +45,7 @@ const RAW_ITEMS: ItemDef[] = [
   I({ id: 'pikeman', name: 'Pikenýr', rarity: 'BRONZE', tags: ['INFANTRY', 'FORT'], cooldown: 2.5, actions: [{ k: 'DMG', v: 5 }, { k: 'SHIELD', v: 7 }], passives: [], art: 'pike', flavor: 'Les kopí zastaví i jízdu.' }),
   I({ id: 'grenadier', name: 'Granátník', rarity: 'SILVER', tags: ['INFANTRY'], cooldown: 4, actions: [{ k: 'DMG', v: 16 }, { k: 'BURN', v: 3 }], passives: [], art: 'grenade', flavor: 'Doutnák, hod, výbuch.' }),
   I({ id: 'skirmisher', name: 'Ostrostřelec', rarity: 'SILVER', tags: ['INFANTRY'], cooldown: 2.5, actions: [{ k: 'DMG', v: 10 }], passives: [{ k: 'CRIT', v: 25 }], art: 'rifle', flavor: 'Míří na důstojníky.' }),
-  I({ id: 'line_infantry', name: 'Řadová pěchota', rarity: 'SILVER', tags: ['INFANTRY'], cooldown: 3, actions: [{ k: 'DMG', v: 9 }], passives: [{ k: 'TAG_COUNT_DMG', v: 3, tag: 'INFANTRY' }], art: 'tricorn', flavor: 'Čím delší linie, tím ničivější salva.' }),
+  I({ id: 'line_infantry', name: 'Řadová pěchota', rarity: 'SILVER', tags: ['INFANTRY'], cooldown: 3, actions: [{ k: 'DMG', v: 9 }], passives: [{ k: 'TAG_COUNT_DMG', v: 2, tag: 'INFANTRY' }], art: 'tricorn', flavor: 'Čím delší linie, tím ničivější salva.' }),
   I({ id: 'drill_sergeant', name: 'Seržant drilu', rarity: 'SILVER', tags: ['INFANTRY'], actions: [], passives: [{ k: 'ADJ_TAG_CD', v: 20, tag: 'INFANTRY' }], art: 'whistle', flavor: 'Rychleji, vy líná chátro!' }),
   I({ id: 'royal_guard', name: 'Královská garda', rarity: 'GOLD', tags: ['INFANTRY'], cooldown: 3.5, actions: [{ k: 'DMG', v: 30 }], passives: [{ k: 'MULTI', v: 20 }], art: 'bearskin', flavor: 'Elita v medvědích čepicích.' }),
   I({ id: 'volley_line', name: 'Salvová linie', rarity: 'GOLD', tags: ['INFANTRY'], cooldown: 6, actions: [{ k: 'DMG', v: 12 }, { k: 'TRIGGER_ADJ', v: 1, tag: 'INFANTRY' }], passives: [], art: 'volley', flavor: 'Celá řota pálí naráz.' }),
@@ -149,7 +149,7 @@ const RAW_ITEMS: ItemDef[] = [
   I({ id: 'navigator', name: 'Mořeplavec', rarity: 'BRONZE', tags: ['NAVAL'], cooldown: 2.5, actions: [{ k: 'DMG', v: 5 }], passives: [{ k: 'CRIT', v: 15 }], art: 'map', flavor: 'Mapa, astroláb a kus štěstí.' }),
   // Španělsko
   I({ id: 'rodelero', name: 'Rodelero', rarity: 'BRONZE', tags: ['INFANTRY', 'FORT'], cooldown: 2.5, actions: [{ k: 'DMG', v: 6 }, { k: 'SHIELD', v: 4 }], passives: [], art: 'buckler', flavor: 'Kulatý štít a toledská čepel.' }),
-  I({ id: 'tercio', name: 'Tercio', rarity: 'SILVER', tags: ['INFANTRY', 'FORT'], cooldown: 3.5, actions: [{ k: 'DMG', v: 11 }, { k: 'SHIELD', v: 7 }], passives: [{ k: 'TAG_COUNT_DMG', v: 2, tag: 'INFANTRY' }], art: 'tercio', flavor: 'Čtverec píků a mušket, postrach Evropy.' }),
+  I({ id: 'tercio', name: 'Tercio', rarity: 'SILVER', tags: ['INFANTRY', 'FORT'], cooldown: 3.5, actions: [{ k: 'DMG', v: 11 }, { k: 'SHIELD', v: 7 }], passives: [{ k: 'TAG_COUNT_DMG', v: 1.5, tag: 'INFANTRY' }], art: 'tercio', flavor: 'Čtverec píků a mušket, postrach Evropy.' }),
   I({ id: 'conquistador', name: 'Conquistador', rarity: 'GOLD', tags: ['CAVALRY'], cooldown: 3.5, actions: [{ k: 'DMG', v: 30 }], passives: [{ k: 'CRIT', v: 20 }], art: 'conquistador', flavor: 'Za zlato, slávu a krále.' }),
   // Habsburkové
   I({ id: 'grenzer', name: 'Hraničář', rarity: 'BRONZE', tags: ['INFANTRY', 'FORT'], cooldown: 3, actions: [{ k: 'DMG', v: 6 }], passives: [{ k: 'VETERAN', v: 10 }], art: 'grenzer', flavor: 'Celý život na Vojenské hranici.' }),
@@ -239,7 +239,7 @@ const RAW_ITEMS: ItemDef[] = [
   I({ id: 'pocket_watch', name: 'Kapesní hodinky', rarity: 'BRONZE', tags: [], actions: [], passives: [{ k: 'ADJ_CD', v: 10 }], art: 'watch', flavor: 'Každá salva přesně na vteřinu.' }),
   I({ id: 'drill_book', name: 'Cvičební řád', rarity: 'BRONZE', tags: [], actions: [], passives: [{ k: 'ADJ_MULTI', v: 10 }], art: 'manual', flavor: 'Nabít, zamířit, pal – a hned znovu.' }),
   I({ id: 'lucky_coin', name: 'Šťastný tolar', rarity: 'BRONZE', tags: [], actions: [], passives: [{ k: 'ADJ_CRIT', v: 10 }, { k: 'LUCK', v: 3 }], art: 'lucky_coin', flavor: 'Nosí ho v kapse u srdce.' }),
-  I({ id: 'semaphore', name: 'Optický telegraf', rarity: 'SILVER', tags: [], actions: [], passives: [{ k: 'ROW_CD', v: 10 }], art: 'semaphore', flavor: 'Rozkazy letí po celém patře rychlostí světla.' }),
+  I({ id: 'semaphore', name: 'Optický telegraf', rarity: 'SILVER', tags: [], actions: [], passives: [{ k: 'ROW_CD', v: 15 }], art: 'semaphore', flavor: 'Rozkazy letí po celém patře rychlostí světla.' }),
   I({ id: 'drillmaster', name: 'Instruktor výcviku', rarity: 'SILVER', tags: [], actions: [], passives: [{ k: 'ADJ_MULTI', v: 14 }, { k: 'ADJ_CD', v: 6 }], art: 'drillmaster', flavor: 'Rekruti z něj mají strach víc než z nepřítele.' }),
   I({ id: 'war_clock', name: 'Věžní hodiny', rarity: 'GOLD', tags: [], actions: [], passives: [{ k: 'ALL_CD', v: 8 }], art: 'tower_clock', flavor: 'Celá pevnost žije v jednom rytmu.' }),
   I({ id: 'grand_tactician', name: 'Velký taktik', rarity: 'GOLD', tags: [], actions: [], passives: [{ k: 'ADJ_MULTI', v: 20 }, { k: 'ADJ_CRIT', v: 12 }], art: 'chess', flavor: 'Vidí bitvu o tři tahy dopředu.' }),

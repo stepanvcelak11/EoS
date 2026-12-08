@@ -338,21 +338,21 @@ function ScoutModal({ run, combat, onStart, onInfo }: { run: RunState; combat: C
   );
 }
 
-const FLOORS = ['Přízemí', 'Hradby', 'Věž'];
+const FLOORS = ['Přízemí', 'Hradby', 'Ochoz', 'Věž'];
 
-/** Pevnost strany jako mřížka 3 × 4 – stejně jako vlastní pevnost v obchodě */
+/** Pevnost strany jako věž 3 × 4 (3 sloupce, 4 patra) – stejně jako vlastní pevnost v obchodě */
 function FortGrid({ side, onInfo }: { side: SideState; onInfo: (it: LiveItem) => void }) {
   const { slots, unlocked } = side.setup;
   return (
     <div className="mt-1 flex flex-col gap-1 rounded-lg p-1.5" style={{ background: 'linear-gradient(180deg,#78716c,#57534e)', border: '2px solid #1c1917' }}>
-      {[2, 1, 0].map((floor) => (
+      {[3, 2, 1, 0].map((floor) => (
         <div key={floor} className="flex items-center gap-1">
           <div className="w-3 text-[8px] font-bold uppercase text-amber-100/70" style={{ writingMode: 'vertical-rl', transform: 'rotate(180deg)' }}>
             {FLOORS[floor]}
           </div>
-          <div className="grid flex-1 grid-cols-4 gap-1">
-            {[0, 1, 2, 3].map((col) => {
-              const idx = floor * 4 + col;
+          <div className="grid flex-1 grid-cols-3 gap-1">
+            {[0, 1, 2].map((col) => {
+              const idx = floor * 3 + col;
               const it = side.byIdx.get(idx);
               const slot = slots[idx];
               const locked = idx >= unlocked;

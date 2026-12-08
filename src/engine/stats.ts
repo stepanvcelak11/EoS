@@ -4,14 +4,15 @@ import { NATION_MAP } from '../data/nations';
 import { PERK_MAP } from '../data/choices';
 import type { FortSlot, ItemDef, OwnedItem, Tag } from '../types/game';
 
-export const FORT_COLS = 4;
-export const FORT_ROWS = 3;
+export const FORT_COLS = 3;
+export const FORT_ROWS = 4;
 export const FORT_SIZE = FORT_COLS * FORT_ROWS;
 export const MIN_COOLDOWN = 0.8;
 
-export function slotsForLevel(level: number, nationId: string): number {
+/** Celá věž je otevřená od začátku (jako v Oaken Tower); úroveň ji neomezuje */
+export function slotsForLevel(_level: number, nationId: string): number {
   const delta = NATION_MAP[nationId]?.slotDelta ?? 0;
-  return Math.max(2, Math.min(FORT_SIZE, 3 + level + delta));
+  return Math.max(2, Math.min(FORT_SIZE, FORT_SIZE + delta));
 }
 
 export function baseHpForLevel(level: number): number {

@@ -28,10 +28,10 @@ export function sideFocus(): { x: number; y: number; w: number; h: number } {
 
 /** Pozice předmětu na hradbách (patro 0 = před zdí, 1 = dolní hradba, 2 = horní hradba) */
 function emplacement(side: 0 | 1, idx: number): { x: number; y: number } {
-  const col = idx % 4;
-  const floor = Math.floor(idx / 4);
-  const x = 26 + col * 33;
-  const y = [204, 164, 124][floor] ?? 124;
+  const col = idx % 3;
+  const floor = Math.floor(idx / 3);
+  const x = 36 + col * 36;
+  const y = [210, 178, 146, 114][floor] ?? 114;
   return M(side, x, y);
 }
 

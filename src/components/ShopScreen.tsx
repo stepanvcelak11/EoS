@@ -46,8 +46,6 @@ import {
   unlockedSlots,
   wouldFuse,
   xpToNext,
-  firstFreeStash,
-  stashShown,
   ownedCopies,
   potionNeedsTarget,
   usePotion,
@@ -94,7 +92,7 @@ interface DragState {
   active: boolean;
 }
 
-const FLOOR_NAMES = ['Přízemí', 'Hradby', 'Věž'];
+const FLOOR_NAMES = ['Přízemí', 'Hradby', 'Ochoz', 'Věž'];
 
 function locKey(l: Loc): string {
   return `${l.area}:${l.idx}`;
@@ -150,11 +148,9 @@ export default function ShopScreen({ run, onOpenSettings, onRunChange, onStartBa
   const land = vw > vh;
   const wide = land && vh >= 600 && vw >= 1000;
   // širokoúhlé PC/notebooky: velká pevnost vlevo, vpravo tržiště, pod ním osada a batoh
-  const wide16 = wide && vw / vh >= 1.55 && vh >= 600;
-  const marketW = Math.round(Math.max(220, Math.min(wide ? 400 : 360, vw * 0.3)));
-  const wideSlot = Math.max(60, Math.min(150, Math.floor((vh - 150) / 3) - 6, Math.floor((vw * 0.5 - 76) / 4) - 6));
-  const wideRightW = vw - (wideSlot * 4 + 76) - 20;
-  const offerPx = wide16 ? Math.max(48, Math.min(84, Math.floor(wideRightW / 7) - 16)) : land ? Math.max(36, Math.min(wide ? 84 : 72, Math.floor((marketW - 24) / 4) - 10, Math.floor((vh - 190) / 2) - 30)) : Math.max(44, Math.min(66, Math.floor((Math.min(vw, 640) - 20) / 7) - 6));
+  const wide16 = false;
+  const marketW = Math.round(Math.max(220, Math.min(wide ? 420 : 360, vw * 0.3)));
+  const offerPx = land ? Math.max(36, Math.min(wide ? 84 : 72, Math.floor((marketW - 24) / 4) - 10, Math.floor((vh - 190) / 2) - 30)) : Math.max(44, Math.min(66, Math.floor((Math.min(vw, 640) - 20) / 7) - 6));
 
   const toast = useCallback((text: string, kind: Toast['kind'] = 'ok') => {
     const id = ++toastId.current;
@@ -188,21 +184,9 @@ export default function ShopScreen({ run, onOpenSettings, onRunChange, onStartBa
       return;
     }
     const here = getAt(r, loc);
-    if (sel?.kind === 'offer') {
-      if (!here) {
-        doBuy(sel.uid, loc);
-        setSheet(false);
-        return;
-      }
-    }
-    if (sel?.kind === 'owned') {
-      const same = sel.loc.area === loc.area && sel.loc.idx === loc.idx;
-      if (same) {
-        setSel(null);
-        return;
-      }
-      doMove(sel.loc, loc);
-      setSheet(false);
+    // klepnutí jen zobrazí informace – přesouvá se výhradně tažením
+    if (sel?.kind === 'owned' && sel.loc.area === loc.area && sel.loc.idx === loc.idx) {
+      setSel(null);
       return;
     }
     if (here) {
@@ -236,6 +220,14 @@ export default function ShopScreen({ run, onOpenSettings, onRunChange, onStartBa
       dragRef.current = next;
       setDrag(next);
       if (next.active) {
+        // automatické posouvání batohu / tržiště, když táhnete k jejich okraji
+        let sc = document.elementFromPoint(ev.clientX, ev.clientY) as HTMLElement | null;
+        while (sc && !(sc.scrollHeight > sc.clientHeight + 2 && /(auto|scroll)/.test(getComputedStyle(sc).overflowY))) sc = sc.parentElement;
+        if (sc) {
+          const r = sc.getBoundingClientRect();
+          if (ev.clientY < r.top + 36) sc.scrollTop -= 14;
+          else if (ev.clientY > r.bottom - 36) sc.scrollTop += 14;
+        }
         const tgt = parseDrop(document.elementFromPoint(ev.clientX, ev.clientY));
         setHover(tgt === null ? null : tgt === 'sell' ? 'sell' : locKey(tgt));
       }
@@ -315,8 +307,15 @@ export default function ShopScreen({ run, onOpenSettings, onRunChange, onStartBa
   }, [run]);
 
   // tablety 4:3 / 16:10 – pevnost přes celou šířku, osada a batoh pod ní
-  const tall = land && vh >= 640 && vw / vh < 1.6 && vw >= 900;
-  const slotPx = wide16 ? wideSlot : tall ? Math.max(60, Math.min(150, Math.floor((vw - marketW - 106) / 4) - 4, Math.floor((vh - 335) / 3) - 8)) : land ? Math.max(40, Math.min(wide ? 140 : 80, Math.floor((vh - 150) / 3) - 6, Math.floor((vw * (wide ? 0.4 : 0.36) - 50) / 4) - 4)) : Math.max(52, Math.min(74, Math.floor((Math.min(vw, 400) - 60) / 4)));
+  // věž 3 × 4: velikost políčka podle výšky obrazovky (vše bez posouvání stránky)
+  const hudH = land ? 46 : 70;
+  const slotPx = land
+    ? Math.max(40, Math.min(150, Math.floor((vh - hudH - 104) / 4), Math.floor((vw * 0.38 - 62) / 3)))
+    : Math.max(56, Math.min(96, Math.floor((Math.min(vw, 420) - 64) / 3)));
+  const fortW = slotPx * 3 + 64;
+  // malé telefony na šířku: osada a batoh jako záložky, ať batoh dostane celé místo
+  const midTabs = land && vh < 560;
+  const [midTab, setMidTab] = useState<'stash' | 'village'>('stash');
   const midRef = useRef<HTMLDivElement>(null);
   const [midW, setMidW] = useState(320);
   useEffect(() => {
@@ -326,8 +325,23 @@ export default function ShopScreen({ run, onOpenSettings, onRunChange, onStartBa
     ro.observe(el);
     setMidW(el.clientWidth);
     return () => ro.disconnect();
-  }, [land, tall, wide16]);
-  const stashPx = land ? Math.max(32, Math.min(tall ? 80 : slotPx, Math.floor((Math.min(midW, 400) - 30) / 5) - 4)) : slotPx;
+  }, [land]);
+  // batoh vyplní volné místo: tolik políček, kolik se vejde (a vždy aspoň jedna volná řada)
+  const stashRef = useRef<HTMLDivElement>(null);
+  const [stashH, setStashH] = useState(200);
+  useEffect(() => {
+    const el = stashRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setStashH(el.clientHeight));
+    ro.observe(el);
+    setStashH(el.clientHeight);
+    return () => ro.disconnect();
+  }, [land, midTab]);
+  const stashPx = land ? Math.max(36, Math.min(84, Math.round(slotPx * 0.72), Math.floor((midW - 16) / 4) - 6)) : Math.max(48, Math.min(64, Math.floor((Math.min(vw, 420) - 40) / 6)));
+  const stashCols = Math.max(4, Math.floor((midW - 16) / (stashPx + 6)));
+  const lastStash = run.stash.reduce((a, x, i) => (x ? i : a), -1);
+  const stashRows = Math.max(land ? Math.floor((stashH - 4) / (stashPx + 6)) : 2, Math.ceil((lastStash + 2) / stashCols), 1);
+  const stashCount = stashRows * stashCols;
 
   const renderSlot = (loc: Loc, px: number = slotPx) => {
     const tileSize = `${px}px`;
@@ -469,7 +483,7 @@ export default function ShopScreen({ run, onOpenSettings, onRunChange, onStartBa
             <div className="mt-3 flex flex-wrap gap-2">
               {ITEM_MAP[selOwned.itemId].potion && potionNeedsTarget(ITEM_MAP[selOwned.itemId]) && (
                 <div className="w-full rounded-md bg-sky-100 px-2 py-1 text-xs font-bold text-sky-950" style={{ border: '1.5px solid #0c4a6e' }}>
-                  Teď klepněte na předmět v pevnosti nebo batohu (nebo na něj lektvar přetáhněte).
+                  Přetáhněte lektvar na předmět v pevnosti nebo batohu.
                 </div>
               )}
               {ITEM_MAP[selOwned.itemId].potion && !potionNeedsTarget(ITEM_MAP[selOwned.itemId]) && (
@@ -503,29 +517,6 @@ export default function ShopScreen({ run, onOpenSettings, onRunChange, onStartBa
               >
                 <UiIcon name="trash" size={16} /> Prodat za {sellValue(selOwned)}
               </button>
-              {ITEM_MAP[selOwned.itemId].chest || ITEM_MAP[selOwned.itemId].potion ? null : sel.loc.area === 'stash' ? (
-                <button
-                  className="btn-green flex-1"
-                  onClick={() => {
-                    const free = run.slots.findIndex((s, i) => i < unlocked && !s.item);
-                    if (free < 0) toast('Pevnost je plná – přetáhněte předmět na obsazenou pozici pro výměnu.', 'err');
-                    else doMove(sel.loc, { area: 'fort', idx: free });
-                    setSheet(false);
-                  }}
-                >
-                  Do pevnosti
-                </button>
-              ) : (
-                <button
-                  className="btn-stone flex-1"
-                  onClick={() => {
-                    doMove(sel.loc, { area: 'stash', idx: firstFreeStash(run) });
-                    setSheet(false);
-                  }}
-                >
-                  Do batohu
-                </button>
-              )}
             </div>
           }
         />
@@ -637,10 +628,10 @@ export default function ShopScreen({ run, onOpenSettings, onRunChange, onStartBa
     .filter(([, c]) => c >= 2)
     .sort((a, b) => b[1] - a[1]);
   const fortEl = (
-          <section className="relative w-full rounded-xl p-2 pt-7" style={{ maxWidth: Math.max(400, slotPx * 4 + 64), background: 'linear-gradient(180deg,#8c8577 0%,#6f695e 60%,#5a554c 100%)', border: '3px solid #1c1917', boxShadow: 'inset 0 2px 0 rgba(255,255,255,0.25), 0 6px 18px rgba(0,0,0,0.5)' }}>
+          <section className="relative w-full rounded-xl p-2 pt-7" style={{ maxWidth: fortW, background: 'linear-gradient(180deg,#8c8577 0%,#6f695e 60%,#5a554c 100%)', border: '3px solid #1c1917', boxShadow: 'inset 0 2px 0 rgba(255,255,255,0.25), 0 6px 18px rgba(0,0,0,0.5)' }}>
             {/* cimbuří */}
             <div className="absolute inset-x-2 -top-3 flex justify-between">
-              {Array.from({ length: 9 }).map((_, i) => (
+              {Array.from({ length: 7 }).map((_, i) => (
                 <div key={i} className="h-4 w-6 rounded-t-sm" style={{ background: '#8c8577', border: '3px solid #1c1917', borderBottom: 'none' }} />
               ))}
             </div>
@@ -654,12 +645,12 @@ export default function ShopScreen({ run, onOpenSettings, onRunChange, onStartBa
               <Art k="heart" size={14} /> {maxHp}
             </div>
             <div className="flex flex-col gap-1.5">
-              {[2, 1, 0].map((floor) => (
+              {[3, 2, 1, 0].map((floor) => (
                 <div key={floor} className="flex items-center gap-1.5">
                   <div className="w-3 text-[8px] font-bold uppercase text-amber-100/60" style={{ writingMode: 'vertical-rl', transform: 'rotate(180deg)' }}>
                     {FLOOR_NAMES[floor]}
                   </div>
-                  <div className="flex flex-1 justify-between gap-1">{[0, 1, 2, 3].map((col) => renderSlot({ area: 'fort', idx: floor * FORT_COLS + col }))}</div>
+                  <div className="flex flex-1 justify-between gap-1">{[0, 1, 2].map((col) => renderSlot({ area: 'fort', idx: floor * FORT_COLS + col }))}</div>
                 </div>
               ))}
             </div>
@@ -681,21 +672,25 @@ export default function ShopScreen({ run, onOpenSettings, onRunChange, onStartBa
           </section>
   );
   const stashEl = (
-          <section className="w-full max-w-[400px] rounded-xl p-2" style={{ background: 'linear-gradient(180deg,#7a5530,#5a3c20)', border: '3px solid #1c1917', boxShadow: 'inset 0 2px 0 rgba(255,255,255,0.18)' }}>
-            <div className="mb-1 flex items-center justify-between text-xs font-bold text-amber-50">
+          <section className="flex min-h-0 w-full flex-1 flex-col rounded-xl p-2" style={{ background: 'linear-gradient(180deg,#7a5530,#5a3c20)', border: '3px solid #1c1917', boxShadow: 'inset 0 2px 0 rgba(255,255,255,0.18)' }}>
+            <div className="mb-1 flex shrink-0 items-center justify-between text-xs font-bold text-amber-50">
               <span className="flex items-center gap-1">
-                <Art k="wagon" size={18} /> Batoh ({run.stash.filter(Boolean).length})
+                <Art k="wagon" size={18} /> Batoh ({run.stash.filter(Boolean).length}) <span className="font-normal text-amber-100/70">· neomezený</span>
               </span>
               {midW >= 300 && <span className="text-[10px] font-normal text-amber-100/70">Předměty zde nebojují</span>}
             </div>
-            <div className="grid grid-cols-5 justify-items-center gap-1 sm:grid-cols-5">{Array.from({ length: stashShown(run) }, (_, i) => renderSlot({ area: 'stash', idx: i }, stashPx))}</div>
+            <div ref={stashRef} className={`min-h-0 flex-1 ${land ? 'overflow-y-auto scrollbar-thin' : ''}`} style={{ overscrollBehavior: 'contain' }}>
+              <div className="grid justify-items-center gap-1.5" style={{ gridTemplateColumns: `repeat(${stashCols}, minmax(0, 1fr))` }}>
+                {Array.from({ length: stashCount }, (_, i) => renderSlot({ area: 'stash', idx: i }, stashPx))}
+              </div>
+            </div>
           </section>
   );
   const perkDefs = run.perks.map((id) => PERK_MAP[id]).filter(Boolean);
   const nextVisit = [1, 2, 3, 4, 5, 6].map((d) => run.day + d).find((d) => isEncounterDay({ ...run, day: d }));
   const idleInfo = (
     <div className="mt-3 space-y-2">
-      <div className="text-center text-[11px] text-amber-100/50">Klepněte na předmět pro podrobnosti · táhněte pro koupi či přesun</div>
+      <div className="text-center text-[11px] text-amber-100/50">Klepnutí = informace · tažení = koupě, přesun, prodej</div>
       {nextVisit && (
         <div className="text-center text-[11px] text-amber-100/70">
           <Art k="villager" size={14} /> Další návštěvník přijde {nextVisit === run.day + 1 ? 'zítra' : `za ${nextVisit - run.day} ${nextVisit - run.day < 5 ? "dny" : "dní"}`} ({nextVisit}. den)
@@ -1048,77 +1043,39 @@ export default function ShopScreen({ run, onOpenSettings, onRunChange, onStartBa
   );
 
   const bg = { background: 'radial-gradient(ellipse at 50% 0%, #4a6b3a 0%, #2a3a22 45%, #1a1714 100%)' };
-  if (wide16) {
-    return (
-      <div className="flex h-full flex-col overflow-hidden" style={bg}>
-        {hudEl}
-        <div className="flex min-h-0 flex-1 gap-2 p-1.5 pb-safe">
-          <main className="flex min-h-0 shrink-0 flex-col items-center overflow-y-auto scrollbar-thin pt-2" style={{ width: slotPx * 4 + 76 }}>
-            {fortEl}
-          </main>
-          <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-1.5">
-            <footer className="parchment-dark flex min-h-0 flex-1 flex-col rounded-xl px-2 pb-1.5 pt-1" data-drop="sell">
-              {marketHead}
-              <div className="min-h-0 flex-1 overflow-y-auto scrollbar-thin">
-                {offersEl}
-                {(selOffer || selOwned) && <div className="parchment anim-in mx-auto mt-2 max-w-xl rounded-xl p-2.5 text-sm">{detail}</div>}
-                {!selOffer && !selOwned && <>{idleInfo}</>}
-              </div>
-              {actionsEl}
-            </footer>
-            <div className="flex shrink-0 items-stretch gap-1.5">
-              <div className="min-w-0 flex-1">
-                <VillagePanel run={run} onChange={onRunChange} apply={apply} compact={midW < 340} />
-              </div>
-              <div ref={midRef} className="flex min-w-0 flex-1 flex-col items-center">
-                {stashEl}
-              </div>
-            </div>
-          </div>
-        </div>
-        {overlaysEl}
-      </div>
-    );
-  }
-  if (tall) {
-    return (
-      <div className="flex h-full flex-col overflow-hidden" style={bg}>
-        {hudEl}
-        <div className="flex min-h-0 flex-1 gap-2 p-1.5 pb-safe">
-          <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-1.5 overflow-y-auto scrollbar-thin">
-            <main className="flex shrink-0 flex-col items-center pt-2">{fortEl}</main>
-            <div className="flex min-w-0 items-start gap-1.5">
-              <div className="min-w-0 flex-1"><VillagePanel run={run} onChange={onRunChange} apply={apply} compact={midW < 340} /></div>
-              <div ref={midRef} className="flex min-w-0 flex-1 flex-col items-center">{stashEl}</div>
-            </div>
-          </div>
-          <footer className="parchment-dark flex min-h-0 shrink-0 flex-col rounded-xl px-2 pb-1.5 pt-1" data-drop="sell" style={{ width: marketW }}>
-            {marketHead}
-            <div className="min-h-0 flex-1 overflow-y-auto scrollbar-thin">
-              {offersEl}
-              {wide && (selOffer || selOwned) && <div className="parchment anim-in mt-2 rounded-xl p-2.5 text-sm">{detail}</div>}
-              {wide && !selOffer && !selOwned && <>{idleInfo}</>}
-            </div>
-            {actionsEl}
-          </footer>
-        </div>
-        {overlaysEl}
-      </div>
-    );
-  }
   if (land) {
     return (
       <div className="flex h-full flex-col overflow-hidden" style={bg}>
         {hudEl}
         <div className="flex min-h-0 flex-1 gap-2 p-1.5 pb-safe">
-          <main className="flex min-h-0 shrink-0 flex-col items-center overflow-y-auto scrollbar-thin pt-2" style={{ width: slotPx * 4 + 76 }}>{fortEl}</main>
-          <div ref={midRef} className="flex min-h-0 min-w-0 flex-1 flex-col items-center gap-1.5 overflow-y-auto scrollbar-thin">
-            <VillagePanel run={run} onChange={onRunChange} apply={apply} compact={midW < 340} />
-            {stashEl}
+          <main className="flex min-h-0 shrink-0 flex-col items-center justify-center pt-2" style={{ width: fortW + 8 }}>
+            {fortEl}
+          </main>
+          <div ref={midRef} className="flex min-h-0 min-w-0 flex-1 flex-col gap-1.5">
+            {midTabs && (
+              <div className="flex shrink-0 gap-1">
+                {(['stash', 'village'] as const).map((t) => (
+                  <button
+                    key={t}
+                    className={`flex flex-1 items-center justify-center gap-1 rounded-lg py-1 text-xs font-bold ${midTab === t ? 'bg-amber-300 text-stone-900' : 'bg-black/30 text-amber-50'}`}
+                    style={{ border: '2px solid #1c1917' }}
+                    onClick={() => setMidTab(t)}
+                  >
+                    <Art k={t === 'stash' ? 'wagon' : 'villager'} size={16} /> {t === 'stash' ? `Batoh (${run.stash.filter(Boolean).length})` : `Osada (${totalVillagers(run)})`}
+                  </button>
+                ))}
+              </div>
+            )}
+            {(!midTabs || midTab === 'village') && (
+              <div className={midTabs ? 'min-h-0 flex-1 overflow-y-auto scrollbar-thin' : 'shrink-0'}>
+                <VillagePanel run={run} onChange={onRunChange} apply={apply} compact={midW < 340} />
+              </div>
+            )}
+            {(!midTabs || midTab === 'stash') && stashEl}
           </div>
           <footer className="parchment-dark flex min-h-0 shrink-0 flex-col rounded-xl px-2 pb-1.5 pt-1" data-drop="sell" style={{ width: marketW }}>
             {marketHead}
-            <div className="min-h-0 flex-1 overflow-y-auto scrollbar-thin">
+            <div className="min-h-0 flex-1 overflow-y-auto scrollbar-thin" style={{ overscrollBehavior: 'contain' }}>
               {offersEl}
               {wide && (selOffer || selOwned) && <div className="parchment anim-in mt-2 rounded-xl p-2.5 text-sm">{detail}</div>}
               {wide && !selOffer && !selOwned && <>{idleInfo}</>}

@@ -349,16 +349,16 @@ export function drawFort(c: Ctx, side: 0 | 1, color: string, t: number, hpFrac: 
 /** Pozice předmětu na pevnosti (ikona posádky) */
 export function emplacement(side: 0 | 1, idx: number): { x: number; y: number } {
   const [gx, gy] = FORT_POS[side];
-  const floor = Math.floor(idx / 4);
-  const col = idx % 4;
+  const floor = Math.floor(idx / 3);
+  const col = idx % 3;
   // přední hradby – podél strany obrácené k nepříteli
-  const along = (col - 1.5) * 0.68;
+  const along = (col - 1) * 0.8;
   const out = 1.15 + 0.12;
   let g: [number, number];
-  if (side === 0) g = [gx + out - floor * 0.55, gy + along];
-  else g = [gx + along, gy + out - floor * 0.55];
+  if (side === 0) g = [gx + out - floor * 0.42, gy + along];
+  else g = [gx + along, gy + out - floor * 0.42];
   const p = iso(g[0], g[1], 2);
-  return { x: p.x, y: p.y - 18 - floor * 14 };
+  return { x: p.x, y: p.y - 18 - floor * 12 };
 }
 
 /** Výřez kamery – oblast mezi oběma pevnostmi */

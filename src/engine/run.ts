@@ -909,7 +909,7 @@ export function levelUp(state: RunState): ActionResult {
   next.xp = levelXp(state.level + 1);
   applyLevel(next);
   promoteChoice(next);
-  return { state: next, ok: true, sound: 'levelup', message: `Úroveň ${next.level}! Víc životů, vyšší příjem, nové místo a truhla v batohu.` };
+  return { state: next, ok: true, sound: 'levelup', message: `Úroveň ${next.level}! Víc životů, vyšší příjem, vzácnější zboží a truhla v batohu.` };
 }
 
 /** Co přinese další úroveň */

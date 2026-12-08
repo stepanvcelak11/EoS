@@ -242,13 +242,17 @@ function shopTurn(state: RunState, arche: AIArchetype, rng: Rng): RunState {
   for (let iter = 0; iter < 14; iter++) {
     let bestUid: string | null = null;
     let bestScore = 0;
+    const attackers = [...state.slots.map((x) => x.item), ...state.stash].filter((x) => x && ITEM_MAP[x.itemId].actions.some((a) => a.k === 'DMG' || a.k === 'BURN' || a.k === 'POISON')).length;
     for (const o of state.shop) {
       if (o.sold || !payPlan(state, offerCost(o))) continue;
       if (state.gold - (offerCost(o).GOLD ?? 0) < goldReserve(state)) continue;
       const def = ITEM_MAP[o.itemId];
       if (def.potion) continue;
-      if (isEconOnly(def) && (state.day > 8 || rng.next() > arche.econ || [...state.slots.map((x) => x.item), ...state.stash].filter((x) => x && isEconOnly(ITEM_MAP[x.itemId])).length >= 4)) continue;
+      if (isEconOnly(def) && (state.day > 8 || state.slots.filter((x) => x.item).length < Math.min(unlockedSlots(state), 2 + state.day * 2) || rng.next() > arche.econ || [...state.slots.map((x) => x.item), ...state.stash].filter((x) => x && isEconOnly(ITEM_MAP[x.itemId])).length >= 4)) continue;
       let s = itemValue(def, 1, arche) / Math.max(1, o.price * 0.25);
+      // bez útočníků se nevyhrává: podpůrné předměty až když je čím útočit
+      const hurts = (d: ItemDef) => d.actions.some((a) => a.k === 'DMG' || a.k === 'BURN' || a.k === 'POISON');
+      if (!hurts(def) && attackers < 3 + state.day / 2) s *= 0.45;
       const copies = [...state.slots.map((x) => x.item), ...state.stash].filter((x) => x?.itemId === def.id && x.star === 1).length;
       s += copies * 1.2;
       if (firstFreeStash(state) < 0 && !wouldFuse(state, def.id)) continue;
