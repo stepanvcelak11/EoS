@@ -60,7 +60,8 @@ export default function StartScreen({ savedRun, stats, onOpenSettings, onStart, 
   const [showAch, setShowAch] = useState(false);
   const [showDaily, setShowDaily] = useState(false);
   const [showRank, setShowRank] = useState(false);
-  const rankMax = Math.min(MAX_RANK, stats.rankUnlocked ?? 0);
+  // starší vítězné výpravy (před zavedením hodností) odemykají aspoň Poručíka
+  const rankMax = Math.min(MAX_RANK, Math.max(stats.rankUnlocked ?? 0, stats.hallOfFame.some((h) => h.wins >= WIN_GOAL && !h.daily) ? 1 : 0));
   const [rank, setRank] = useState(() => Math.min(rankMax, Number(localStorage.getItem('eos-rank') ?? 0) || 0));
   useEffect(() => {
     try {
