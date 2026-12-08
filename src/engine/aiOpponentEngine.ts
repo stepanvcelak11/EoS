@@ -2,7 +2,7 @@
 import { AI_ARCHETYPES, BOSS_NAMES } from '../data/aiArchetypes';
 import { BUILDING_MAP } from '../data/buildings';
 import { CONSUMABLE_MAP } from '../data/consumables';
-import { HERO_MAP } from '../data/nations';
+import { HERO_MAP, NATIONS } from '../data/nations';
 import { createBaseNodes, defaultLaneForNode } from '../data/slots';
 import type {
   AIArchetype,
@@ -90,6 +90,7 @@ export function buildAIOpponent(state: RunState, rng: Rng): OpponentState {
   const arche = boss ? rng.pick(AI_ARCHETYPES.filter((a) => ['imperial_guard', 'mage_echo', 'pyro_legion', 'storm_cavalry'].includes(a.id))) : rng.pick(AI_ARCHETYPES);
   const day = state.day;
   const age = aiAgeForDay(day);
+  const nationId = rng.chance(0.45) ? rng.pick(NATIONS).id : arche.nationId;
   const nodes = createBaseNodes();
   const unlockedCount = 4 + age + Math.min(2, Math.floor(day / 8));
   const unlocked = nodes.filter((n) => n.unlockOrder <= 6).sort((a, b) => a.unlockOrder - b.unlockOrder).slice(0, unlockedCount);
@@ -144,7 +145,7 @@ export function buildAIOpponent(state: RunState, rng: Rng): OpponentState {
     const empty = unlocked.filter((n) => !buildingAt(buildings, n.id));
     const wantFuse = existing.length > 0 && (empty.length === 0 || rng.chance(0.5));
     if (wantFuse) {
-      buildings = recomputeAll(buildings, nodes, arche.nationId);
+      buildings = recomputeAll(buildings, nodes, nationId);
       const target = existing.sort((a, b) => b.tier - a.tier)[0];
       const fused = fuseBuilding(buildings.find((b) => b.instanceId === target.instanceId)!, def.cost);
       buildings = buildings.map((b) => (b.instanceId === target.instanceId ? fused : b));
@@ -173,7 +174,7 @@ export function buildAIOpponent(state: RunState, rng: Rng): OpponentState {
     });
     budget -= def.cost;
   }
-  buildings = recomputeAll(buildings, nodes, arche.nationId);
+  buildings = recomputeAll(buildings, nodes, nationId);
 
   // spotřební předměty
   let cb = consumableBudget;
@@ -194,7 +195,7 @@ export function buildAIOpponent(state: RunState, rng: Rng): OpponentState {
     if (c.effect.kind === 'TIER_UP') updated = fuseBuilding(t, c.cost);
     else if (c.effect.kind === 'SEAL') updated = sealPositional(t);
     else updated = { ...t, permanentModifiers: [...t.permanentModifiers, cloneModifier({ ...c.effect.modifier, id: aiUid('m'), isPermanent: true })] };
-    buildings = recomputeAll(buildings.map((b) => (b.instanceId === t.instanceId ? updated : b)), nodes, arche.nationId);
+    buildings = recomputeAll(buildings.map((b) => (b.instanceId === t.instanceId ? updated : b)), nodes, nationId);
     cb -= c.cost;
   }
 
@@ -215,14 +216,14 @@ export function buildAIOpponent(state: RunState, rng: Rng): OpponentState {
       ]
     : [];
 
-  const totalPower = computeTotalPower(buildings, arche.nationId, perks);
+  const totalPower = computeTotalPower(buildings, nationId, perks);
   const bossIdx = Math.floor((state.trophies + 1) / 10) - 2;
   return {
     name: boss ? `Boss: ${BOSS_NAMES[Math.max(0, bossIdx) % BOSS_NAMES.length]}` : arche.name,
     archetypeId: arche.id,
     isGhost: false,
     isBoss: boss,
-    nationId: arche.nationId,
+    nationId: nationId,
     heroId,
     nodes,
     buildings,

@@ -29,6 +29,7 @@ export default function StartScreen({ savedRun, stats, ghostCount, muted, onTogg
   const [showHof, setShowHof] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
   const [confirmNew, setConfirmNew] = useState(false);
+  const [diffFilter, setDiffFilter] = useState<0 | 1 | 2 | 3>(0);
 
   const favorite = Object.entries(stats.nationPlays).sort((a, b) => b[1] - a[1])[0];
 
@@ -88,9 +89,18 @@ export default function StartScreen({ savedRun, stats, ghostCount, muted, onTogg
         )}
 
         <section>
-          <h2 className="title-font mb-2 text-xl font-bold text-amber-100">1. Zvolte národ</h2>
-          <div className="grid gap-3 md:grid-cols-3">
-            {NATIONS.map((n) => (
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <h2 className="title-font text-xl font-bold text-amber-100">1. Zvolte národ ({NATIONS.length})</h2>
+            <div className="flex gap-1">
+              {(['Vše', 'Snadné', 'Střední', 'Těžké'] as const).map((l, i) => (
+                <button key={l} className={diffFilter === i ? 'btn-gold px-2 py-0.5 text-sm' : 'btn-stone px-2 py-0.5 text-sm'} onClick={() => setDiffFilter(i as 0 | 1 | 2 | 3)}>
+                  {l}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {NATIONS.filter((n) => diffFilter === 0 || n.difficulty === diffFilter).map((n) => (
               <button
                 key={n.id}
                 onClick={() => {
@@ -121,7 +131,7 @@ export default function StartScreen({ savedRun, stats, ghostCount, muted, onTogg
 
         <section>
           <h2 className="title-font mb-2 text-xl font-bold text-amber-100">2. Zvolte počátečního hrdinu</h2>
-          <div className="grid gap-3 md:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {HEROES.map((h) => (
               <button
                 key={h.id}

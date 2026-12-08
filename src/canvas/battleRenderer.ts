@@ -10,6 +10,7 @@ export class BattleRenderer {
   cam = new Camera(WORLD_W, WORLD_H, 0.9, 3);
   private ctx: Ctx;
   private dpr = 1;
+  private autoZoomed = false;
   private detach: () => void;
   private resizeObs: ResizeObserver;
   private colors: [string, string];
@@ -33,7 +34,13 @@ export class BattleRenderer {
     this.dpr = Math.min(2.5, window.devicePixelRatio || 1);
     this.canvas.width = Math.max(1, Math.round(r.width * this.dpr));
     this.canvas.height = Math.max(1, Math.round(r.height * this.dpr));
+    const firstFit = !this.autoZoomed && r.width > 0 && r.height > 0;
+    if (firstFit) this.autoZoomed = true;
     this.cam.fit(r.width, r.height, 1);
+    if (firstFit && r.height > r.width * 0.7) {
+      this.cam.zoom = Math.min(1.25, Math.max(1, (r.height / WORLD_H / this.cam.base) * 0.8));
+      this.cam.clamp();
+    }
   }
 
   render(b: Battle, realTime: number): void {

@@ -7,11 +7,21 @@ export const INK = '#292524';
 export const GOLD = '#d97706';
 
 export function shade(hex: string, amt: number): string {
-  const h = hex.replace('#', '');
-  const n = parseInt(h.length === 3 ? h.split('').map((c) => c + c).join('') : h, 16);
-  let r = (n >> 16) & 255;
-  let g = (n >> 8) & 255;
-  let b = n & 255;
+  let r: number;
+  let g: number;
+  let b: number;
+  const m = /^rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(hex);
+  if (m) {
+    r = +m[1];
+    g = +m[2];
+    b = +m[3];
+  } else {
+    const h = hex.replace('#', '');
+    const n = parseInt(h.length === 3 ? h.split('').map((c) => c + c).join('') : h, 16);
+    r = (n >> 16) & 255;
+    g = (n >> 8) & 255;
+    b = n & 255;
+  }
   if (amt >= 0) {
     r = Math.round(r + (255 - r) * amt);
     g = Math.round(g + (255 - g) * amt);

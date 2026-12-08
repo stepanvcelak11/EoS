@@ -370,15 +370,15 @@ export default function ShopScreen({ run, muted, onToggleMute, onRunChange, onSt
             })}
           </div>
         )}
-        <div className="flex items-stretch gap-2">
-          <div className="grid min-w-0 flex-1 grid-cols-5 gap-1.5">
+        <div className="flex flex-col items-stretch gap-1.5 sm:flex-row sm:gap-2">
+          <div className="flex min-w-0 flex-1 gap-1.5 overflow-x-auto pb-0.5 scrollbar-thin sm:grid sm:grid-cols-5 sm:overflow-visible">
             {run.shop.map((c) => {
               const a: Armed = { source: 'SHOP', uid: c.uid, kind: c.kind, defId: c.defId, price: c.price, tier: 1 };
               const affordable = run.gold >= c.price;
               return (
                 <div
                   key={c.uid}
-                  className={`h-[104px] min-w-0 touch-none sm:h-[118px] ${c.sold ? 'pointer-events-none' : 'cursor-grab'}`}
+                  className={`h-[100px] w-[92px] shrink-0 touch-none sm:h-[118px] sm:w-auto sm:min-w-0 ${c.sold ? 'pointer-events-none' : 'cursor-grab'}`}
                   onPointerDown={(e) => !c.sold && startCardDrag(e, a)}
                 >
                   <CardFace kind={c.kind} defId={c.defId} price={c.price} sold={c.sold} disabled={!affordable} selected={armed?.uid === c.uid} />
@@ -386,9 +386,9 @@ export default function ShopScreen({ run, muted, onToggleMute, onRunChange, onSt
               );
             })}
           </div>
-          <div className="flex w-[104px] shrink-0 flex-col gap-1 sm:w-[132px]">
+          <div className="flex shrink-0 flex-row gap-1 sm:w-[132px] sm:flex-col">
             <button
-              className="btn-stone flex-1 px-1 py-1 text-xs sm:text-sm"
+              className="btn-stone flex-1 px-1 py-1.5 text-xs sm:text-sm"
               disabled={!freeReroll && run.gold < REROLL_COST}
               onClick={() => {
                 sound.play('reroll');
@@ -401,11 +401,11 @@ export default function ShopScreen({ run, muted, onToggleMute, onRunChange, onSt
             >
               <RefreshCw size={14} /> Přehodit {freeReroll ? `(zdarma ×${run.freeRerollsLeft})` : `(${REROLL_COST}🪙)`}
             </button>
-            <button className="btn-stone flex-1 px-1 py-1 text-xs sm:text-sm" disabled={run.age >= 4 || run.gold < XP_COST} onClick={() => handle(buyXp(run))}>
+            <button className="btn-stone flex-1 px-1 py-1.5 text-xs sm:text-sm" disabled={run.age >= 4 || run.gold < XP_COST} onClick={() => handle(buyXp(run))}>
               <Sparkles size={14} /> {run.age >= 4 ? 'Max. věk' : `+4 XP (${XP_COST}🪙)`}
             </button>
             <button
-              className="btn-gold flex-[1.4] px-1 py-1 text-sm sm:text-base"
+              className="btn-gold flex-[1.4] px-1 py-1.5 text-sm sm:text-base"
               onClick={() => {
                 sound.play('click');
                 onStartBattle();

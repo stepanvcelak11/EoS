@@ -33,6 +33,7 @@ export class KingdomRenderer {
   private ctx: Ctx;
   private raf = 0;
   private dpr = 1;
+  private autoZoomed = false;
   private view: KingdomView | null = null;
   private detach: () => void;
   private drag: { instanceId: string; x: number; y: number; active: boolean } | null = null;
@@ -99,7 +100,14 @@ export class KingdomRenderer {
     this.dpr = Math.min(2.5, window.devicePixelRatio || 1);
     this.canvas.width = Math.max(1, Math.round(r.width * this.dpr));
     this.canvas.height = Math.max(1, Math.round(r.height * this.dpr));
+    const firstFit = !this.autoZoomed && r.width > 0 && r.height > 0;
+    if (firstFit) this.autoZoomed = true;
     this.cam.fit(r.width, r.height);
+    // na výšku mapu přiblížíme, aby lépe vyplnila obrazovku (lze posouvat)
+    if (firstFit && r.height > r.width * 0.75) {
+      this.cam.zoom = Math.min(1.3, Math.max(1, r.height / KINGDOM_WORLD_H / this.cam.base));
+      this.cam.clamp();
+    }
   }
 
   /** Najde uzel podle souřadnic plátna (CSS px) */
@@ -481,11 +489,11 @@ export class KingdomRenderer {
     const def = BUILDING_MAP[b.buildingId];
     const hero = HERO_BY_BUILDING[def.id];
     const bob = b.instanceId === v.selectedInstanceId ? Math.sin(t * 5) * 1.5 : 0;
-    drawBuilding(ctx, def, x, y + bob, 1.15 * s, v.nationColor, t, hero?.color);
-    drawStars(ctx, x, y - 58 * s, b.tier, t, 13);
+    drawBuilding(ctx, def, x, y + bob, 1.45 * s, v.nationColor, t, hero?.color);
+    drawStars(ctx, x, y - 70 * s, b.tier, t, 15);
     // odznak pruhu
     if (def.unit || def.structure) {
-      const lx = x + 26 * s;
+      const lx = x + 32 * s;
       const ly = y - 4;
       ctx.beginPath();
       ctx.arc(lx, ly, 8, 0, Math.PI * 2);
@@ -503,7 +511,7 @@ export class KingdomRenderer {
     // trvalé modifikátory – zlatá tečka
     if (b.permanentModifiers.length > 0) {
       ctx.beginPath();
-      ctx.arc(x - 26 * s, y - 4, 7, 0, Math.PI * 2);
+      ctx.arc(x - 32 * s, y - 4, 7, 0, Math.PI * 2);
       ctx.fillStyle = '#f59e0b';
       ctx.fill();
       ctx.strokeStyle = INK;
@@ -513,7 +521,7 @@ export class KingdomRenderer {
       ctx.font = 'bold 9px Georgia, serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(String(b.permanentModifiers.length), x - 26 * s, y - 3.5);
+      ctx.fillText(String(b.permanentModifiers.length), x - 32 * s, y - 3.5);
     }
   }
 }
