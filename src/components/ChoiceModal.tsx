@@ -15,7 +15,12 @@ export default function ChoiceModal({ run, onChoose, onCancel }: { run: RunState
   const pc = run.pendingChoice;
   if (!pc) return null;
   const vis = pc.kind === 'ENCOUNTER' && pc.visitor ? VISITOR_MAP[pc.visitor] : undefined;
-  const t = vis ? { title: `Návštěva: ${vis.name}`, sub: `${vis.text} Vyberte jednu ze dvou možností.` } : TITLES[pc.kind];
+  const bless = pc.kind === 'PERK' && pc.options.every((o) => PERK_MAP[o]?.blessing);
+  const t = vis
+    ? { title: `Návštěva: ${vis.name}`, sub: `${vis.text} Vyberte jednu z možností.` }
+    : bless
+      ? { title: 'Královské požehnání', sub: 'Vyberte jedno trvalé požehnání na zbytek výpravy.' }
+      : TITLES[pc.kind];
   return (
     <div className="fixed inset-0 safe-fixed z-50 flex items-center justify-center bg-black/75 p-3">
       <div className="parchment anim-in max-h-full w-full max-w-3xl overflow-y-auto rounded-xl p-4">
@@ -70,7 +75,7 @@ function ChestPicker({ options, onChoose }: { options: string[]; onChoose: (id: 
   const def = ITEM_MAP[pick];
   return (
     <div>
-      <div className="grid grid-cols-3 gap-2">
+      <div className={`grid gap-2 ${options.length > 3 ? 'grid-cols-4' : 'grid-cols-3'}`}>
         {options.map((id) => {
           const d = ITEM_MAP[id];
           const on = id === pick;

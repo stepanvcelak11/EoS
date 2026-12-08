@@ -1,7 +1,7 @@
 // Průběh výpravy: zlato, úrovně, obchod se zamykáním, batoh, pevnost, slučování 3 kopií, volby a výsledky bojů
 import { COMMON_ITEMS, GOLD_UNITS, ITEMS, ITEM_MAP, ITEM_NATION, NATION_SETS, POTIONS, RARITY_COST, copiesOf, defAtStar, growsWithBattles, itemCostRes, starMult } from '../data/items';
 import { NATION_MAP } from '../data/nations';
-import { CHOICE_MAP, ENCOUNTERS, ENCOUNTER_DAYS, PERKS, PERK_MAP, SHIPMENTS, VISITORS } from '../data/choices';
+import { BLESSINGS, CHOICE_MAP, ENCOUNTERS, ENCOUNTER_DAYS, PERKS, PERK_MAP, SHIPMENTS, VISITORS } from '../data/choices';
 import type { Cost, Resource, EncounterEffect, FortSlot, ItemDef, OwnedItem, Rarity, RunState, ShopOffer, SideSetup, SlotType, Star } from '../types/game';
 import { Rng, uid } from '../utils/rng';
 import { DAILY_MODS, combineMods, rankMods, type RunMods } from '../data/modes';
@@ -893,7 +893,8 @@ export function openChest(state: RunState, loc: Loc): ActionResult {
   const rng = rngFor(state, 900 + hashUid(it.uid));
   const pool = ITEMS.filter((i) => i.rarity === r && itemAllowed(state, i));
   const opts: string[] = [];
-  while (opts.length < 3 && pool.length) {
+  const nOpts = state.perks.some((p) => PERK_MAP[p]?.chest4) ? 4 : 3;
+  while (opts.length < nOpts && pool.length) {
     const d = rng.weighted(pool, (x) => biasWeight(state, x));
     opts.push(d.id);
     pool.splice(pool.indexOf(d), 1);
@@ -1016,6 +1017,15 @@ function applyEffects(state: RunState, effects: EncounterEffect[], rng: Rng): st
         msgs.push(`Do batohu: ${got.join(', ')}.`);
         break;
       }
+      case 'BLESSING': {
+        const owned = new Set(state.perks);
+        const pool = rng.shuffle(BLESSINGS.filter((b) => !owned.has(b.id)).map((b) => b.id));
+        if (pool.length) {
+          state.pendingChoice = { kind: 'PERK', options: pool.slice(0, 2) };
+          msgs.push('Vyberte si požehnání.');
+        }
+        break;
+      }
       case 'DAILY': {
         const d = { xp: 0, rerolls: 0, gold: 0, ...(state.perDay ?? {}) };
         d.xp += ef.xp ?? 0;
@@ -1100,8 +1110,10 @@ export function chooseOption(state: RunState, optionId: string): ActionResult {
       if (def) giveItem(next, newOwned(def.id, 1));
     }
     if (p.shopBonus) next.shop = rollShop(next, rngFor(next, 3));
+    if (p.grantLucky) next.luckyRerolls = (next.luckyRerolls ?? 0) + p.grantLucky;
+    if (p.grantSlots) for (let i = 0; i < p.grantSlots.n; i++) applyEffects(next, [{ kind: 'ADD_SLOT_TYPE', slotType: p.grantSlots.type }], rng);
     applyLevel(next);
-    msg = `Výsada: ${p.name}.`;
+    msg = `${p.blessing ? 'Požehnání' : 'Výsada'}: ${p.name}.`;
   } else {
     const c = CHOICE_MAP[optionId];
     msg = `${c.name}: ${applyEffects(next, c.effects, rng).join(' ')}`;
@@ -1127,7 +1139,12 @@ export function rollVisitor(state: RunState): { visitor?: string; options: strin
   const rng = rngFor(state, 778);
   const w = (id: string) => CHOICE_MAP[id].weight ?? 1;
   const v = rng.weighted(vis, (x) => Math.min(w(x.options[0]), w(x.options[1])));
-  return { visitor: v.id, options: [...v.options] };
+  const options: string[] = [...v.options];
+  if (state.perks.some((p) => PERK_MAP[p]?.extraVisitorOption)) {
+    const extra = encounterPool(state).filter((e) => !options.includes(e.id));
+    if (extra.length) options.push(rng.weighted(extra, (x) => x.weight ?? 1).id);
+  }
+  return { visitor: v.id, options };
 }
 
 function encounterPool(state: RunState) {
@@ -1178,6 +1195,11 @@ export function beginDay(state: RunState): RunState {
   const carried = next.perDay?.rerolls ? Math.max(0, state.freeRerollsLeft - perkSum(next, 'freeRerollsPerDay') - runMods(next).dailyRerolls) : 0;
   next.freeRerollsLeft = perkSum(next, 'freeRerollsPerDay') + runMods(next).dailyRerolls + (next.perDay?.rerolls ?? 0) + carried;
   next.gold += next.perDay?.gold ?? 0;
+  for (const pid of next.perks) {
+    const pk = PERK_MAP[pid];
+    if (pk?.dailyMaxHp) next.bonusMaxHp += pk.dailyMaxHp;
+    if (pk?.voucherEvery && next.day % pk.voucherEvery === 0) next.stash[firstFreeStash(next)] = newOwned('voucher', 1);
+  }
   {
     const rng = rngFor(next, 1);
     const lucky = maybeLucky({ ...next, shop: state.shop }, rng, luckOf(next));

@@ -188,6 +188,16 @@ export interface PerkDef {
   freeRerollsPerDay?: number;
   luck?: number;
   mergeOnce?: boolean; // od 7. dne se jednou sloučí dva předměty ★★ na ★★★
+  /** požehnání: jen od návštěvníka (ne na začátku výpravy) */
+  blessing?: boolean;
+  critPct?: number; // +krit. všem poškozujícím předmětům
+  multiPct?: number; // +opakovaný výstřel předmětům s časovačem
+  chest4?: boolean; // truhly nabízejí 4 předměty
+  extraVisitorOption?: boolean; // návštěvníci nabízejí 3 možnosti
+  dailyMaxHp?: number; // +max. životy každý den
+  voucherEvery?: number; // kupecká směnka každých N dní
+  grantLucky?: number; // zaručená šťastná přehození při získání
+  grantSlots?: { type: SlotType; n: number }; // přestavba pozic při získání
   dmgFlat?: number; // +poškození všem poškozujícím předmětům
   startRegen?: number;
   startShield?: number;
@@ -218,6 +228,8 @@ export type EncounterEffect =
   | { kind: 'POTION'; potionId: string; count: number }
   /** trvalý bonus na začátku každého dne */
   | { kind: 'DAILY'; xp?: number; rerolls?: number; gold?: number }
+  /** nabídne výběr ze dvou náhodných požehnání */
+  | { kind: 'BLESSING' }
   /** trvalé vylepšení předmětů v pevnosti (jako lektvar); one = jen jeden náhodný vhodný předmět */
   | { kind: 'BUFF'; need: 'DMG' | 'SHIELD' | 'HEAL' | 'ANY'; mods: { dmg?: number; crit?: number; shield?: number; heal?: number; cd?: number }; one?: boolean };
 

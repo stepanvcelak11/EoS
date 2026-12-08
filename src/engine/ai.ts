@@ -25,6 +25,9 @@ import {
   sellItem,
   unlockedSlots,
   wouldFuse,
+  potionNeedsTarget,
+  usePotion,
+  buyWithVoucher,
 } from './run';
 import { fortPower } from './stats';
 
@@ -33,6 +36,13 @@ const STAR_VAL = [0, 1, 2.6, 6];
 
 function isEconOnly(def: ItemDef): boolean {
   return !def.cooldown && def.passives.every((p) => p.k === 'DAY_GOLD' || p.k === 'DAY_XP' || p.k === 'GATHER' || p.k === 'VILLAGERS' || p.k === 'LUCK');
+}
+
+/** Kolik zlata si AI nechá do boje (předměty se štítem podle nevyužitého zlata) */
+function goldReserve(state: RunState): number {
+  const un = unlockedSlots(state);
+  const per = state.slots.slice(0, un).reduce((a, s) => a + (s.item ? (ITEM_MAP[s.item.itemId].passives.find((p) => p.k === 'SHIELD_PER_GOLD')?.v ?? 0) : 0), 0);
+  return per >= 3 ? Math.min(25, 4 + state.day * 2) : 0;
 }
 
 function itemValue(def: ItemDef, star: number, arche: AIArchetype): number {
@@ -52,7 +62,7 @@ function chooseBest(state: RunState): string {
       s = itemValueRaw(def) + [...state.slots.map((x) => x.item), ...state.stash].filter((x) => x?.itemId === id && x.star === 1).length * 2;
     } else if (pc.kind === 'PERK') {
       const p = PERK_MAP[id];
-      s = (p.startGold ?? 0) * 0.4 + (p.maxHpFlat ?? 0) * 0.05 + (p.dmgFlat ?? 0) * 2 + (p.startShield ?? 0) * 0.1 + (p.freeItemRarity ? 3 : 0) + 1;
+      s = (p.startGold ?? 0) * 0.4 + (p.maxHpFlat ?? 0) * 0.05 + (p.dmgFlat ?? 0) * 2 + (p.startShield ?? 0) * 0.1 + (p.freeItemRarity ? 3 : 0) + (p.critPct ?? 0) * 40 + (p.multiPct ?? 0) * 40 + (p.dailyMaxHp ?? 0) * 0.1 + (p.voucherEvery ? 5 : 0) + (p.grantSlots ? 4 : 0) + (p.luck ?? 0) * 0.2 + 1;
     } else {
       const c = CHOICE_MAP[id];
       for (const ef of c.effects) {
@@ -136,7 +146,65 @@ function arrange(state: RunState, arche: AIArchetype): RunState {
     }
     if (!improved) break;
   }
+  // výměny pevnost ↔ batoh: předmět, který v boji nic nepřinese (např. štít ze zlata bez zlata), jde do batohu
+  for (let pass = 0; pass < 2; pass++) {
+    let improved = false;
+    for (let a = 0; a < un; a++) {
+      for (let b = 0; b < next.stash.length; b++) {
+        const it = next.stash[b];
+        if (!it || ITEM_MAP[it.itemId].chest || ITEM_MAP[it.itemId].potion || isEconOnly(ITEM_MAP[it.itemId])) continue;
+        const s2 = next.slots.map((s) => ({ ...s }));
+        const out = s2[a].item;
+        s2[a].item = it;
+        const p = fortPower({ slots: s2, unlocked: un, nationId: next.nationId, perks: next.perks, gold: next.gold });
+        if (p > best + 0.01) {
+          const st2 = [...next.stash];
+          st2[b] = out;
+          best = p;
+          next = { ...next, slots: s2, stash: st2 };
+          improved = true;
+        }
+      }
+    }
+    if (!improved) break;
+  }
   return next;
+}
+
+/** AI použije lektvary z batohu – každý na předmět, kterému nejvíc pomůže */
+function usePotions(state: RunState): RunState {
+  for (let guard = 0; guard < 30; guard++) {
+    const pi = state.stash.findIndex((x) => x && ITEM_MAP[x.itemId].potion && ITEM_MAP[x.itemId].potion!.kind !== 'VOUCHER');
+    if (pi < 0) break;
+    const from = { area: 'stash' as const, idx: pi };
+    const pd = ITEM_MAP[state.stash[pi]!.itemId];
+    if (!potionNeedsTarget(pd)) {
+      state = usePotion(state, from).state;
+      continue;
+    }
+    const un = unlockedSlots(state);
+    let bestS: RunState | null = null;
+    let bp = -Infinity;
+    for (let i = 0; i < un; i++) {
+      if (!state.slots[i].item) continue;
+      const r = usePotion(state, from, { area: 'fort', idx: i });
+      if (!r.ok) continue;
+      const p = fortPower({ slots: r.state.slots, unlocked: un, nationId: r.state.nationId, perks: r.state.perks, gold: r.state.gold });
+      if (p > bp) {
+        bp = p;
+        bestS = r.state;
+      }
+    }
+    if (bestS) state = bestS;
+    else state = sellItem(state, from).state;
+  }
+  // směnka: vyměnit za nejcennější nabídku
+  const vi = state.stash.findIndex((x) => x && ITEM_MAP[x.itemId].potion?.kind === 'VOUCHER');
+  if (vi >= 0) {
+    const o = [...state.shop].filter((x) => !x.sold && !ITEM_MAP[x.itemId].potion).sort((a, b) => b.price - a.price)[0];
+    if (o) state = buyWithVoucher(state, o.uid).state;
+  }
+  return state;
 }
 
 /** Rozdělení osadníků podle stylu armády a zásob */
@@ -174,6 +242,7 @@ function shopTurn(state: RunState, arche: AIArchetype, rng: Rng): RunState {
     let bestScore = 0;
     for (const o of state.shop) {
       if (o.sold || !payPlan(state, offerCost(o))) continue;
+      if (state.gold - (offerCost(o).GOLD ?? 0) < goldReserve(state)) continue;
       const def = ITEM_MAP[o.itemId];
       if (def.potion) continue;
       if (isEconOnly(def) && (state.day > 8 || rng.next() > arche.econ || [...state.slots.map((x) => x.item), ...state.stash].filter((x) => x && isEconOnly(ITEM_MAP[x.itemId])).length >= 4)) continue;
@@ -198,6 +267,8 @@ function shopTurn(state: RunState, arche: AIArchetype, rng: Rng): RunState {
     break;
   }
   state = resolveChoices(state);
+  state = arrange(state, arche);
+  state = usePotions(state);
   state = arrange(state, arche);
   // uvolnit batoh: prodat nejslabší přebytečné předměty
   let free = state.stash.filter((x) => !x).length;

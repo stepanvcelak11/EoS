@@ -336,6 +336,8 @@ export function computeItem(ctx: FortContext, idx: number): EffItem | null {
     if (pk.burnPct) burn *= 1 + pk.burnPct;
     if (pk.poisonPct) poison *= 1 + pk.poisonPct;
     if (pk.cdPct && def.cooldown) cdPct += pk.cdPct;
+    if (pk.critPct && dmg > 0) crit += pk.critPct;
+    if (pk.multiPct && def.cooldown) multi += pk.multiPct;
   }
 
   // jednota národa: více předmětů stejného národa v pevnosti se navzájem posiluje

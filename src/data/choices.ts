@@ -18,9 +18,21 @@ export const PERKS: PerkDef[] = [
   { id: 'curare', name: 'Kurare', art: 'arrows', description: 'Jed +30 %.', poisonPct: 0.3 },
   { id: 'clover', name: 'Čtyřlístek', art: 'clover', description: '+10 % štěstí: častější šťastné nabídky v obchodě (kopie, vzácnější zboží, předměty vašeho národa).', luck: 10 },
   { id: 'merge', name: 'Mistr slučování', art: 'anvil', description: 'Od 7. dne: jakmile máte dva stejné předměty ★★, jednou se sloučí rovnou na ★★★.', mergeOnce: true },
+  { id: 'gathering', name: 'Hostinec u cesty', art: 'villager', description: 'Návštěvníci nabízejí 3 možnosti místo 2. +4 zlaté na začátku.', extraVisitorOption: true, startGold: 4 },
+  { id: 'treasure', name: 'Pokladník', art: 'chest', description: 'Truhly nabízejí 4 předměty místo 3 a +4 zlaté na začátku.', startGold: 4, chest4: true },
+  { id: 'edge', name: 'Broušená ocel', art: 'vial_yellow', description: 'Všechny poškozující předměty +8 % kritického zásahu.', critPct: 0.08 },
   { id: 'drill', name: 'Pruský dril', art: 'whistle', description: 'Všechny předměty o 6 % rychlejší.', cdPct: 0.06 },
 ];
-export const PERK_MAP: Record<string, PerkDef> = Object.fromEntries(PERKS.map((p) => [p.id, p]));
+/** Požehnání – vybírají se od návštěvníka Královský dvůr (1 ze 2) */
+export const BLESSINGS: PerkDef[] = [
+  { id: 'b_luck', blessing: true, name: 'Požehnání štěstěny', art: 'clover', description: '+10 % štěstí a 3 zaručená šťastná přehození.', luck: 10, grantLucky: 3 },
+  { id: 'b_vital', blessing: true, name: 'Požehnání hradeb', art: 'wall', description: '+100 max. životů hned a +40 každý další den.', maxHpFlat: 100, dailyMaxHp: 40 },
+  { id: 'b_sharp', blessing: true, name: 'Požehnání ostří', art: 'vial_yellow', description: 'Všechny poškozující předměty +15 % kritického zásahu.', critPct: 0.15 },
+  { id: 'b_crown', blessing: true, name: 'Královská přízeň', art: 'voucher', description: 'Každý 2. den kupecká směnka (výměna za libovolné zboží na trhu).', voucherEvery: 2 },
+  { id: 'b_echo', blessing: true, name: 'Požehnání ozvěny', art: 'bell', description: 'Předměty s časovačem +12 % šance na opakovaný výstřel.', multiPct: 0.12 },
+  { id: 'b_merchant', blessing: true, name: 'Kupecké požehnání', art: 'bank', description: '2 obyčejné pozice se změní na Pokladnice (předměty na nich každý den zdražují) a +6 zl.', grantSlots: { type: 'TREASURY', n: 2 }, startGold: 6 },
+];
+export const PERK_MAP: Record<string, PerkDef> = Object.fromEntries([...PERKS, ...BLESSINGS].map((p) => [p.id, p]));
 
 export const ENCOUNTERS: ChoiceDef[] = [
   { id: 'e_gold', name: 'Ztracená truhla', art: 'chest', description: 'Průzkumníci našli truhlu se 12 zlatými.', effects: [{ kind: 'GOLD', amount: 12 }] },
@@ -58,6 +70,8 @@ export const ENCOUNTERS: ChoiceDef[] = [
   { id: 'e_roads', name: 'Obchodní stezky', art: 'wagon', description: '+1 přehození zdarma každý den – nevyužitá se sčítají.', effects: [{ kind: 'DAILY', rerolls: 1 }, { kind: 'REROLL', amount: 1 }] },
   { id: 'e_tithe', name: 'Desátky', art: 'coins_sword', description: 'Každý den +2 zlaté navíc.', minLevel: 3, effects: [{ kind: 'DAILY', gold: 2 }] },
   { id: 'e_voucher', name: 'Kupecká směnka', art: 'voucher', description: 'Směnka do batohu: vyměníte ji za libovolné zboží na trhu, i diamantové.', minLevel: 4, effects: [{ kind: 'POTION', potionId: 'voucher', count: 1 }] },
+  { id: 'e_blessing', name: 'Prosba o požehnání', art: 'crown', description: 'Zaplaťte 12 zlatých a vyberte si 1 ze 2 trvalých požehnání.', minLevel: 4, effects: [{ kind: 'GOLD', amount: -12 }, { kind: 'BLESSING' }] },
+  { id: 'e_tribute', name: 'Poklona koruně', art: 'chest', description: 'Zlatá truhla do batohu (prodáte, nebo otevřete).', minLevel: 4, effects: [{ kind: 'FREE_ITEM', rarity: 'GOLD', star: 1 }, { kind: 'GOLD', amount: 4 }] },
   { id: 'e_trade', name: 'Obchodní cesta', art: 'trading_post', description: '+6 zlatých a +4 zkušenosti.', effects: [{ kind: 'GOLD', amount: 6 }, { kind: 'XP', amount: 4 }] },
   // ---------------- Riskantní obchody (něco za něco) ----------------
   { id: 'e_dice', name: 'Kostky v krčmě', art: 'coin', description: 'Výhra 16 zlatých, ale kocovina stojí 1 srdce.', minLevel: 2, effects: [{ kind: 'GOLD', amount: 16 }, { kind: 'LIFE', amount: -1 }] },
@@ -118,6 +132,7 @@ export const VISITORS: VisitorDef[] = [
   { id: 'v_apothecary', name: 'Lékárnice', art: 'vial_green', text: 'Lahvičky hned, nebo kupecká směnka?', options: ['e_apothecary', 'e_voucher'] },
   { id: 'v_merchant', name: 'Kupec', art: 'trading_post', text: 'Obchod teď, nebo stálý příjem?', options: ['e_trade', 'e_tithe'] },
   { id: 'v_cardreader', name: 'Pouťová kartářka', art: 'clover', text: 'Štěstí, nebo přesný čas?', options: ['e_cardreader', 'e_drillmaster'] },
+  { id: 'v_court', name: 'Královský dvůr', art: 'crown', text: 'Panovník přijímá prosebníky – za dar uděluje požehnání.', options: ['e_blessing', 'e_tribute'] },
   { id: 'v_monarch', name: 'Panovník', art: 'crown_brew', text: 'Vzácný dar, nebo krvavá smlouva.', options: ['e_wish', 'e_pact'] },
 ];
 export const VISITOR_MAP: Record<string, VisitorDef> = Object.fromEntries(VISITORS.map((v) => [v.id, v]));
