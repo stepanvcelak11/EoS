@@ -108,7 +108,7 @@ export function computeItem(ctx: FortContext, idx: number): EffItem | null {
   const grow = actionVal(def, 'GROW') * F;
   const growAdj = actionVal(def, 'GROW_ADJ') * F;
   const cleanse = actionVal(def, 'CLEANSE') * F;
-  const bash = actionVal(def, 'BASH') * P;
+  const bash = actionVal(def, 'BASH') * bashMult(star) * (1 + vetPct);
   const trig = def.actions.find((a) => a.k === 'TRIGGER_ADJ');
   let crit = 0;
   let multi = 0;
@@ -329,4 +329,9 @@ export function fortPower(ctx: FortContext): number {
 
 export function hasDamage(def: ItemDef): boolean {
   return has(def, 'DMG') || has(def, 'BASH');
+}
+
+/** Protiútok roste s hvězdou rychleji než procentní bonusy */
+export function bashMult(star: number): number {
+  return star === 1 ? 1 : star === 2 ? 1.75 : 2.5;
 }

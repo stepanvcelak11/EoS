@@ -623,13 +623,15 @@ function giveItem(state: RunState, item: OwnedItem): boolean {
   return false;
 }
 
+const sgn = (n: number) => (n >= 0 ? `+${n}` : `−${-n}`);
+
 function applyEffects(state: RunState, effects: EncounterEffect[], rng: Rng): string[] {
   const msgs: string[] = [];
   for (const ef of effects) {
     switch (ef.kind) {
       case 'GOLD':
-        state.gold += ef.amount;
-        msgs.push(`+${ef.amount} zl.`);
+        state.gold = Math.max(0, state.gold + ef.amount);
+        msgs.push(`${sgn(ef.amount)} zl.`);
         break;
       case 'XP':
         state.xp += ef.amount;
@@ -637,8 +639,8 @@ function applyEffects(state: RunState, effects: EncounterEffect[], rng: Rng): st
         msgs.push(`+${ef.amount} zkušeností.`);
         break;
       case 'LIFE':
-        state.lives += ef.amount;
-        msgs.push(`+${ef.amount} srdce.`);
+        state.lives = Math.max(1, state.lives + ef.amount);
+        msgs.push(`${sgn(ef.amount)} srdce.`);
         break;
       case 'MAXHP':
         state.bonusMaxHp += ef.amount;
@@ -649,12 +651,12 @@ function applyEffects(state: RunState, effects: EncounterEffect[], rng: Rng): st
         msgs.push(`+${ef.amount} místo v batohu.`);
         break;
       case 'RES':
-        state.res = { ...state.res, [ef.res]: state.res[ef.res as 'FOOD'] + ef.amount };
-        msgs.push(`+${ef.amount} ${RES_LABEL[ef.res].toLowerCase()}.`);
+        state.res = { ...state.res, [ef.res]: Math.max(0, state.res[ef.res as 'FOOD'] + ef.amount) };
+        msgs.push(`${sgn(ef.amount)} ${RES_LABEL[ef.res].toLowerCase()}.`);
         break;
       case 'VILLAGER':
-        state.villagers = Math.min(MAX_VILLAGERS, state.villagers + ef.amount);
-        msgs.push(`+${ef.amount} osadníci.`);
+        state.villagers = Math.max(1, Math.min(MAX_VILLAGERS, state.villagers + ef.amount));
+        msgs.push(`${sgn(ef.amount)} osadníci.`);
         break;
       case 'PERK':
         if (!state.perks.includes(ef.perkId)) state.perks.push(ef.perkId);
@@ -745,7 +747,15 @@ export function isEncounterDay(state: RunState): boolean {
 export function rollEncounter(state: RunState): string[] {
   const rng = rngFor(state, 777);
   const pool = ENCOUNTERS.filter((e) => (e.minLevel ?? 1) <= state.level).filter((e) => {
-    for (const ef of e.effects) if (ef.kind === 'ADD_SLOT_TYPE' && !state.slots.some((s) => s.type === 'NORMAL')) return false;
+    for (const ef of e.effects) {
+      if (ef.kind === 'ADD_SLOT_TYPE' && !state.slots.some((s) => s.type === 'NORMAL')) return false;
+      // obchody „něco za něco“ jen když si je hráč může dovolit
+      if (ef.kind === 'GOLD' && ef.amount < 0 && state.gold < -ef.amount) return false;
+      if (ef.kind === 'RES' && ef.amount < 0 && state.res[ef.res as 'FOOD'] < -ef.amount) return false;
+      if (ef.kind === 'LIFE' && ef.amount < 0 && state.lives <= -ef.amount + 2) return false;
+      if (ef.kind === 'VILLAGER' && ef.amount < 0 && state.villagers <= -ef.amount + 2) return false;
+      if (ef.kind === 'UPGRADE_RANDOM' && !state.slots.some((s) => s.item && s.item.star < 3)) return false;
+    }
     return true;
   });
   const out: string[] = [];

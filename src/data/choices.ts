@@ -43,6 +43,13 @@ export const ENCOUNTERS: ChoiceDef[] = [
   { id: 'e_hunt', name: 'Stádo bizonů', art: 'food', description: 'Lovci se vrátili s úlovkem: +30 jídla.', effects: [{ kind: 'RES', res: 'FOOD', amount: 30 }] },
   { id: 'e_refugees', name: 'Uprchlíci', art: 'villager', description: 'Do osady přišli 2 noví osadníci.', effects: [{ kind: 'VILLAGER', amount: 2 }] },
   { id: 'e_trade', name: 'Obchodní cesta', art: 'trading_post', description: '+6 zlatých a +4 zkušenosti.', effects: [{ kind: 'GOLD', amount: 6 }, { kind: 'XP', amount: 4 }] },
+  // ---------------- Riskantní obchody (něco za něco) ----------------
+  { id: 'e_dice', name: 'Kostky v krčmě', art: 'coin', description: 'Výhra 16 zlatých, ale kocovina stojí 1 srdce.', minLevel: 2, effects: [{ kind: 'GOLD', amount: 16 }, { kind: 'LIFE', amount: -1 }] },
+  { id: 'e_smith', name: 'Potulný kovář', art: 'hammer', description: 'Za 20 dřeva a 12 kamene vylepší náhodný předmět v pevnosti o hvězdu.', minLevel: 3, effects: [{ kind: 'RES', res: 'WOOD', amount: -20 }, { kind: 'RES', res: 'STONE', amount: -12 }, { kind: 'UPGRADE_RANDOM' }] },
+  { id: 'e_feast', name: 'Hostina vítězů', art: 'food', description: 'Vojsko hoduje: −30 jídla, +12 zkušeností.', effects: [{ kind: 'RES', res: 'FOOD', amount: -30 }, { kind: 'XP', amount: 12 }] },
+  { id: 'e_corvee', name: 'Robota na hradbách', art: 'wall', description: '2 osadníci odejdou stavět: +140 max. životů natrvalo.', minLevel: 3, effects: [{ kind: 'VILLAGER', amount: -2 }, { kind: 'MAXHP', amount: 140 }] },
+  { id: 'e_pact', name: 'Krvavý pakt', art: 'mask', description: 'Zaplaťte 2 srdcemi za náhodný diamantový předmět.', minLevel: 6, effects: [{ kind: 'LIFE', amount: -2 }, { kind: 'FREE_ITEM', rarity: 'DIAMOND', star: 1 }] },
+  { id: 'e_ransom', name: 'Zajatý důstojník', art: 'crown', description: 'Výkupné 10 zlatých za zlatý předmět do batohu.', minLevel: 4, effects: [{ kind: 'GOLD', amount: -10 }, { kind: 'FREE_ITEM', rarity: 'GOLD', star: 1 }] },
 ];
 
 export const SHIPMENTS: ChoiceDef[] = [

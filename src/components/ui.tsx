@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { artUrl } from '../canvas/art';
 import { ITEM_MAP, RARITY_COLOR, RARITY_DARK, RARITY_LABEL, SLOT_INFO, TAG_COLOR, TAG_LABEL, starMult } from '../data/items';
 import type { EffItem } from '../engine/stats';
+import { bashMult } from '../engine/stats';
 import type { ItemDef, OwnedItem, SlotType, Star, Tag } from '../types/game';
 
 // ---------------------------------------------------------------------------
@@ -255,7 +256,7 @@ export function describeLines(def: ItemDef, star: Star, eff?: EffItem | null): {
         out.push({ icon: 'grow', text: `Každý výstřel: sousedé +${fmt(a.v * F)} poškození` });
         break;
       case 'BASH':
-        out.push({ icon: 'dmg', text: `Poškození ${fmt(a.v * P)} % vašeho aktuálního štítu` });
+        out.push({ icon: 'dmg', text: `Poškození ${fmt(a.v * bashMult(star))} % vašeho aktuálního štítu` });
         break;
       case 'CLEANSE':
         out.push({ icon: 'cleanse', text: `Odstraní ${fmt(a.v * F)} Hoření a Jedu z vaší pevnosti` });

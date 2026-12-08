@@ -57,8 +57,8 @@ const RAW_ITEMS: ItemDef[] = [
   I({ id: 'hussar', name: 'Husar', rarity: 'SILVER', tags: ['CAVALRY'], cooldown: 2, actions: [{ k: 'DMG', v: 7 }, { k: 'GROW', v: 1 }], passives: [], art: 'saber', flavor: 'S každým výpadem odvážnější.' }),
   I({ id: 'lancer', name: 'Kopiník', rarity: 'SILVER', tags: ['CAVALRY'], cooldown: 3.5, actions: [{ k: 'DMG', v: 22 }], passives: [], art: 'lance', flavor: 'Náraz, který rozbije šik.' }),
   I({ id: 'cuirassier', name: 'Kyrysník', rarity: 'GOLD', tags: ['CAVALRY', 'FORT'], cooldown: 3, actions: [{ k: 'DMG', v: 24 }, { k: 'SHIELD', v: 10 }], passives: [], art: 'cuirass', flavor: 'Ocelový pancíř a těžký kord.' }),
-  I({ id: 'cossack', name: 'Kozák', rarity: 'GOLD', tags: ['CAVALRY'], cooldown: 1.5, actions: [{ k: 'DMG', v: 8 }, { k: 'GROW', v: 1 }], passives: [{ k: 'MULTI', v: 25 }], art: 'papakha', flavor: 'Nájezd za nájezdem.' }),
-  I({ id: 'cavalry_horn', name: 'Jezdecká polnice', rarity: 'SILVER', tags: ['CAVALRY'], cooldown: 6, actions: [{ k: 'HASTE_ADJ', v: 2 }], passives: [{ k: 'ADJ_TAG_DMG', v: 5, tag: 'CAVALRY' }], art: 'horn', flavor: 'Signál k útoku.' }),
+  I({ id: 'cossack', name: 'Kozák', rarity: 'GOLD', tags: ['CAVALRY'], cooldown: 1.8, actions: [{ k: 'DMG', v: 8 }, { k: 'GROW', v: 1 }], passives: [{ k: 'MULTI', v: 25 }], art: 'papakha', flavor: 'Nájezd za nájezdem.' }),
+  I({ id: 'cavalry_horn', name: 'Jezdecká polnice', rarity: 'SILVER', tags: ['CAVALRY'], cooldown: 6, actions: [{ k: 'HASTE_ADJ', v: 2 }], passives: [{ k: 'ADJ_TAG_DMG', v: 4, tag: 'CAVALRY' }], art: 'horn', flavor: 'Signál k útoku.' }),
   I({ id: 'winged_hussar', name: 'Okřídlený husar', rarity: 'DIAMOND', tags: ['CAVALRY'], cooldown: 2.5, actions: [{ k: 'DMG', v: 26 }, { k: 'GROW', v: 3 }], passives: [], art: 'wings', flavor: 'Šum křídel ohlašuje zkázu.' }),
 
   // ---------------- Dělostřelectvo ----------------
@@ -91,10 +91,10 @@ const RAW_ITEMS: ItemDef[] = [
 
   // ---------------- Loďstvo ----------------
   I({ id: 'caravel', name: 'Karavela', rarity: 'BRONZE', tags: ['NAVAL'], cooldown: 3, actions: [{ k: 'DMG', v: 7 }, { k: 'HEAL', v: 3 }], passives: [], art: 'caravel', flavor: 'Malá loď, velké objevy.' }),
-  I({ id: 'frigate', name: 'Fregata', rarity: 'SILVER', tags: ['NAVAL'], cooldown: 3.5, actions: [{ k: 'DMG', v: 18 }], passives: [], art: 'frigate', flavor: 'Třicet děl na každém boku.' }),
+  I({ id: 'frigate', name: 'Fregata', rarity: 'SILVER', tags: ['NAVAL'], cooldown: 3.5, actions: [{ k: 'DMG', v: 20 }], passives: [], art: 'frigate', flavor: 'Třicet děl na každém boku.' }),
   I({ id: 'fire_ship', name: 'Zápalná loď', rarity: 'SILVER', tags: ['NAVAL'], cooldown: 5, actions: [{ k: 'BURN', v: 9 }], passives: [], art: 'fireship', flavor: 'Hořící vrak plující do přístavu.' }),
   I({ id: 'harbor', name: 'Přístav', rarity: 'SILVER', tags: ['NAVAL', 'TRADE'], actions: [], passives: [{ k: 'ADJ_TAG_CD', v: 20, tag: 'NAVAL' }, { k: 'DAY_GOLD', v: 1 }], art: 'anchor', flavor: 'Zásoby, opravy a clo.' }),
-  I({ id: 'galleon', name: 'Galeona', rarity: 'GOLD', tags: ['NAVAL'], cooldown: 5, actions: [{ k: 'DMG', v: 30 }, { k: 'SHIELD', v: 15 }], passives: [], art: 'galleon', flavor: 'Plovoucí pevnost plná stříbra.' }),
+  I({ id: 'galleon', name: 'Galeona', rarity: 'GOLD', tags: ['NAVAL'], cooldown: 4.5, actions: [{ k: 'DMG', v: 30 }, { k: 'SHIELD', v: 15 }], passives: [], art: 'galleon', flavor: 'Plovoucí pevnost plná stříbra.' }),
   I({ id: 'ship_of_line', name: 'Řadová loď', rarity: 'DIAMOND', tags: ['NAVAL'], cooldown: 6, actions: [{ k: 'DMG', v: 70 }], passives: [{ k: 'MULTI', v: 20 }], art: 'man_o_war', flavor: 'Tři paluby děl.' }),
 
   // ---------------- Domorodí spojenci ----------------
@@ -123,6 +123,9 @@ const RAW_ITEMS: ItemDef[] = [
   I({ id: 'powder_magazine', name: 'Prachový sklad', rarity: 'GOLD', tags: ['ARTILLERY'], actions: [], passives: [{ k: 'ADJ_DMG', v: 10 }], art: 'barrels', flavor: 'Zásoby na celé tažení.' }),
   I({ id: 'church_bell', name: 'Kostelní zvon', rarity: 'GOLD', tags: [], cooldown: 6, actions: [{ k: 'TRIGGER_ADJ', v: 1 }], passives: [], art: 'bell', flavor: 'Na poplach!' }),
   I({ id: 'home_city_banner', name: 'Korouhev metropole', rarity: 'DIAMOND', tags: [], actions: [], passives: [{ k: 'GLOBAL_DMG_PCT', v: 12 }, { k: 'MAXHP', v: 100 }], art: 'crown', flavor: 'Celá říše stojí za vámi.' }),
+  // ---------------- Flotila (synergie lodí) ----------------
+  I({ id: 'bomb_ketch', name: 'Bombardovací keč', rarity: 'SILVER', tags: ['NAVAL', 'ARTILLERY'], cooldown: 4.5, actions: [{ k: 'DMG', v: 14 }, { k: 'BURN', v: 3 }], passives: [], art: 'mortar', flavor: 'Moždíř na palubě malé lodi.' }),
+  I({ id: 'admiral', name: 'Admirál', rarity: 'GOLD', tags: ['NAVAL'], cooldown: 6, actions: [{ k: 'TRIGGER_ADJ', v: 1, tag: 'NAVAL' }], passives: [{ k: 'ADJ_TAG_DMG', v: 8, tag: 'NAVAL' }], art: 'spyglass', flavor: 'Signální vlajky: celá flotila, pal!' }),
   // ---------------- Protiútok (poškození podle štítu) ----------------
   I({ id: 'spiked_palisade', name: 'Ostnatá palisáda', rarity: 'BRONZE', tags: ['FORT'], cooldown: 3, actions: [{ k: 'SHIELD', v: 8 }, { k: 'BASH', v: 15 }], passives: [], art: 'palisade', flavor: 'Kdo se opře, ten krvácí.' }),
   I({ id: 'sally_port', name: 'Výpadová brána', rarity: 'SILVER', tags: ['FORT', 'INFANTRY'], cooldown: 3.5, actions: [{ k: 'SHIELD', v: 10 }, { k: 'BASH', v: 30 }], passives: [], art: 'fort', flavor: 'Brána se otevře jen na okamžik – a z ní vyrazí šik.' }),
@@ -132,7 +135,7 @@ const RAW_ITEMS: ItemDef[] = [
   I({ id: 'recruit', name: 'Rekrut', rarity: 'BRONZE', tags: ['INFANTRY'], cooldown: 3, actions: [{ k: 'DMG', v: 5 }], passives: [{ k: 'VETERAN', v: 12 }], art: 'tricorn', flavor: 'Dnes zelenáč, zítra legenda.' }),
   I({ id: 'frontier_fort', name: 'Pohraniční srub', rarity: 'BRONZE', tags: ['FORT'], cooldown: 5, actions: [{ k: 'SHIELD', v: 15 }], passives: [{ k: 'VETERAN', v: 12 }], art: 'palisade', flavor: 'Každá zima přidá další kládu.' }),
   I({ id: 'veteran_company', name: 'Veteránská rota', rarity: 'SILVER', tags: ['INFANTRY'], cooldown: 3.5, actions: [{ k: 'DMG', v: 11 }], passives: [{ k: 'VETERAN', v: 11 }], art: 'bearskin', flavor: 'Jizvy jsou jejich medaile.' }),
-  I({ id: 'sacred_grove', name: 'Posvátný háj', rarity: 'SILVER', tags: ['MYSTIC'], cooldown: 5, actions: [{ k: 'POISON', v: 3 }, { k: 'REGEN', v: 1 }], passives: [{ k: 'VETERAN', v: 12 }], art: 'herbs', flavor: 'Stromy pamatují každou bitvu.' }),
+  I({ id: 'sacred_grove', name: 'Posvátný háj', rarity: 'SILVER', tags: ['MYSTIC'], cooldown: 5.5, actions: [{ k: 'POISON', v: 3 }, { k: 'REGEN', v: 1 }], passives: [{ k: 'VETERAN', v: 12 }], art: 'herbs', flavor: 'Stromy pamatují každou bitvu.' }),
   I({ id: 'old_guard', name: 'Stará garda', rarity: 'GOLD', tags: ['INFANTRY'], cooldown: 4, actions: [{ k: 'DMG', v: 26 }], passives: [{ k: 'VETERAN', v: 10 }, { k: 'CRIT', v: 10 }], art: 'swords', flavor: 'Garda umírá, ale nevzdává se.' }),
   I({ id: 'privateer', name: 'Korzár', rarity: 'GOLD', tags: ['NAVAL', 'TRADE'], cooldown: 4.5, actions: [{ k: 'DMG', v: 22 }], passives: [{ k: 'VETERAN', v: 9 }, { k: 'DAY_GOLD', v: 1 }], art: 'anchor', flavor: 'Kořist roste s každou plavbou.' }),
   I({ id: 'legend_general', name: 'Legendární generál', rarity: 'DIAMOND', tags: ['INFANTRY', 'CAVALRY'], cooldown: 4, actions: [{ k: 'DMG', v: 42 }, { k: 'GROW', v: 2 }], passives: [{ k: 'VETERAN', v: 10 }, { k: 'ADJ_DMG', v: 6 }], art: 'crown', flavor: 'Jeho jméno vyhrává bitvy dřív, než začnou.' }),

@@ -124,7 +124,7 @@ function brickTex(c: Ctx, x0: number, y0: number, x1: number, y1: number, col: s
 }
 
 /** Pevnost z boku, otočená doprava (nepřítel se zrcadlí) */
-function drawSideFort(c: Ctx, color: string, t: number, hpFrac: number, dead: number, age: number): void {
+export function drawSideFort(c: Ctx, color: string, t: number, hpFrac: number, dead: number, age: number): void {
   // věk 0 = dřevěná pevnost, 1 = kamenný hrad, 2 = císařská citadela
   const wood = age === 0;
   const stone = wood ? '#a87a4f' : age === 2 ? '#ece5d4' : '#d8cfbd';
