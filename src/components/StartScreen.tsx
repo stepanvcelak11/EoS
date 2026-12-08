@@ -32,6 +32,12 @@ export default function StartScreen({ savedRun, stats, onOpenSettings, onStart, 
       /* ignore */
     }
   }, [nationId, pool]);
+  const records: Record<string, { best: number; won: boolean }> = {};
+  for (const h of stats.hallOfFame) {
+    const r = (records[h.nationId] ??= { best: 0, won: false });
+    r.best = Math.max(r.best, h.wins);
+    if (h.wins >= WIN_GOAL) r.won = true;
+  }
   const inPool = (id: string) => id === nationId || pool.includes(id);
   const poolCount = new Set([nationId, ...pool.filter((x) => NATION_MAP[x])]).size;
   const missing = Math.max(0, MIN_POOL - poolCount);
@@ -98,6 +104,15 @@ export default function StartScreen({ savedRun, stats, onOpenSettings, onStart, 
             <Art k="crown" size={short ? 16 : 20} />
           </span>
         )}
+        {records[n.id]?.best > 0 && (
+          <span
+            className="absolute bottom-0.5 right-0.5 flex items-center gap-px rounded px-0.5 text-[9px] font-bold leading-3"
+            style={{ background: records[n.id].won ? '#fbbf24' : 'rgba(28,25,23,0.15)', border: '1px solid rgba(28,25,23,0.6)' }}
+            title={records[n.id].won ? 'Výprava dokončena' : `Rekord: ${records[n.id].best} vítězství`}
+          >
+            {records[n.id].won ? <Art k="trophy" size={13} /> : records[n.id].best}
+          </span>
+        )}
         <Art k={`flag:${n.flag}`} size={short ? 28 : 40} />
         <span className={`text-center font-bold leading-tight ${short ? 'text-[10px]' : 'text-xs'}`}>{n.name}</span>
         <span className="text-[10px] font-bold leading-none" style={{ color: DIFF_COL[n.difficulty] }}>
@@ -146,7 +161,14 @@ export default function StartScreen({ savedRun, stats, onOpenSettings, onStart, 
           <section className="parchment flex min-h-0 min-w-0 flex-1 flex-col rounded-xl p-2" style={{ background: 'linear-gradient(135deg, rgba(244,234,208,0.95), rgba(226,204,154,0.95))' }}>
             <div className="mb-1.5 flex items-center justify-between gap-2">
               <div className="min-w-0 leading-tight">
-                <h2 className={`title-font font-bold ${short ? 'text-base' : 'text-xl'}`}>Národy výpravy</h2>
+                <h2 className={`title-font flex items-center gap-2 font-bold ${short ? 'text-base' : 'text-xl'}`}>
+                  Národy výpravy
+                  {Object.values(records).some((r) => r.won) && (
+                    <span className="flex items-center gap-0.5 rounded bg-amber-400/80 px-1 font-sans text-[10px] leading-4 text-stone-900" title="Národy, se kterými jste dosáhli 10 vítězství">
+                      <Art k="trophy" size={12} /> {Object.values(records).filter((r) => r.won).length}/{NATIONS.length}
+                    </span>
+                  )}
+                </h2>
                 <div className={`font-bold ${short ? 'text-[10px]' : 'text-xs'} ${missing ? 'text-red-800' : 'text-green-800'}`}>
                   Vybráno {poolCount} z min. {MIN_POOL} · jejich předměty budou v obchodě
                 </div>
@@ -236,6 +258,12 @@ export default function StartScreen({ savedRun, stats, onOpenSettings, onStart, 
                   ))}
                 </ul>
                 <p className={`mt-1 italic text-stone-600 ${short ? 'text-[10px]' : 'text-xs'}`}>{nation.difficultyNote}</p>
+                {(stats.nationPlays[nation.id] ?? 0) > 0 && (
+                  <div className={`mt-1 flex items-center gap-1 font-bold text-stone-700 ${short ? 'text-[10px]' : 'text-xs'}`}>
+                    <Art k="trophy" size={14} /> Rekord: {records[nation.id]?.best ?? 0} vítězství · výprav: {stats.nationPlays[nation.id]}
+                    {records[nation.id]?.won && <span className="rounded bg-amber-400 px-1 text-stone-900">Dobyto</span>}
+                  </div>
+                )}
                 <div className={`mt-1.5 font-bold text-stone-800 ${short ? 'text-[10px]' : 'text-xs'}`}>Předměty národa</div>
                 <div className="mt-0.5 grid grid-cols-8 gap-0.5">
                   {(NATION_SETS[nation.id] ?? []).map((id) => (
