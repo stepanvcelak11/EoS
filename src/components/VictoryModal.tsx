@@ -23,7 +23,7 @@ export default function VictoryModal({ run, kind, onEnd, onEndless }: Props) {
   const nation = NATION_MAP[run.nationId];
   const losses = run.history.filter((h) => !h.won).length;
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center overflow-hidden bg-black/80 p-3">
+    <div className="fixed inset-0 safe-fixed z-50 flex items-center justify-center overflow-hidden bg-black/80 p-3">
       {celebrate &&
         Array.from({ length: 40 }).map((_, i) => (
           <span

@@ -8,7 +8,8 @@ import { sound, type SfxName } from '../engine/soundEngine';
 import { FORT_COLS } from '../engine/stats';
 import type { RunState } from '../types/game';
 import { hashString } from '../utils/rng';
-import { Art, ItemTile, UiIcon } from './ui';
+import { Art, ItemDetail, ItemTile, Modal, UiIcon } from './ui';
+import type { LiveItem } from '../engine/combat';
 
 interface Props {
   run: RunState;
@@ -24,6 +25,7 @@ export default function BattleScreen({ run, onFinish }: Props) {
   const [paused, setPaused] = useState(false);
   const [, setTick] = useState(0);
   const [done, setDone] = useState(false);
+  const [info, setInfo] = useState<LiveItem | null>(null);
   const speedRef = useRef(speed);
   const pausedRef = useRef(paused);
   speedRef.current = speed;
@@ -82,7 +84,7 @@ export default function BattleScreen({ run, onFinish }: Props) {
         cv.height = Math.max(1, Math.round(r.height * dpr));
       }
       const f = battleFocus();
-      const scale = Math.min(r.width / f.w, r.height / f.h);
+      const scale = Math.min(r.width / f.w, r.height / f.h, 1.25 * Math.max(1, r.width / 420));
       const ox = (r.width - f.w * scale) / 2 - f.x * scale;
       const oy = (r.height - f.h * scale) / 2 - f.y * scale;
       ctx.setTransform(dpr * scale, 0, 0, dpr * scale, dpr * ox, dpr * oy);
@@ -136,7 +138,7 @@ export default function BattleScreen({ run, onFinish }: Props) {
       {/* scéna */}
       <div className="relative min-h-0 flex-1">
         <canvas ref={canvasRef} className="absolute inset-0 h-full w-full" />
-        <div className="absolute right-2 top-2 flex gap-1">
+        <div className="absolute bottom-2 right-2 z-10 flex gap-1">
           {[1, 2, 4].map((s) => (
             <button key={s} className={`rounded-md px-2 py-1 text-xs font-bold ${speed === s ? 'bg-amber-400 text-stone-900' : 'bg-stone-900/70 text-amber-50'}`} style={{ border: '2px solid #1c1917' }} onClick={() => setSpeed(s)}>
               {s}×
@@ -156,18 +158,25 @@ export default function BattleScreen({ run, onFinish }: Props) {
             <UiIcon name="skip" size={16} />
           </button>
         </div>
-        {opp.isGhost && <div className="absolute left-2 top-2 rounded bg-violet-900/80 px-2 py-0.5 text-[10px] font-bold text-violet-100">Duch jiné výpravy</div>}
-        {opp.isBoss && <div className="absolute left-2 top-2 rounded bg-red-900/80 px-2 py-0.5 text-xs font-bold text-amber-100">BOSS</div>}
+        <BattleLog combat={combat} />
+        {opp.isGhost && <div className="absolute bottom-2 left-2 rounded bg-violet-900/80 px-2 py-0.5 text-[10px] font-bold text-violet-100">Duch jiné výpravy</div>}
+        {opp.isBoss && <div className="absolute bottom-2 left-2 rounded bg-red-900/80 px-2 py-0.5 text-xs font-bold text-amber-100">BOSS</div>}
       </div>
 
       {/* desky předmětů */}
       <div className="parchment-dark grid grid-cols-2 gap-2 px-2 py-2">
-        <Board side={me} unlocked={me.setup.unlocked} label="Vaše pevnost" />
-        <Board side={foe} unlocked={foe.setup.unlocked} label="Nepřítel" />
+        <Board side={me} unlocked={me.setup.unlocked} label="Vaše pevnost" onInfo={(it) => { setInfo(it); setPaused(true); }} />
+        <Board side={foe} unlocked={foe.setup.unlocked} label="Nepřítel" onInfo={(it) => { setInfo(it); setPaused(true); }} />
+        <div className="col-span-2 text-center text-[10px] text-amber-100/60">Klepněte na předmět pro podrobnosti</div>
       </div>
+      {info && (
+        <Modal onClose={() => { setInfo(null); setPaused(false); }}>
+          <ItemDetail def={info.eff.def} star={info.eff.item.star} eff={info.eff} footer={<div className="mt-2 text-xs text-stone-600">V tomto boji: {Math.round(info.dealt)} poškození, {info.fires}× výstřel.</div>} />
+        </Modal>
+      )}
 
       {done && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3">
+        <div className="fixed inset-0 safe-fixed z-50 flex items-center justify-center bg-black/70 p-3">
           <div className="parchment anim-in w-full max-w-md rounded-xl p-4 text-center">
             <div className="flex justify-center">
               <Art k={won ? 'trophy' : draw ? 'shield' : 'heart'} size={64} />
@@ -241,7 +250,7 @@ function StatusPip({ icon, v }: { icon: string; v: number }) {
   );
 }
 
-function Board({ side, unlocked, label }: { side: SideState; unlocked: number; label: string }) {
+function Board({ side, unlocked, label, onInfo }: { side: SideState; unlocked: number; label: string; onInfo: (it: LiveItem) => void }) {
   const tile = Math.max(30, Math.min(48, Math.floor((window.innerWidth / 2 - 30) / 4)));
   return (
     <div className="min-w-0">
@@ -256,7 +265,7 @@ function Board({ side, unlocked, label }: { side: SideState; unlocked: number; l
               if (!it) return <div key={col} style={{ width: tile, height: tile, border: '1px dashed rgba(255,240,210,0.15)' }} className="rounded" />;
               const frac = it.eff.cooldown ? Math.min(1, it.timer / it.eff.cooldown) : undefined;
               return (
-                <div key={col} style={{ transform: it.flash > 0 ? `scale(${1 + it.flash * 0.12})` : undefined }}>
+                <div key={col} onClick={() => onInfo(it)} style={{ cursor: 'pointer', transform: it.flash > 0 ? `scale(${1 + it.flash * 0.12})` : undefined }}>
                   <ItemTile item={it.eff.item} size={tile} cooldownFrac={frac} />
                 </div>
               );
@@ -264,6 +273,31 @@ function Board({ side, unlocked, label }: { side: SideState; unlocked: number; l
           </div>
         ))}
       </div>
+    </div>
+  );
+}
+
+function BattleLog({ combat }: { combat: Combat }) {
+  const evs = combat.events.filter((e) => e.dmg > 0 || e.kinds.includes('SHIELD') || e.kinds.includes('HEAL')).slice(-3);
+  return (
+    <div className="pointer-events-none absolute left-1 right-1 top-1 flex flex-col gap-0.5">
+      {evs.map((e, i) => {
+        const def = ITEM_MAP[e.itemId];
+        const enemy = e.side === 1;
+        const what = e.dmg > 0 ? `${Math.round(e.dmg)} poškození${e.crit ? ' (kritický!)' : ''}` : e.kinds.includes('SHIELD') ? 'štít' : 'léčení';
+        return (
+          <div
+            key={`${e.t}_${e.idx}_${e.side}_${i}`}
+            className="flex w-fit max-w-[75%] items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-bold sm:text-[11px]"
+            style={{ background: enemy ? 'rgba(127,29,29,0.82)' : 'rgba(20,83,45,0.82)', color: '#fff7ed', opacity: 0.6 + (i / 3) * 0.4 }}
+          >
+            <Art k={def.art} size={16} />
+            <span className="truncate">
+              {enemy ? 'Nepřítel' : 'Vy'} · {def.name}: {what}
+            </span>
+          </div>
+        );
+      })}
     </div>
   );
 }

@@ -83,7 +83,7 @@ export function TagChip({ tag }: { tag: Tag }) {
 
 export function Modal({ children, onClose, wide = false, title }: { children: ReactNode; onClose?: () => void; wide?: boolean; title?: string }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3" onPointerDown={(e) => e.target === e.currentTarget && onClose?.()}>
+    <div className="fixed inset-0 safe-fixed z-50 flex items-center justify-center bg-black/70 p-3" onPointerDown={(e) => e.target === e.currentTarget && onClose?.()}>
       <div className={`parchment anim-in relative max-h-[92vh] w-full overflow-y-auto rounded-xl p-4 scrollbar-thin ${wide ? 'max-w-4xl' : 'max-w-lg'}`}>
         {title && <h2 className="title-font mb-3 pr-8 text-2xl font-bold text-stone-900">{title}</h2>}
         {onClose && (

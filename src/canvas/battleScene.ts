@@ -1,11 +1,11 @@
 // Izometrická nízkopolygonová krajina se dvěma pevnostmi: projektily, jízda, štíty, oheň, jed
 import { ITEM_MAP } from '../data/items';
-import type { Combat, CombatEvent } from '../engine/combat';
+import type { Combat, CombatEvent, LiveItem } from '../engine/combat';
 import { Rng } from '../utils/rng';
 import { artCanvas, shade, type Ctx } from './art';
 
 const TW = 64;
-const TH = 32;
+const TH = 24; // nižší úhel kamery – pohled více ze strany
 const EH = 9; // výška jednoho výškového stupně
 const GW = 16;
 const GH = 11;
@@ -365,10 +365,10 @@ export function emplacement(side: 0 | 1, idx: number): { x: number; y: number } 
 export function battleFocus(): { x: number; y: number; w: number; h: number } {
   const a = fortCenter(0);
   const b = fortCenter(1);
-  const x0 = Math.min(a.x, b.x) - 95;
-  const x1 = Math.max(a.x, b.x) + 95;
-  const y0 = Math.min(a.y, b.y) - 75;
-  const y1 = Math.max(a.y, b.y) + 70;
+  const x0 = Math.min(a.x, b.x) - 115;
+  const x1 = Math.max(a.x, b.x) + 115;
+  const y0 = Math.min(a.y, b.y) - 112;
+  const y1 = Math.max(a.y, b.y) + 85;
   return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
 }
 
@@ -397,6 +397,16 @@ interface Fx {
   arc?: number;
 }
 
+type FieldKind = 'INF' | 'CAV' | 'ART' | 'SHIP';
+function fieldKind(it: LiveItem): FieldKind | null {
+  const t = it.eff.def.tags;
+  if (t.includes('NAVAL') && it.eff.def.cooldown) return 'SHIP';
+  if (t.includes('ARTILLERY') && it.eff.def.cooldown && !t.includes('FORT')) return 'ART';
+  if (t.includes('CAVALRY')) return 'CAV';
+  if ((t.includes('INFANTRY') || t.includes('MYSTIC')) && it.eff.def.cooldown) return 'INF';
+  return null;
+}
+
 export class BattleScene {
   private terrain: HTMLCanvasElement | null = null;
   private terrainScale = 0;
@@ -406,6 +416,8 @@ export class BattleScene {
   private seenTicks = 0;
   private now = 0;
   private emplacementFlash = new Map<string, number>();
+  private unitPos = new Map<string, { x: number; y: number; kind: FieldKind | null; n: number }>();
+  private layoutDone = false;
   private water: Tile[];
 
   constructor(
@@ -449,10 +461,120 @@ export class BattleScene {
     }
   }
 
+  /** Rozestavení jednotek na bojišti (pěchota, jízda, děla, lodě) – zbytek zůstává na hradbách */
+  private layoutUnits(cb: Combat): void {
+    if (this.layoutDone) return;
+    this.layoutDone = true;
+    for (const side of [0, 1] as const) {
+      const me = fortCenter(side);
+      const foe = fortCenter((1 - side) as 0 | 1);
+      const dx = foe.x - me.x;
+      const dy = foe.y - me.y;
+      const len = Math.hypot(dx, dy) || 1;
+      const ux = dx / len;
+      const uy = dy / len;
+      const px = -uy;
+      const py = ux;
+      const counts: Record<FieldKind, number> = { INF: 0, CAV: 0, ART: 0, SHIP: 0 };
+      const items = [...cb.sides[side].items].sort((a, b) => a.eff.idx - b.eff.idx);
+      for (const it of items) {
+        const kind = fieldKind(it);
+        if (!kind) {
+          const p = emplacement(side, it.eff.idx);
+          this.unitPos.set(`${side}_${it.eff.idx}`, { ...p, kind: null, n: 1 });
+          continue;
+        }
+        const i = counts[kind]++;
+        const lane = (i % 2 === 0 ? 1 : -1) * Math.ceil(i / 2) * (kind === 'SHIP' ? 56 : kind === 'INF' ? 52 : 44) + (kind === 'CAV' ? 22 : kind === 'ART' ? -24 : 0);
+        const dist = { INF: 0.3, CAV: 0.22, ART: 0.16, SHIP: 0.4 }[kind] * len + (kind === 'INF' ? Math.floor(i / 4) * 14 : 0);
+        const n = kind === 'INF' ? 3 : kind === 'CAV' ? 2 : 1;
+        this.unitPos.set(`${side}_${it.eff.idx}`, { x: me.x + ux * dist + px * lane, y: me.y + 26 + uy * dist + py * lane * 0.5, kind, n });
+      }
+    }
+  }
+
+  private posOf(side: 0 | 1, idx: number): { x: number; y: number } {
+    return this.unitPos.get(`${side}_${idx}`) ?? emplacement(side, idx);
+  }
+
+  private drawField(c: Ctx, cb: Combat): void {
+    const list: { side: 0 | 1; it: LiveItem; p: { x: number; y: number; kind: FieldKind | null; n: number } }[] = [];
+    for (const side of [0, 1] as const)
+      for (const it of cb.sides[side].items) {
+        const p = this.unitPos.get(`${side}_${it.eff.idx}`);
+        if (p && p.kind) list.push({ side, it, p });
+      }
+    list.sort((a, b) => a.p.y - b.p.y);
+    for (const { side, it, p } of list) {
+      const fl = this.emplacementFlash.get(`${side}_${it.eff.idx}`);
+      const k = fl !== undefined ? Math.max(0, 1 - (this.now - fl) / 0.35) : 0;
+      const dead = cb.sides[side].hp <= 0;
+      const img = artCanvas(it.eff.def.art, 64);
+      const size = p.kind === 'SHIP' ? 46 : p.kind === 'ART' ? 38 : 30;
+      for (let j = 0; j < p.n; j++) {
+        const ox = (j - (p.n - 1) / 2) * 15;
+        const oy = (j % 2) * 6 - 3;
+        const x = p.x + ox;
+        const y = p.y + oy - (dead ? 0 : k * 4 * ((j + 1) % 2));
+        c.fillStyle = 'rgba(0,0,0,0.28)';
+        c.beginPath();
+        c.ellipse(x, y + size * 0.42, size * 0.3, size * 0.1, 0, 0, Math.PI * 2);
+        c.fill();
+        c.save();
+        if (dead) c.globalAlpha = 0.35;
+        c.translate(x, 0);
+        if (side === 1) c.scale(-1, 1);
+        c.drawImage(img, -size / 2, y - size / 2, size, size);
+        c.restore();
+      }
+      // praporek strany
+      c.fillStyle = this.colors[side];
+      c.fillRect(p.x - 1, p.y - size * 0.95, 2, 12);
+      poly(c, [p.x + 1, p.y - size * 0.95, p.x + 11, p.y - size * 0.95 + 3, p.x + 1, p.y - size * 0.95 + 7], this.colors[side]);
+      if (it.eff.cooldown) {
+        const frac = Math.min(1, it.timer / it.eff.cooldown);
+        const by = p.y + size * 0.55;
+        c.fillStyle = 'rgba(20,15,10,0.75)';
+        c.fillRect(p.x - 14, by, 28, 4);
+        c.fillStyle = side === 0 ? '#ffd43b' : '#ff8a8a';
+        c.fillRect(p.x - 13.5, by + 0.5, 27 * frac, 3);
+      }
+    }
+  }
+
+  private drawHpBars(c: Ctx, cb: Combat): void {
+    // na výšku jsou životy v horní liště – v krajině by překážely
+    if (LAYOUT === 'portrait') return;
+    for (const side of [0, 1] as const) {
+      const s = cb.sides[side];
+      const fc = fortCenter(side);
+      const w = 104;
+      const x = fc.x - w / 2;
+      const portrait = Math.abs(fortCenter(0).y - fortCenter(1).y) > 100;
+      const y = portrait && fc.y > fortCenter((1 - side) as 0 | 1).y ? fc.y + 62 : fc.y - 92;
+      const frac = Math.max(0, s.hp / s.maxHp);
+      c.fillStyle = 'rgba(20,15,10,0.85)';
+      c.fillRect(x - 2, y - 2, w + 4, 13);
+      c.fillStyle = '#3f3a36';
+      c.fillRect(x, y, w, 9);
+      c.fillStyle = side === 0 ? '#4ade80' : '#f87171';
+      c.fillRect(x, y, w * frac, 9);
+      if (s.shield > 0) {
+        c.fillStyle = 'rgba(191,219,254,0.85)';
+        c.fillRect(x, y, w * Math.min(1, s.shield / s.maxHp), 4);
+      }
+      c.font = 'bold 9px Georgia, serif';
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.fillStyle = '#fff';
+      c.fillText(`${Math.max(0, Math.ceil(s.hp))}`, fc.x, y + 5);
+    }
+  }
+
   private spawn(e: CombatEvent): void {
     const def = ITEM_MAP[e.itemId];
     if (!def) return;
-    const from = emplacement(e.side, e.idx);
+    const from = this.posOf(e.side, e.idx);
     const foe = fortCenter((1 - e.side) as 0 | 1);
     const me = fortCenter(e.side);
     this.emplacementFlash.set(`${e.side}_${e.idx}`, this.now);
@@ -495,9 +617,9 @@ export class BattleScene {
           y1: 0,
           t0: this.now + dur,
           dur: 1.1,
-          color: e.crit ? '#ffd43b' : '#ffffff',
+          color: e.crit ? '#ffd43b' : e.side === 1 ? '#ff7b7b' : '#ffffff',
           text: `${e.crit ? '‼ ' : ''}${Math.round(e.dmg)}`,
-          size: e.crit ? 20 : 15,
+          size: e.crit ? 24 : 18,
         });
         this.fx.push({ kind: 'BOOM', x0: tx, y0: ty, x1: 0, y1: 0, t0: this.now + dur, dur: 0.45, color: kind === 'BALL' ? '#ffb347' : '#fff3c4', size: kind === 'BALL' ? 26 : 12 });
       }
@@ -509,6 +631,7 @@ export class BattleScene {
 
   render(c: Ctx, cb: Combat, realTime: number, scale: number): void {
     this.now = realTime;
+    this.layoutUnits(cb);
     this.ingest(cb);
     const want = Math.min(3.5, Math.max(1, Math.round(scale * 2) / 2));
     if (!this.terrain || this.terrainScale !== want) this.buildTerrain(want);
@@ -536,6 +659,7 @@ export class BattleScene {
     const s1 = cb.sides[1];
     this.drawFortWithGarrison(c, 1, cb, realTime, s1.hp / s1.maxHp);
     this.drawFortWithGarrison(c, 0, cb, realTime, s0.hp / s0.maxHp);
+    this.drawField(c, cb);
     // stavy na pevnostech
     for (const si of [0, 1] as const) {
       const s = cb.sides[si];
@@ -576,6 +700,7 @@ export class BattleScene {
       }
     }
     this.drawFx(c);
+    this.drawHpBars(c, cb);
   }
 
   private drawClouds(c: Ctx, t: number): void {
@@ -599,7 +724,7 @@ export class BattleScene {
     drawFort(c, side, this.colors[side], t, Math.max(0, hpFrac));
     const s = cb.sides[side];
     // posádka – ikony předmětů na hradbách
-    const items = [...s.items].sort((a, b) => b.eff.idx - a.eff.idx);
+    const items = [...s.items].filter((it) => !fieldKind(it)).sort((a, b) => b.eff.idx - a.eff.idx);
     for (const it of items) {
       const p = emplacement(side, it.eff.idx);
       const fl = this.emplacementFlash.get(`${side}_${it.eff.idx}`);
@@ -659,9 +784,9 @@ export class BattleScene {
           const dy = f.y1 - f.y0;
           const len = Math.hypot(dx, dy) || 1;
           c.strokeStyle = 'rgba(255,240,200,0.9)';
-          c.lineWidth = 2;
+          c.lineWidth = 2.5;
           c.beginPath();
-          c.moveTo(x - (dx / len) * 14, y - (dy / len) * 14);
+          c.moveTo(x - (dx / len) * 20, y - (dy / len) * 20);
           c.lineTo(x, y);
           c.stroke();
           break;

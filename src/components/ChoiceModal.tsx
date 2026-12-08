@@ -15,7 +15,7 @@ export default function ChoiceModal({ run, onChoose, onCancel }: { run: RunState
   if (!pc) return null;
   const t = TITLES[pc.kind];
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3">
+    <div className="fixed inset-0 safe-fixed z-50 flex items-center justify-center bg-black/75 p-3">
       <div className="parchment anim-in max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-xl p-4">
         <h2 className="title-font text-center text-2xl font-bold text-stone-900">{t.title}</h2>
         <p className="mb-3 text-center text-sm text-stone-700">

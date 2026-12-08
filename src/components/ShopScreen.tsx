@@ -533,7 +533,7 @@ export default function ShopScreen({ run, muted, onToggleMute, onRunChange, onSt
           <span className="flex items-center gap-1 font-bold">
             <Art k="stall" size={18} /> Tržiště {drag?.active && drag.src.kind === 'owned' ? '– pusťte sem pro prodej' : ''}
           </span>
-          <span className="text-[10px] text-amber-100/70">Zámek = nabídka zůstane i po přehození a do dalšího dne</span>
+          <span className="text-[10px] text-amber-100/70">Klepni = info · táhni = koupit · zámek = podržet</span>
         </div>
         <div className={`flex justify-between gap-1 overflow-x-auto pb-1 scrollbar-thin sm:justify-start sm:gap-1.5 ${hover === 'sell' ? 'rounded-lg ring-2 ring-red-400' : ''}`}>
           {shopFull.map((o) => {
@@ -613,7 +613,7 @@ export default function ShopScreen({ run, muted, onToggleMute, onRunChange, onSt
 
       {/* mobilní detail */}
       {sheet && (
-        <div className="fixed inset-0 z-40 flex items-end bg-black/40 md:hidden" onPointerDown={(e) => e.target === e.currentTarget && setSheet(false)}>
+        <div className="fixed inset-0 safe-fixed z-40 flex items-end bg-black/40 md:hidden" onPointerDown={(e) => e.target === e.currentTarget && setSheet(false)}>
           <div className="parchment anim-in max-h-[75vh] w-full overflow-y-auto rounded-t-2xl p-3 scrollbar-thin">
             <div className="mb-1 flex justify-end">
               <button className="rounded-full p-1 text-stone-700" onClick={() => setSheet(false)} aria-label="Zavřít">
