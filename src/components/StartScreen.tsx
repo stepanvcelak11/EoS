@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { NATIONS, NATION_MAP } from '../data/nations';
 import { WIN_GOAL, ageName } from '../engine/run';
 import { sound } from '../engine/soundEngine';
@@ -26,6 +26,12 @@ export default function StartScreen({ savedRun, stats, muted, onToggleMute, onSt
   const nation = NATION_MAP[nationId];
   const list = NATIONS.filter((n) => !diffFilter || n.difficulty === diffFilter);
   const active = savedRun && savedRun.phase !== 'ENDED' ? savedRun : null;
+  const [short, setShort] = useState(() => window.innerHeight < 560);
+  useEffect(() => {
+    const on = () => setShort(window.innerHeight < 560);
+    window.addEventListener('resize', on);
+    return () => window.removeEventListener('resize', on);
+  }, []);
 
   const start = () => {
     sound.unlock();
@@ -40,6 +46,12 @@ export default function StartScreen({ savedRun, stats, muted, onToggleMute, onSt
     <div className="h-full overflow-y-auto scrollbar-thin" style={{ background: 'radial-gradient(ellipse at 50% 0%, rgba(217,119,6,0.25), transparent 60%), radial-gradient(ellipse at 50% 100%, rgba(21,128,61,0.25), transparent 60%), #1c1917' }}>
       <div className="mx-auto flex max-w-5xl flex-col gap-3 px-1.5 pb-10 pt-2 sm:gap-4 sm:p-4" style={{ paddingBottom: 'calc(2.5rem + env(safe-area-inset-bottom))' }}>
         <div className="flex items-center justify-end gap-2">
+          {short && (
+            <div className="mr-auto flex items-center gap-2">
+              <Art k="citadel" size={40} />
+              <h1 className="title-font gold-text text-3xl font-bold">Empires of Synergy</h1>
+            </div>
+          )}
           <button className="btn-stone px-2 py-1" onClick={() => setShowHelp(true)}>
             <UiIcon name="book" size={16} /> Jak hrát
           </button>
@@ -50,7 +62,7 @@ export default function StartScreen({ savedRun, stats, muted, onToggleMute, onSt
             <UiIcon name={muted ? 'mute' : 'sound'} size={16} />
           </button>
         </div>
-        <header className="text-center">
+        <header className={`text-center ${short ? 'hidden' : ''}`}>
           <div className="flex justify-center">
             <Art k="citadel" size={84} />
           </div>
@@ -86,15 +98,15 @@ export default function StartScreen({ savedRun, stats, muted, onToggleMute, onSt
               ))}
             </div>
           </div>
-          <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
+          <div className={`grid gap-2 ${short ? 'grid-cols-7' : 'grid-cols-3 sm:grid-cols-5'}`}>
             {list.map((n) => (
               <button
                 key={n.id}
                 onClick={() => setNationId(n.id)}
-                className={`flex flex-col items-center gap-1 rounded-lg p-2 transition ${n.id === nationId ? 'bg-amber-200' : 'bg-amber-50/50 hover:bg-amber-100'}`}
+                className={`flex flex-col items-center gap-1 rounded-lg ${short ? 'p-1' : 'p-2'} transition ${n.id === nationId ? 'bg-amber-200' : 'bg-amber-50/50 hover:bg-amber-100'}`}
                 style={{ border: n.id === nationId ? '3px solid #1c1917' : '2px solid rgba(28,25,23,0.35)' }}
               >
-                <Art k={`flag:${n.flag}`} size={44} />
+                <Art k={`flag:${n.flag}`} size={short ? 32 : 44} />
                 <span className="text-xs font-bold leading-tight">{n.name}</span>
                 <DifficultyBadge d={n.difficulty} />
                 {stats.nationPlays[n.id] ? <span className="text-[9px] text-stone-600">{stats.nationPlays[n.id]}× hráno</span> : null}
@@ -124,7 +136,7 @@ export default function StartScreen({ savedRun, stats, muted, onToggleMute, onSt
               <p className="mt-1 text-xs italic text-stone-600">{nation.difficultyNote}</p>
             </div>
           )}
-          <div className="mt-3 flex flex-col items-center gap-2">
+          <div className={`mt-3 flex flex-col items-center gap-2 ${short ? 'sticky bottom-1 z-10' : ''}`}>
             {confirmNew && <div className="text-sm font-bold text-red-800">Rozehraná výprava bude ukončena. Klikněte znovu pro potvrzení.</div>}
             <button className="btn-gold px-8 text-xl" onClick={start}>
               <UiIcon name="swords" size={20} /> {confirmNew ? 'Opravdu začít novou' : 'Nová výprava'}

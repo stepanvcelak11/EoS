@@ -102,6 +102,10 @@ export default function BattleScreen({ run, onFinish }: Props) {
       }
       if (combat.finished && !finishedFlag) {
         finishedFlag = true;
+        if (combat.sides.some((x) => x.hp <= 0)) {
+          sound.play('blast');
+          setTimeout(() => sound.play('siege'), 180);
+        }
         setTimeout(() => {
           setDone(true);
           sound.play(combat.winner === 0 ? 'victory' : 'defeat');
@@ -197,22 +201,22 @@ export default function BattleScreen({ run, onFinish }: Props) {
 
       {done && (
         <div className="fixed inset-0 safe-fixed z-50 flex items-center justify-center bg-black/70 p-3">
-          <div className="parchment anim-in w-full max-w-md rounded-xl p-4 text-center">
-            <div className="flex justify-center">
-              <Art k={won ? 'trophy' : draw ? 'shield' : 'heart'} size={64} />
+          <div className="parchment anim-in max-h-full w-full max-w-md overflow-y-auto rounded-xl p-3 text-center scrollbar-thin">
+            <div className="flex items-center justify-center gap-2">
+              <Art k={won ? 'trophy' : draw ? 'shield' : 'heart'} size={44} />
+              <h2 className="title-font text-3xl font-bold text-stone-900">{won ? 'Vítězství!' : draw ? 'Remíza' : 'Porážka'}</h2>
             </div>
-            <h2 className="title-font mt-1 text-3xl font-bold text-stone-900">{won ? 'Vítězství!' : draw ? 'Remíza' : 'Porážka'}</h2>
             <p className="text-sm text-stone-700">
               {won ? `Pevnost ${opp.name} padla.` : draw ? 'Obě pevnosti vydržely stejně – ztrácíte 1 srdce.' : `Ztrácíte ${lifeLoss(run)} ${lifeLoss(run) === 1 ? 'srdce' : 'srdce'}.`}
             </p>
             <div className="mt-2 grid grid-cols-2 gap-2 text-sm">
-              <div className="rounded-md bg-stone-900/10 p-2">
+              <div className="rounded-md bg-stone-900/10 p-1">
                 <div className="text-[11px] text-stone-600">Vaše poškození</div>
-                <div className="text-lg font-bold">{Math.round(me.dealt)}</div>
+                <div className="font-bold">{Math.round(me.dealt)}</div>
               </div>
-              <div className="rounded-md bg-stone-900/10 p-2">
+              <div className="rounded-md bg-stone-900/10 p-1">
                 <div className="text-[11px] text-stone-600">Délka boje</div>
-                <div className="text-lg font-bold">{Math.round(combat.t)} s</div>
+                <div className="font-bold">{Math.round(combat.t)} s</div>
               </div>
             </div>
             {top.length > 0 && (
@@ -225,7 +229,7 @@ export default function BattleScreen({ run, onFinish }: Props) {
                 ))}
               </div>
             )}
-            <button className="btn-gold mt-3 w-full text-lg" onClick={finish}>
+            <button className="btn-gold mt-2 w-full text-lg" onClick={finish}>
               <UiIcon name="continue" size={18} /> Pokračovat
             </button>
           </div>
