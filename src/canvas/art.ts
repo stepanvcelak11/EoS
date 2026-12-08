@@ -95,7 +95,7 @@ function gem(c: Ctx, x: number, y: number, r: number, col: string): void {
 
 const SKIN = '#e9b98f';
 
-type Hat = 'tricorn' | 'bearskin' | 'shako' | 'cap' | 'papakha' | 'helmet' | 'feather' | 'headdress' | 'none';
+type Hat = 'tricorn' | 'bearskin' | 'shako' | 'cap' | 'papakha' | 'helmet' | 'feather' | 'headdress' | 'kabuto' | 'jingasa' | 'hood' | 'turban' | 'borg' | 'sikke' | 'none';
 
 function hat(c: Ctx, kind: Hat, x: number, y: number, col: string): void {
   switch (kind) {
@@ -136,6 +136,36 @@ function hat(c: Ctx, kind: Hat, x: number, y: number, col: string): void {
         poly(c, [x + Math.cos(a - 0.08) * 6, y - 2 + Math.sin(a - 0.08) * 6, x + Math.cos(a) * 20, y - 2 + Math.sin(a) * 20, x + Math.cos(a + 0.08) * 6, y - 2 + Math.sin(a + 0.08) * 6], i % 2 ? '#f2efe6' : '#c0392b');
       }
       poly(c, [x - 9, y - 2, x + 9, y - 2, x + 9, y + 2, x - 9, y + 2], '#2e86c1');
+      break;
+    case 'kabuto':
+      poly(c, [x - 10, y + 3, x - 9, y - 6, x, y - 10, x + 9, y - 6, x + 10, y + 3], '#2b2b33');
+      poly(c, [x - 12, y + 1, x - 6, y + 4, x - 12, y + 6], '#2b2b33');
+      poly(c, [x + 12, y + 1, x + 6, y + 4, x + 12, y + 6], '#2b2b33');
+      poly(c, [x - 2, y - 9, x - 10, y - 20, x - 6, y - 9], '#e8c547');
+      poly(c, [x + 2, y - 9, x + 10, y - 20, x + 6, y - 9], '#e8c547');
+      break;
+    case 'jingasa':
+      poly(c, [x - 14, y + 2, x, y - 9, x + 14, y + 2], '#3a3a44');
+      poly(c, [x - 14, y + 2, x, y - 9, x, y + 2], '#4c4c58', false);
+      break;
+    case 'hood':
+      poly(c, [x - 8, y + 9, x - 9, y - 4, x - 4, y - 9, x + 4, y - 9, x + 9, y - 4, x + 8, y + 9], '#1f1f26');
+      poly(c, [x - 6, y + 1, x + 6, y + 1, x + 6, y + 4, x - 6, y + 4], SKIN, false);
+      break;
+    case 'turban':
+      poly(c, [x - 10, y + 2, x - 9, y - 7, x, y - 11, x + 9, y - 7, x + 10, y + 2], '#f2efe6');
+      line(c, x - 8, y - 3, x + 8, y - 6, '#d8d2c2', 1.4);
+      circle(c, x, y - 7, 2.4, '#c0392b');
+      poly(c, [x, y - 9, x + 3, y - 20, x + 4, y - 9], '#2e86c1');
+      break;
+    case 'borg':
+      poly(c, [x - 8, y + 2, x - 7, y - 10, x + 7, y - 10, x + 8, y + 2], '#f2efe6');
+      poly(c, [x + 4, y - 10, x + 7, y - 10, x + 14, y + 8, x + 10, y + 8], '#f2efe6');
+      poly(c, [x - 9, y - 1, x + 9, y - 1, x + 9, y + 3, x - 9, y + 3], '#b8862f');
+      break;
+    case 'sikke':
+      poly(c, [x - 7, y + 2, x - 5, y - 18, x + 5, y - 18, x + 7, y + 2], '#a88c64');
+      poly(c, [x - 7, y + 2, x - 5, y - 18, x, y - 18, x, y + 2], '#b89c74', false);
       break;
     default:
       break;
@@ -872,6 +902,268 @@ export const ART_KEYS = Object.keys(ARTS);
 // ---------------------------------------------------------------------------
 // Suroviny, stavy, pozice
 // ---------------------------------------------------------------------------
+
+
+// ---------------------------------------------------------------------------
+// Ikony národních předmětů
+// ---------------------------------------------------------------------------
+
+function elephant(c: Ctx, x: number, y: number, s = 1): void {
+  c.save();
+  c.translate(x, y);
+  c.scale(s, s);
+  const g = '#8d8f97';
+  for (const lx of [-14, -6, 8, 15]) poly(c, [lx - 3, 4, lx + 3, 4, lx + 3, 20, lx - 3, 20], shade(g, -0.2));
+  poly(c, [-20, -10, 14, -12, 20, 6, -18, 8], g);
+  poly(c, [-20, -10, 14, -12, 14, -4, -19, -2], shade(g, 0.15), false);
+  // hlava, ucho a chobot
+  poly(c, [12, -14, 26, -12, 28, 2, 16, 4], g);
+  poly(c, [12, -10, 6, -2, 14, 6, 18, -4], shade(g, -0.12));
+  poly(c, [24, 0, 30, 2, 32, 18, 28, 20, 26, 6], g);
+  poly(c, [22, 2, 32, 4, 34, 0], '#f2efe6');
+  circle(c, 22, -6, 1.4, '#1c1917', false);
+  c.restore();
+}
+
+function camel(c: Ctx, x: number, y: number): void {
+  const k = '#c89a5c';
+  for (const lx of [-12, -6, 8, 13]) poly(c, [x + lx - 2, y + 4, x + lx + 2, y + 4, x + lx + 2, y + 20, x + lx - 2, y + 20], shade(k, -0.2));
+  poly(c, [x - 16, y - 2, x - 6, y - 14, x + 2, y - 6, x + 10, y - 12, x + 16, y + 6, x - 16, y + 6], k);
+  poly(c, [x + 12, y - 2, x + 22, y - 20, x + 28, y - 18, x + 24, y - 14, x + 18, y + 2], k);
+}
+
+function sword(c: Ctx, x1: number, y1: number, x2: number, y2: number, curve = 0): void {
+  c.beginPath();
+  c.moveTo(x1, y1);
+  c.quadraticCurveTo((x1 + x2) / 2 + curve, (y1 + y2) / 2 - curve, x2, y2);
+  c.lineCap = 'round';
+  c.strokeStyle = OUT;
+  c.lineWidth = 4;
+  c.stroke();
+  c.strokeStyle = '#e5e8ec';
+  c.lineWidth = 2;
+  c.stroke();
+}
+
+Object.assign(ARTS, {
+  samurai: (c: Ctx) => {
+    soldier(c, 28, 30, '#8e2a2a', 'kabuto');
+    poly(c, [16, 22, 40, 22, 38, 30, 18, 30], '#2b2b33', false);
+    sword(c, 36, 40, 58, 8, 4);
+  },
+  ashigaru: (c: Ctx) => {
+    soldier(c, 26, 30, '#3b4a6b', 'jingasa');
+    line(c, 44, 62, 44, 4, '#8a6a43', 2.2);
+    poly(c, [41, 8, 44, -2, 47, 8], '#dfe3e8');
+  },
+  teppo: (c: Ctx) => {
+    soldier(c, 28, 30, '#5a4636', 'jingasa');
+    musketGun(c, 16, 44, 58, 14);
+    flame(c, 20, 44, 0.3);
+  },
+  ninja: (c: Ctx) => {
+    soldier(c, 26, 30, '#26262e', 'hood');
+    c.save();
+    c.translate(48, 18);
+    for (let i = 0; i < 4; i++) {
+      c.rotate(Math.PI / 2);
+      poly(c, [0, 0, 3, -3, 0, -11], '#c9ced6');
+    }
+    c.restore();
+    circle(c, 48, 18, 2, '#4b4b52', false);
+  },
+  daimyo: (c: Ctx) => {
+    rider(c, '#8e2a2a', 'kabuto', 'saber', '#2b1d14');
+    flagOn(c, 14, 4, 22, '#f2efe6');
+    circle(c, 21, 11, 2.6, '#c0392b', false);
+  },
+  shogun: (c: Ctx) => {
+    soldier(c, 30, 32, '#b8862f', 'kabuto');
+    poly(c, [16, 24, 44, 24, 42, 34, 18, 34], '#7a1f1f', false);
+    poly(c, [44, 14, 58, 6, 60, 20], '#f2efe6');
+    line(c, 44, 14, 52, 22, '#2b2b33', 1.4);
+  },
+  janissary: (c: Ctx) => {
+    soldier(c, 26, 30, '#2c5aa0', 'borg');
+    musketGun(c, 14, 46, 56, 12);
+  },
+  azap: (c: Ctx) => {
+    soldier(c, 26, 30, '#b8312f', 'turban');
+    sword(c, 36, 40, 56, 16, 6);
+  },
+  sipahi: (c: Ctx) => rider(c, '#b8312f', 'turban', 'lance', '#f2efe6'),
+  dervish: (c: Ctx) => {
+    soldier(c, 30, 30, '#efe8d8', 'sikke');
+    poly(c, [16, 40, 44, 40, 50, 56, 10, 56], '#efe8d8');
+    poly(c, [16, 40, 30, 40, 30, 56, 10, 56], '#ffffff', false);
+  },
+  vizier: (c: Ctx) => {
+    soldier(c, 30, 30, '#1e7a4a', 'turban');
+    poly(c, [16, 40, 44, 40, 48, 58, 12, 58], '#1e7a4a');
+    gem(c, 48, 40, 5, '#e8c547');
+  },
+  war_elephant: (c: Ctx) => {
+    elephant(c, 28, 40, 0.95);
+    poly(c, [16, 20, 34, 20, 36, 28, 14, 28], '#c0392b');
+    poly(c, [18, 10, 32, 10, 32, 20, 18, 20], '#e8c547');
+    poly(c, [16, 10, 25, 2, 34, 10], '#b8312f');
+  },
+  camel: (c: Ctx) => {
+    camel(c, 30, 40);
+    gem(c, 28, 14, 5, SKIN);
+    hat(c, 'turban', 28, 11, '#fff');
+    poly(c, [22, 18, 34, 18, 34, 28, 22, 28], '#2c5aa0');
+  },
+  mughal: (c: Ctx) => {
+    for (let i = -3; i <= 3; i++) {
+      const a = -Math.PI / 2 + i * 0.36;
+      poly(c, [32, 40, 32 + Math.cos(a - 0.12) * 28, 40 + Math.sin(a - 0.12) * 28, 32 + Math.cos(a + 0.12) * 28, 40 + Math.sin(a + 0.12) * 28], i % 2 ? '#1e7a4a' : '#2e86c1');
+      circle(c, 32 + Math.cos(a) * 24, 40 + Math.sin(a) * 24, 2.4, '#e8c547', false);
+    }
+    soldier(c, 32, 34, '#f2efe6', 'turban', 0.85);
+  },
+  war_junk: (c: Ctx) => ship(c, 2, '#7a3b1e', '#c0562f'),
+  fluyt: (c: Ctx) => {
+    ship(c, 2, '#8b5a2b', '#f3ead6', 0.9);
+    poly(c, [22, 6, 34, 9, 22, 12], '#ea580c');
+  },
+  atakebune: (c: Ctx) => {
+    poly(c, [2, 52, 62, 52, 62, 58, 2, 58], '#2e86c1', false);
+    poly(c, [6, 40, 58, 40, 52, 52, 12, 52], '#5a3a22');
+    poly(c, [12, 26, 52, 26, 52, 40, 12, 40], '#8a5a2b');
+    for (let i = 0; i < 5; i++) poly(c, [15 + i * 8, 31, 19 + i * 8, 31, 19 + i * 8, 35, 15 + i * 8, 35], '#1c1917', false);
+    poly(c, [20, 14, 44, 14, 48, 26, 16, 26], '#2b2b33');
+    flagOn(c, 32, 16, 10, '#e11d48');
+  },
+  tsar_cannon: (c: Ctx) => {
+    cannonArt(c, 34, true, -0.12);
+    for (const [x, y] of [[44, 54], [52, 54], [48, 47]]) circle(c, x, y, 4.5, '#3b3b42');
+  },
+  bombard: (c: Ctx) => {
+    poly(c, [8, 52, 54, 52, 50, 44, 12, 44], '#7a4a25');
+    c.save();
+    c.translate(30, 36);
+    c.rotate(-0.3);
+    poly(c, [-16, -10, 22, -12, 22, 12, -16, 10], '#4b5059');
+    poly(c, [-16, -10, 22, -12, 22, -2, -16, -1], '#6b717c', false);
+    for (const bx of [-8, 4, 14]) line(c, bx, -11, bx, 11, '#2b2b33', 2);
+    c.restore();
+    circle(c, 54, 30, 6, '#9a9a9a');
+  },
+  tomahawk: (c: Ctx) => {
+    line(c, 14, 56, 46, 14, '#8a6a43', 4);
+    poly(c, [40, 8, 54, 4, 58, 20, 46, 18], '#c9ced6');
+    for (const [x, y] of [[22, 44], [26, 40]]) circle(c, x, y, 2.4, '#c0392b');
+    poly(c, [20, 46, 10, 52, 12, 56], '#f2efe6');
+  },
+  longhouse: (c: Ctx) => {
+    c.beginPath();
+    c.moveTo(6, 50);
+    c.lineTo(6, 32);
+    c.quadraticCurveTo(32, 6, 58, 32);
+    c.lineTo(58, 50);
+    c.closePath();
+    c.fillStyle = '#8a6a43';
+    c.fill();
+    c.strokeStyle = OUT;
+    c.lineWidth = 1.6;
+    c.stroke();
+    for (const x of [16, 26, 38, 48]) line(c, x, 22, x, 50, '#6b4f2a', 1.4);
+    poly(c, [27, 50, 27, 38, 37, 38, 37, 50], '#3b2a1e');
+    c.fillStyle = 'rgba(200,200,200,0.6)';
+    c.beginPath();
+    c.arc(32, 10, 4, 0, Math.PI * 2);
+    c.fill();
+  },
+  thunderbird: (c: Ctx) => {
+    poly(c, [32, 18, 4, 10, 12, 24, 2, 30, 24, 32], '#2e86c1');
+    poly(c, [32, 18, 60, 10, 52, 24, 62, 30, 40, 32], '#2e86c1');
+    poly(c, [26, 14, 38, 14, 40, 42, 32, 52, 24, 42], '#c0392b');
+    poly(c, [28, 6, 36, 6, 38, 16, 26, 16], '#1c1917');
+    poly(c, [36, 10, 44, 12, 36, 14], '#e8c547');
+    poly(c, [30, 36, 36, 36, 30, 46, 38, 46, 26, 62, 30, 48, 24, 48], '#ffd43b');
+  },
+  eagle_warrior: (c: Ctx) => {
+    soldier(c, 28, 30, '#8a5a2b', 'none');
+    poly(c, [18, 18, 28, 8, 38, 18, 32, 14], '#6b4f2a');
+    poly(c, [36, 16, 44, 18, 36, 21], '#e8c547');
+    for (let i = 0; i < 5; i++) poly(c, [16 + i * 6, 20, 18 + i * 6, 8, 20 + i * 6, 20], i % 2 ? '#f2efe6' : '#3b2a1e', false);
+    poly(c, [42, 30, 58, 24, 58, 30, 44, 36], '#2b2b33');
+    for (let i = 0; i < 3; i++) poly(c, [46 + i * 4, 28, 48 + i * 4, 24, 50 + i * 4, 28], '#e6e9ee', false);
+  },
+  crossbow: (c: Ctx) => {
+    line(c, 12, 52, 48, 16, '#8a5a2b', 4.5);
+    c.beginPath();
+    c.moveTo(26, 14);
+    c.quadraticCurveTo(46, 22, 52, 42);
+    c.strokeStyle = OUT;
+    c.lineWidth = 3.6;
+    c.stroke();
+    c.strokeStyle = '#6b4f2a';
+    c.lineWidth = 2;
+    c.stroke();
+    line(c, 26, 14, 52, 42, '#e6e1d3', 1);
+    poly(c, [36, 24, 46, 14, 50, 20, 40, 30], '#5a3a22');
+  },
+  fire_lance: (c: Ctx) => {
+    soldier(c, 24, 32, '#b8312f', 'cap');
+    line(c, 30, 44, 54, 18, '#8a6a43', 2.6);
+    poly(c, [48, 20, 56, 12, 60, 18, 52, 26], '#3b3b42');
+    flame(c, 58, 12, 0.6);
+  },
+  lion: (c: Ctx) => {
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      poly(c, [32 + Math.cos(a - 0.3) * 14, 34 + Math.sin(a - 0.3) * 14, 32 + Math.cos(a) * 26, 34 + Math.sin(a) * 26, 32 + Math.cos(a + 0.3) * 14, 34 + Math.sin(a + 0.3) * 14], '#b8862f');
+    }
+    circle(c, 32, 34, 15, '#e8c547');
+    circle(c, 26, 30, 1.8, '#1c1917', false);
+    circle(c, 38, 30, 1.8, '#1c1917', false);
+    poly(c, [29, 36, 35, 36, 32, 40], '#6b3a1e');
+    poly(c, [22, 8, 26, 2, 32, 8, 38, 2, 42, 8, 42, 14, 22, 14], '#ffd43b');
+  },
+  fritz: (c: Ctx) => {
+    soldier(c, 28, 30, '#1d3b70', 'tricorn');
+    poly(c, [22, 20, 26, 18, 27, 24], '#e8c547', false);
+    line(c, 40, 58, 46, 26, '#3b2a1e', 2.4);
+    circle(c, 46, 25, 2.4, '#e8c547');
+  },
+  conquistador: (c: Ctx) => {
+    rider(c, '#c9ced6', 'helmet', 'saber', '#6b4f2a');
+    poly(c, [22, 4, 38, 4, 36, 8, 24, 8], '#c9ced6');
+  },
+  tercio: (c: Ctx) => {
+    for (const [x, sc] of [[18, 0.75], [44, 0.75]] as [number, number][]) {
+      soldier(c, x, 34, '#b8862f', 'helmet', sc);
+      line(c, x + 8, 60, x + 8, 2, '#8a6a43', 1.8);
+      poly(c, [x + 6, 5, x + 8, -2, x + 10, 5], '#dfe3e8');
+    }
+    soldier(c, 31, 38, '#8e2a2a', 'helmet', 0.8);
+  },
+  polder: (c: Ctx) => {
+    poly(c, [2, 44, 62, 44, 62, 60, 2, 60], '#2e86c1', false);
+    poly(c, [4, 46, 20, 30, 44, 30, 60, 46], '#7fb069');
+    poly(c, [20, 30, 44, 30, 40, 26, 24, 26], '#a3c47f', false);
+    // mlýn
+    poly(c, [28, 30, 30, 10, 36, 10, 38, 30], '#d9c8a6');
+    c.save();
+    c.translate(33, 12);
+    for (let i = 0; i < 4; i++) {
+      c.rotate(Math.PI / 2);
+      poly(c, [-1.5, 0, 1.5, 0, 2.5, -16, -2.5, -16], '#f2efe6');
+    }
+    c.restore();
+    circle(c, 33, 12, 2, '#5b3a1e', false);
+  },
+  exchange: (c: Ctx) => {
+    poly(c, [6, 22, 32, 8, 58, 22], '#e6e1d3');
+    poly(c, [8, 22, 56, 22, 56, 26, 8, 26], '#cfc6b2');
+    for (const x of [12, 22, 32, 42, 50]) poly(c, [x, 26, x + 4, 26, x + 4, 48, x, 48], '#f2efe6');
+    poly(c, [6, 48, 58, 48, 58, 54, 6, 54], '#cfc6b2');
+    poly(c, [40, 52, 46, 40, 52, 46, 60, 30], '#16a34a', true, 1.2);
+    coinStack(c, 14, 58, 2);
+  },
+});
 
 const UI_ARTS: Record<string, (c: Ctx) => void> = {
   gold: (c) => {

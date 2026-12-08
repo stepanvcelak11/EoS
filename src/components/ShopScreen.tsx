@@ -52,8 +52,7 @@ import { uiZoom, viewSize } from '../utils/zoom';
 
 interface Props {
   run: RunState;
-  muted: boolean;
-  onToggleMute: () => void;
+  onOpenSettings: () => void;
   onRunChange: (r: RunState) => void;
   onStartBattle: () => void;
   onAbandon: () => void;
@@ -93,7 +92,7 @@ function parseDrop(el: Element | null): Loc | 'sell' | null {
   return { area: area as Loc['area'], idx: +idx };
 }
 
-export default function ShopScreen({ run, muted, onToggleMute, onRunChange, onStartBattle, onAbandon }: Props) {
+export default function ShopScreen({ run, onOpenSettings, onRunChange, onStartBattle, onAbandon }: Props) {
   const [sel, setSel] = useState<Sel>(null);
   const [drag, setDrag] = useState<DragState | null>(null);
   const [hover, setHover] = useState<string | null>(null);
@@ -542,8 +541,8 @@ export default function ShopScreen({ run, muted, onToggleMute, onRunChange, onSt
             <button className="rounded p-1 hover:bg-white/10" onClick={() => setShowHelp(true)} aria-label="Nápověda">
               <UiIcon name="book" size={19} />
             </button>
-            <button className="rounded p-1 hover:bg-white/10" onClick={onToggleMute} aria-label="Zvuk">
-              <UiIcon name={muted ? 'mute' : 'sound'} size={19} />
+            <button className="rounded p-1 hover:bg-white/10" onClick={onOpenSettings} aria-label="Nastavení">
+              <UiIcon name="gear" size={19} />
             </button>
             <button className="rounded p-1 hover:bg-white/10" onClick={() => setShowMenu(true)} aria-label="Nabídka">
               <UiIcon name="exit" size={19} />

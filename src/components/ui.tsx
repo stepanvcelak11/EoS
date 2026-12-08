@@ -26,7 +26,7 @@ export function Art({ k, size = 32, className = '', style }: { k: string; size?:
 
 type UiName =
   | 'play' | 'pause' | 'ff' | 'skip' | 'close' | 'book' | 'info' | 'exit' | 'reroll' | 'sound' | 'mute' | 'lock' | 'unlock'
-  | 'swords' | 'chart' | 'up' | 'down' | 'crown' | 'infinity' | 'trash' | 'back' | 'plus' | 'trophy' | 'flagwave' | 'continue';
+  | 'swords' | 'chart' | 'up' | 'down' | 'crown' | 'infinity' | 'trash' | 'back' | 'plus' | 'trophy' | 'flagwave' | 'continue' | 'gear';
 
 const UI_PATHS: Record<UiName, ReactNode> = {
   play: <path d="M7 4l13 8-13 8z" />,
@@ -54,6 +54,7 @@ const UI_PATHS: Record<UiName, ReactNode> = {
   trophy: <path d="M6 3h12v3h3c0 4-2 6-4.5 6.5A6 6 0 0113 16v3h4v2H7v-2h4v-3a6 6 0 01-3.5-3.5C5 12 3 10 3 6h3zM5 8c.3 1.7 1 2.6 1.9 3L6 8zm13 0l-.9 3c.9-.4 1.6-1.3 1.9-3z" />,
   flagwave: <path d="M5 2h2v20H5zM8 3c4-2 7 2 12 0v10c-5 2-8-2-12 0z" />,
   continue: <path d="M4 11h11V6l7 6-7 6v-5H4z" />,
+  gear: <path d="M10.3 2h3.4l.5 2.6 1.6.7 2.2-1.5 2.4 2.4-1.5 2.2.7 1.6 2.6.5v3.4l-2.6.5-.7 1.6 1.5 2.2-2.4 2.4-2.2-1.5-1.6.7-.5 2.6h-3.4l-.5-2.6-1.6-.7-2.2 1.5-2.4-2.4 1.5-2.2-.7-1.6L2 13.7v-3.4l2.6-.5.7-1.6-1.5-2.2 2.4-2.4 2.2 1.5 1.6-.7zM12 8.5a3.5 3.5 0 100 7 3.5 3.5 0 000-7z" fillRule="evenodd" />,
 };
 
 export function UiIcon({ name, size = 20, className = '' }: { name: UiName; size?: number; className?: string }) {

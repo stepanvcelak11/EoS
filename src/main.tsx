@@ -5,10 +5,12 @@ import './index.css';
 import { registerSW } from 'virtual:pwa-register';
 
 import { applyZoom } from './utils/zoom';
+import { onSettings } from './utils/settings';
 
 registerSW({ immediate: true });
 applyZoom();
 window.addEventListener('resize', applyZoom);
+onSettings(applyZoom);
 
 
 

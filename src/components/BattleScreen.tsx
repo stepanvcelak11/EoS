@@ -1,3 +1,4 @@
+import { getSettings } from '../utils/settings';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { SideBattleScene, sideFocus } from '../canvas/sideScene';
 import { ITEM_MAP } from '../data/items';
@@ -21,12 +22,12 @@ export default function BattleScreen({ run, onFinish }: Props) {
   const opp = run.opponent!;
   const seed = useMemo(() => hashString(`${run.runId}_${run.day}_${run.history.length}`), [run]);
   const combat = useMemo(() => new Combat(playerSetup(run), opp, seed), [run, opp, seed]);
-  const [speed, setSpeed] = useState(1);
+  const [speed, setSpeed] = useState<number>(getSettings().battleSpeed);
   const [paused, setPaused] = useState(false);
   const [, setTick] = useState(0);
   const [done, setDone] = useState(false);
   const [info, setInfo] = useState<LiveItem | null>(null);
-  const [intro, setIntro] = useState(true);
+  const [intro, setIntro] = useState(getSettings().scoutReport);
   const sceneRef = useRef<SideBattleScene | null>(null);
   const viewRef = useRef({ scale: 1, ox: 0, oy: 0 });
   const speedRef = useRef(speed);
@@ -82,7 +83,7 @@ export default function BattleScreen({ run, onFinish }: Props) {
       [...sfx].slice(0, 3).forEach((s) => sound.play(s));
       // vykreslení
       const r = cv.getBoundingClientRect();
-      const dpr = Math.min(2.5, window.devicePixelRatio || 1);
+      const dpr = getSettings().lowGfx ? 1 : Math.min(2.5, window.devicePixelRatio || 1);
       if (cv.width !== Math.round(r.width * dpr) || cv.height !== Math.round(r.height * dpr)) {
         cv.width = Math.max(1, Math.round(r.width * dpr));
         cv.height = Math.max(1, Math.round(r.height * dpr));

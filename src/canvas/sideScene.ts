@@ -1,3 +1,4 @@
+import { getSettings } from '../utils/settings';
 // Boční pohled na bitvu: vaše pevnost vlevo, nepřítel vpravo, jednotky na poli mezi nimi, lodě na vodě vpředu
 import { ITEM_MAP, RARITY_COLOR, SLOT_INFO } from '../data/items';
 import type { Combat, CombatEvent, LiveItem } from '../engine/combat';
@@ -52,10 +53,10 @@ function fieldKind(it: LiveItem): FieldKind | null {
 
 // na bojišti kreslíme jen postavy, koně, děla a lodě – předměty s jinou ikonou dostanou náhradní
 const FIELD_ARTS: Record<FieldKind, [Set<string>, string]> = {
-  SHIP: [new Set(['caravel', 'frigate', 'galleon', 'man_o_war', 'fireship']), 'caravel'],
-  CAV: [new Set(['horse', 'pistol', 'saber', 'lance', 'cuirass', 'papakha', 'wings']), 'horse'],
-  ART: [new Set(['cannon', 'longgun', 'battery', 'mortar', 'rocket']), 'cannon'],
-  INF: [new Set(['pitchfork', 'musket', 'pike', 'grenade', 'rifle', 'tricorn', 'bearskin', 'volley', 'scope', 'mask', 'feather', 'headdress']), 'musket'],
+  SHIP: [new Set(['caravel', 'frigate', 'galleon', 'man_o_war', 'fireship', 'war_junk', 'fluyt', 'atakebune']), 'caravel'],
+  CAV: [new Set(['horse', 'pistol', 'saber', 'lance', 'cuirass', 'papakha', 'wings', 'daimyo', 'sipahi', 'camel', 'war_elephant', 'conquistador']), 'horse'],
+  ART: [new Set(['cannon', 'longgun', 'battery', 'mortar', 'rocket', 'tsar_cannon', 'bombard']), 'cannon'],
+  INF: [new Set(['pitchfork', 'musket', 'pike', 'grenade', 'rifle', 'tricorn', 'bearskin', 'volley', 'scope', 'mask', 'feather', 'headdress', 'samurai', 'ashigaru', 'teppo', 'ninja', 'shogun', 'janissary', 'azap', 'dervish', 'vizier', 'eagle_warrior', 'fire_lance', 'fritz', 'tercio']), 'musket'],
 };
 function fieldArt(kind: FieldKind, def: { art: string; tags: string[] }): string {
   const [ok, fb] = FIELD_ARTS[kind];
@@ -468,9 +469,11 @@ export class SideBattleScene {
       const dir = e.side === 0 ? 1 : -1;
       this.fx.push({ kind: 'SMOKE', x0: from.x + dir * 10, y0: from.y - 2, x1: 0, y1: 0, t0: this.now, dur: 0.7, color: '#e7e2d8', size: kind === 'BALL' ? 9 : 5 });
       if (e.dmg > 0) {
+        const showNum = getSettings().dmgNumbers;
         const hx = kind === 'RIDER' ? foe.x + (e.side === 0 ? -40 : 40) : tx;
         const hy = kind === 'RIDER' ? 220 + tierY((1 - e.side) as 0 | 1) : ty;
-        this.fx.push({
+        if (showNum)
+          this.fx.push({
           kind: 'TEXT',
           x0: hx,
           y0: hy - 14,

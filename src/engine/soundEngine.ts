@@ -40,7 +40,7 @@ class SoundEngine {
       if (!AC) return null;
       this.ctx = new AC();
       this.master = this.ctx.createGain();
-      this.master.gain.value = 0.5;
+      this.master.gain.value = 0.6 * this.volume;
       this.master.connect(this.ctx.destination);
       const len = this.ctx.sampleRate;
       this.noiseBuf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
@@ -58,6 +58,12 @@ class SoundEngine {
 
   setMuted(m: boolean): void {
     this.muted = m;
+  }
+
+  private volume = 0.8;
+  setVolume(v: number): void {
+    this.volume = v;
+    if (this.master) this.master.gain.value = 0.6 * v;
   }
 
   private tone(freq: number, dur: number, type: OscillatorType, vol: number, when = 0, slideTo?: number): void {
@@ -94,7 +100,7 @@ class SoundEngine {
   }
 
   play(name: SfxName): void {
-    if (this.muted) return;
+    if (this.muted || this.volume <= 0) return;
     const ctx = this.ensure();
     if (!ctx || !this.master) return;
     const now = performance.now();

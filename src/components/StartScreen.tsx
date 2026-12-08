@@ -6,21 +6,21 @@ import { sound } from '../engine/soundEngine';
 import type { GlobalStats, RunState, Tag } from '../types/game';
 import { HelpContent } from './HelpContent';
 import { viewSize } from '../utils/zoom';
+import { getSettings } from '../utils/settings';
 import { Art, DifficultyBadge, ItemDetail, ItemTile, Modal, TagChip, UiIcon } from './ui';
 import { ITEM_MAP, MIN_POOL, NATION_SETS, NEUTRAL_SETS } from '../data/items';
 
 interface Props {
   savedRun: RunState | null;
   stats: GlobalStats;
-  muted: boolean;
-  onToggleMute: () => void;
+  onOpenSettings: () => void;
   onStart: (nationId: string, pool: string[]) => void;
   onContinue: () => void;
 }
 
 const RESULT_LABEL: Record<string, string> = { VICTORY: 'Vítězství', DEFEAT: 'Porážka', ABANDONED: 'Opuštěno' };
 
-export default function StartScreen({ savedRun, stats, muted, onToggleMute, onStart, onContinue }: Props) {
+export default function StartScreen({ savedRun, stats, onOpenSettings, onStart, onContinue }: Props) {
   const [nationId, setNationId] = useState(() => loadPick().leader);
   const [pool, setPool] = useState<string[]>(() => loadPick().pool);
   const [focusId, setFocusId] = useState(() => loadPick().leader);
@@ -125,8 +125,8 @@ export default function StartScreen({ savedRun, stats, muted, onToggleMute, onSt
           <button className="btn-stone px-2 py-1 text-sm" onClick={() => setShowHof(true)}>
             <UiIcon name="trophy" size={16} /> Síň slávy
           </button>
-          <button className="btn-stone px-2 py-1" onClick={onToggleMute} aria-label="Zvuk">
-            <UiIcon name={muted ? 'mute' : 'sound'} size={16} />
+          <button className="btn-stone px-2 py-1" onClick={onOpenSettings} aria-label="Nastavení">
+            <UiIcon name="gear" size={16} />
           </button>
         </div>
         {!short && (
@@ -360,8 +360,9 @@ function TitleBackdrop() {
     let raf = 0;
     const t0 = performance.now();
     const loop = () => {
+      const st = getSettings();
       const r = cv.getBoundingClientRect();
-      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const dpr = st.lowGfx ? 1 : Math.min(2, window.devicePixelRatio || 1);
       const w = Math.max(1, Math.round(r.width * dpr));
       const h = Math.max(1, Math.round(r.height * dpr));
       if (cv.width !== w || cv.height !== h) {
@@ -370,11 +371,15 @@ function TitleBackdrop() {
       }
       const c = cv.getContext('2d')!;
       c.setTransform(1, 0, 0, 1, 0, 0);
-      drawTitle(c, w, h, (performance.now() - t0) / 1000);
-      raf = requestAnimationFrame(loop);
+      drawTitle(c, w, h, st.titleAnim ? (performance.now() - t0) / 1000 : 12);
+      // bez animace kreslíme jen občas (kvůli změně velikosti okna)
+      raf = st.titleAnim ? requestAnimationFrame(loop) : window.setTimeout(loop, 500);
     };
     loop();
-    return () => cancelAnimationFrame(raf);
+    return () => {
+      cancelAnimationFrame(raf);
+      clearTimeout(raf);
+    };
   }, []);
   return <canvas ref={ref} className="absolute inset-0 h-full w-full" />;
 }

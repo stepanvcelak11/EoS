@@ -4,6 +4,8 @@ import ChoiceModal from './components/ChoiceModal';
 import { HelpContent } from './components/HelpContent';
 import ShopScreen from './components/ShopScreen';
 import StartScreen from './components/StartScreen';
+import { SettingsModal } from './components/SettingsModal';
+import { useSettings } from './utils/settings';
 import VictoryModal, { type EndKind } from './components/VictoryModal';
 import { Art, Modal } from './components/ui';
 import { generateOpponent, snapshotGhost } from './engine/ai';
@@ -78,6 +80,9 @@ export default function App() {
   const [muted, setMuted] = useState(loadMuted());
   const [endModal, setEndModal] = useState<{ kind: EndKind; run: RunState } | null>(null);
   const [showTutorial, setShowTutorial] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
+  const settings = useSettings();
+  useEffect(() => sound.setVolume(settings.volume), [settings.volume]);
   const statsRef = useRef(stats);
   statsRef.current = stats;
 
@@ -198,9 +203,29 @@ export default function App() {
   return (
     <div className="h-full" onPointerDown={() => sound.unlock()}>
       <RotateHint />
-      {screen === 'START' && <StartScreen savedRun={run} stats={stats} muted={muted} onToggleMute={() => setMuted((m) => !m)} onStart={startRun} onContinue={continueRun} />}
+      {showSettings && (
+        <SettingsModal
+          onClose={() => setShowSettings(false)}
+          muted={muted}
+          onToggleMute={() => setMuted((m) => !m)}
+          onShowTutorial={
+            screen === 'SHOP'
+              ? () => {
+                  setShowSettings(false);
+                  setShowTutorial(true);
+                }
+              : undefined
+          }
+          onResetStats={() => {
+            const s = defaultStats();
+            setStats(s);
+            void saveStats(s);
+          }}
+        />
+      )}
+      {screen === 'START' && <StartScreen savedRun={run} stats={stats} onOpenSettings={() => setShowSettings(true)} onStart={startRun} onContinue={continueRun} />}
       {screen === 'SHOP' && run && (
-        <ShopScreen run={run} muted={muted} onToggleMute={() => setMuted((m) => !m)} onRunChange={setRun} onStartBattle={startBattle} onAbandon={abandon} />
+        <ShopScreen run={run} onOpenSettings={() => setShowSettings(true)} onRunChange={setRun} onStartBattle={startBattle} onAbandon={abandon} />
       )}
       {screen === 'BATTLE' && run && run.opponent && <BattleScreen key={`${run.runId}_${run.day}`} run={run} onFinish={finishBattle} />}
 
