@@ -102,6 +102,7 @@ export default function ShopScreen({ run, onOpenSettings, onRunChange, onStartBa
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [showHelp, setShowHelp] = useState(false);
   const [showCodex, setShowCodex] = useState(false);
+  const [confirmFight, setConfirmFight] = useState(false);
   const [showMenu, setShowMenu] = useState(false);
   const [sheet, setSheet] = useState(false);
   const [slotInfo, setSlotInfo] = useState<SlotType | 'ALL' | null>(null);
@@ -344,6 +345,9 @@ export default function ShopScreen({ run, onOpenSettings, onRunChange, onStartBa
                 : 'rgba(60,40,20,0.35)',
           border: `2px ${item || locked ? 'solid' : 'dashed'} ${isHover ? '#fde68a' : canTarget ? 'rgba(134,239,172,0.9)' : special ? SLOT_INFO[slot!.type].color : 'rgba(255,240,210,0.25)'}`,
           boxShadow: isHover ? '0 0 0 3px rgba(253,230,138,0.6)' : undefined,
+          // na dotykových zařízeních tah prstem po předmětu nesmí posouvat stránku
+          touchAction: item ? 'none' : undefined,
+          WebkitTouchCallout: 'none',
         }}
         onPointerDown={(e) => {
           if (locked) {
@@ -662,7 +666,7 @@ export default function ShopScreen({ run, onOpenSettings, onRunChange, onStartBa
                     Prodáno
                   </div>
                 ) : (
-                  <div onPointerDown={(e) => startPointer(e, { kind: 'offer', uid: o.uid }, o.itemId, 1)} style={{ cursor: 'grab', opacity: drag?.active && drag.src.kind === 'offer' && drag.src.uid === o.uid ? 0.3 : 1 }}>
+                  <div onPointerDown={(e) => startPointer(e, { kind: 'offer', uid: o.uid }, o.itemId, 1)} style={{ cursor: 'grab', touchAction: 'none', WebkitTouchCallout: 'none', opacity: drag?.active && drag.src.kind === 'offer' && drag.src.uid === o.uid ? 0.3 : 1 }}>
                     <ItemTile def={def} size={offerPx} selected={isSel} dim={!afford} badge={fuse ? <span className="absolute -left-1 -top-1 rounded bg-amber-400 px-1 text-[9px] font-bold text-stone-900" style={{ border: '1px solid #1c1917' }}>★★!</span> : undefined} />
                   </div>
                 )}
@@ -755,7 +759,8 @@ export default function ShopScreen({ run, onOpenSettings, onRunChange, onStartBa
               </button>
             )}
           </div>
-          <button className={`btn-gold pulse-glow w-full ${land ? '!py-2 !text-base' : 'px-3 py-2 text-base'}`} onClick={onStartBattle}>
+          <div className="my-1 border-t border-amber-100/15" />
+          <button className={`btn-gold pulse-glow w-full ${land ? '!py-2 !text-base' : 'px-3 py-2 text-base'}`} onClick={() => setConfirmFight(true)}>
             <UiIcon name="swords" size={18} /> Do boje!
           </button>
         </div>
@@ -850,6 +855,39 @@ export default function ShopScreen({ run, onOpenSettings, onRunChange, onStartBa
         ))}
       </div>
 
+      {confirmFight && (
+        <Modal title="Do boje?" onClose={() => setConfirmFight(false)}>
+          <p className="text-sm text-stone-800">Vyrazíte do boje s aktuální sestavou pevnosti. Po boji začne nový den.</p>
+          {(() => {
+            const warn: string[] = [];
+            const empty = run.slots.slice(0, unlocked).filter((s) => !s.item).length;
+            const stashed = run.stash.filter(Boolean).length;
+            if (empty > 0) warn.push(`V pevnosti ${empty === 1 ? 'zůstává 1 prázdná pozice' : `zůstávají ${empty} prázdné pozice`}${stashed ? ' a v batohu máte předměty' : ''}.`);
+            if (run.gold >= 5) warn.push(`Máte nevyužitých ${run.gold} zlatých.`);
+            return warn.length ? (
+              <ul className="mt-2 space-y-1 rounded-lg bg-amber-200/70 p-2 text-sm font-bold text-stone-900" style={{ border: '1.5px solid #b45309' }}>
+                {warn.map((w) => (
+                  <li key={w}>⚠ {w}</li>
+                ))}
+              </ul>
+            ) : null;
+          })()}
+          <div className="mt-3 flex gap-2">
+            <button className="btn-stone flex-1" onClick={() => setConfirmFight(false)}>
+              Zpět
+            </button>
+            <button
+              className="btn-gold flex-1"
+              onClick={() => {
+                setConfirmFight(false);
+                onStartBattle();
+              }}
+            >
+              <UiIcon name="swords" size={18} /> Ano, do boje
+            </button>
+          </div>
+        </Modal>
+      )}
       {showCodex && <ItemCodex onClose={() => setShowCodex(false)} initial={run.nationId} />}
       {showHelp && (
         <Modal onClose={() => setShowHelp(false)} wide title="Jak hrát">
