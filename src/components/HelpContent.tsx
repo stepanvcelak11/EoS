@@ -14,6 +14,17 @@ function Row({ icon, title, children }: { icon: string; title: string; children:
   );
 }
 
+function screenInfo(): string {
+  const nav = navigator as Navigator & { standalone?: boolean };
+  const probe = document.createElement('div');
+  probe.style.cssText = 'position:fixed;top:0;left:0;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom);visibility:hidden';
+  document.body.appendChild(probe);
+  const cs = getComputedStyle(probe);
+  const sa = `${parseInt(cs.paddingTop)}/${parseInt(cs.paddingBottom)}`;
+  probe.remove();
+  return `obrazovka ${screen.width}×${screen.height} · okno ${window.innerWidth}×${window.innerHeight} · vv ${Math.round(window.visualViewport?.height ?? 0)} · okraje ${sa} · plocha ${nav.standalone ? 'ano' : 'ne'}`;
+}
+
 export function HelpContent() {
   return (
     <div className="space-y-3">
@@ -53,6 +64,7 @@ export function HelpContent() {
       <Row icon="flag:britain" title="Národy">
         Každý z 15 národů má vlastní styl a obtížnost – mění sílu typů jednotek, ekonomiku či pravidla pevnosti.
       </Row>
+      <p className="pt-2 text-center text-[9px] text-stone-500">{screenInfo()}</p>
     </div>
   );
 }

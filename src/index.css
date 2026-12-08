@@ -8,10 +8,7 @@ html, body {
 #root {
   /* fixed + inset 0 vyplní celou obrazovku i v režimu aplikace na iPhonu (100vh tam bývá kratší) */
   position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: var(--app-h, 100%);
+  inset: 0;
   overflow: hidden;
   box-sizing: border-box;
   padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
@@ -71,5 +68,5 @@ canvas { touch-action: none; display: block; }
 .shine { background: linear-gradient(90deg, transparent, rgba(255,255,255,0.5), transparent); background-size: 200% 100%; animation: shine 2.5s infinite; }
 .scrollbar-thin::-webkit-scrollbar { height: 6px; width: 6px; }
 .scrollbar-thin::-webkit-scrollbar-thumb { background: #78716c; border-radius: 3px; }
-.safe-fixed { bottom: auto !important; height: var(--app-h, 100%) !important; padding-top: max(0.75rem, env(safe-area-inset-top)) !important; padding-bottom: max(0.75rem, env(safe-area-inset-bottom)) !important; }
+.safe-fixed { padding-top: max(0.75rem, env(safe-area-inset-top)) !important; padding-bottom: max(0.75rem, env(safe-area-inset-bottom)) !important; }
 .pb-safe { padding-bottom: max(0.5rem, env(safe-area-inset-bottom)) !important; }
