@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ITEM_MAP, ITEM_NATION, NEUTRAL_SETS, RARITY_COLOR, RARITY_LABEL, SLOT_INFO, TAG_LABEL } from '../data/items';
 import { NATION_MAP } from '../data/nations';
-import { ENCOUNTER_DAYS, PERK_MAP } from '../data/choices';
+import { CHOICE_MAP, ENCOUNTER_DAYS, PERK_MAP } from '../data/choices';
 import { DAILY_MODS, RANKS } from '../data/modes';
 import {
   REROLL_COST,
@@ -634,6 +634,7 @@ export default function ShopScreen({ run, onOpenSettings, onRunChange, onStartBa
               {!!run.rank && <span className="ml-1 font-bold text-amber-300">· {'★'.repeat(run.rank)} {RANKS[run.rank]?.name}</span>}
             </div>
           </div>
+          <HudChip icon="sun" value={run.day} title="Den" color="#fde68a" />
           <HudChip icon="heart" value={run.lives} title="Srdce (životy výpravy)" color="#fca5a5" />
           <HudChip icon="trophy" value={`${run.wins}/${WIN_GOAL}`} title="Vítězství" color="#fde68a" />
           <div className="flex items-center">
@@ -1163,12 +1164,21 @@ export default function ShopScreen({ run, onOpenSettings, onRunChange, onStartBa
               </button>
             ))}
             <div className="my-0.5 h-px w-6 bg-amber-100/30" />
-            {ENCOUNTER_DAYS.map((d) => (
-              <div key={d} className={`flex flex-col items-center rounded-md px-0.5 text-[9px] font-bold leading-none ${d === run.day ? 'bg-amber-300 text-stone-900' : d < run.day ? 'text-amber-100/40' : 'text-amber-100/80'}`} style={{ border: '1px solid rgba(28,25,23,0.6)' }} title={`Návštěvník ${d}. den`}>
-                <Art k={d < run.day ? 'trophy' : 'villager'} size={16} />
-                {d}.
-              </div>
-            ))}
+            {ENCOUNTER_DAYS.map((d) => {
+              const pick = run.picks?.[d] ? CHOICE_MAP[run.picks[d]] : undefined;
+              return (
+                <button
+                  key={d}
+                  className={`flex flex-col items-center rounded-md px-0.5 text-[9px] font-bold leading-none ${d === run.day ? 'bg-amber-300 text-stone-900' : pick ? 'bg-black/40 text-amber-100' : 'bg-black/25 text-amber-100/60'}`}
+                  style={{ border: '1px solid rgba(28,25,23,0.6)' }}
+                  title={pick ? `${d}. den: ${pick.name}` : `Návštěvník ${d}. den`}
+                  onClick={() => toast(pick ? `${d}. den – ${pick.name}: ${pick.description}` : `${d}. den přijde návštěvník.`, 'ok')}
+                >
+                  <Art k={pick ? pick.art : 'villager'} size={18} />
+                  {d}.
+                </button>
+              );
+            })}
           </aside>
           {/* věž přes celou výšku */}
           <main className="flex min-h-0 shrink-0 flex-col items-center justify-center pt-2" style={{ width: fortW + 8 }}>
@@ -1225,10 +1235,29 @@ export default function ShopScreen({ run, onOpenSettings, onRunChange, onStartBa
                 </div>
                 <div className={`${shortL ? 'text-[10px]' : 'text-xs'} leading-none text-amber-100/80`}>Příjem: +{run.lastIncome ?? 0}/den</div>
                 <div className={`${shortL ? 'text-[10px]' : 'text-xs'} leading-none`}>Úroveň {run.level}</div>
-                <div className="h-1.5 w-full overflow-hidden rounded bg-stone-800">
-                  <div className="h-full bg-sky-400" style={{ width: `${xpFrac * 100}%` }} />
+                <div className="flex items-center gap-1">
+                  {lvlCost !== null && (
+                    <button
+                      className="shrink-0 rounded px-0.5 text-[11px] font-bold leading-4 text-white disabled:opacity-40"
+                      style={{ background: 'linear-gradient(180deg,#f472b6,#be185d)', border: '1.5px solid #1c1917' }}
+                      disabled={run.gold < lvlCost}
+                      onClick={() => apply(levelUp(run), true)}
+                      title={`Úroveň ${run.level + 1} za ${lvlCost} zl.`}
+                    >
+                      ▲
+                    </button>
+                  )}
+                  <div className="relative h-3 flex-1 overflow-hidden rounded bg-stone-800" style={{ border: '1px solid #1c1917' }}>
+                    <div className="h-full bg-sky-400" style={{ width: `${xpFrac * 100}%` }} />
+                    {xp && <span className="absolute inset-0 text-center text-[9px] font-bold leading-3 text-white" style={{ textShadow: '0 1px 1px #000' }}>{xp.have}/{xp.need}</span>}
+                  </div>
                 </div>
                 <div className={`${shortL ? 'text-[10px]' : 'text-xs'} leading-none text-emerald-200`}>Štěstí {luck.total} %</div>
+                {lvlPrev && !shortL && (
+                  <div className="text-xs leading-none text-amber-100/80">
+                    Truhla: <b style={{ color: RARITY_COLOR[lvlPrev.chest] }}>{RARITY_LABEL[lvlPrev.chest]}</b>
+                  </div>
+                )}
               </div>
               <div ref={midRef} className="flex min-h-0 min-w-0 flex-1 flex-col">
                 {stashEl}

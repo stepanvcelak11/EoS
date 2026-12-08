@@ -662,6 +662,36 @@ export function MergeHint({ star, owned }: { star: Star; owned: number }) {
   );
 }
 
+const GLOSSARY: [RegExp, string, string][] = [
+  [/BURN/, 'Hoření', 'každou sekundu zraní; pak zeslábne o 20 %'],
+  [/POISON/, 'Jed', 'každou sekundu zraní, projde štítem a neslábne'],
+  [/BLEED/, 'Krvácení', 'každý zásah nepřítele je o tolik silnější'],
+  [/SHOCK/, 'Šok', 'každou sekundu zraní; pak klesne o 1'],
+  [/CRIT/, 'Kritický zásah', 'šance na dvojnásobné poškození'],
+  [/SHIELD/, 'Štít', 'pohlcuje poškození (kromě jedu)'],
+  [/REGEN/, 'Regenerace', 'každou sekundu vyléčí'],
+  [/MULTI/, 'Opakování', 'předmět vystřelí víckrát; desetinná část je šance'],
+  [/SLOW/, 'Zpomalení', 'zastaví časovač nepřátelského předmětu'],
+  [/HASTE/, 'Zrychlení', 'časovač běží rychleji'],
+  [/CHARGE/, 'Nabití', 'posune časovač předmětu dopředu'],
+];
+
+/** slovníček pojmů, které předmět používá (jako panel vedle popisu v Oaken Tower) */
+function Glossary({ def }: { def: ItemDef }) {
+  const src = JSON.stringify([def.actions, def.passives, def.hooks, def.potion, def.upgrades]);
+  const hits = GLOSSARY.filter(([re]) => re.test(src));
+  if (!hits.length) return null;
+  return (
+    <div className="mt-2 grid gap-x-2 rounded-md px-2 py-1 text-[11px] leading-tight text-stone-700" style={{ background: 'rgba(28,25,23,0.07)', border: '1px solid rgba(28,25,23,0.25)' }}>
+      {hits.map(([, n, d]) => (
+        <div key={n}>
+          <b className="text-stone-900">{n}:</b> {d}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function ItemDetail({ def, star: ownStar, eff: ownEff, footer, compact = false, owned, item }: { def: ItemDef; star: Star; eff?: EffItem | null; footer?: ReactNode; compact?: boolean; owned?: number; item?: OwnedItem | null }) {
   const star = ownStar;
   const eff = ownEff;
@@ -714,6 +744,7 @@ export function ItemDetail({ def, star: ownStar, eff: ownEff, footer, compact = 
       {!def.potion && <StarExtras def={def} star={star} />}
       {item?.mods && <ModsLine item={item} />}
       {owned !== undefined && ownStar < 3 && <MergeHint star={ownStar} owned={owned} />}
+      <Glossary def={def} />
       {!compact && <p className="mt-2 text-xs italic text-stone-600">{def.flavor}</p>}
       {footer}
     </div>

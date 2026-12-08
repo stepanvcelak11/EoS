@@ -395,6 +395,8 @@ export interface RunState {
   pendingChoice: { kind: 'PERK' | 'ENCOUNTER' | 'SHIPMENT' | 'CHEST'; options: string[]; chestUid?: string; visitor?: string } | null;
   queuedShipments: number;
   history: BattleSummary[];
+  /** zvolené možnosti návštěv podle dne (den → id možnosti) */
+  picks?: Record<number, string>;
   /** celkové poškození jednotlivých předmětů za výpravu (podle uid) */
   itemDamage?: Record<string, number>;
   /** hodnost obtížnosti (0 = Rekrut) */

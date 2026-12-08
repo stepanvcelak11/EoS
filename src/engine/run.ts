@@ -1287,6 +1287,7 @@ export function chooseOption(state: RunState, optionId: string): ActionResult {
     msg = `${p.blessing ? 'Požehnání' : 'Výsada'}: ${p.name}.`;
   } else {
     const c = CHOICE_MAP[optionId];
+    if (pc.kind === 'ENCOUNTER') next.picks = { ...(next.picks ?? {}), [next.day]: optionId };
     msg = `${c.name}: ${applyEffects(next, c.effects, rng).join(' ')}`;
   }
   promoteChoice(next);

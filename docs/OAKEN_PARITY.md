@@ -47,13 +47,13 @@ Hráč chce i rozložení obrazovky jako v Oaken Tower (vzhled/kresby zůstávaj
 ## Audit podle screenshotů originálu (prosinec) – co ještě chybí
 Postup: rozdíly hledám sám ze screenshotů, wiki a dat originálu, hráč je nemusí hlásit.
 1. [ ] Věž originálu je 2 sloupce × 3 řady (6 pozic), u nás 3 × 4 (12) – čeká na rozhodnutí hráče
-2. [ ] Obchod: zmrazení celého obchodu jedním tlačítkem (kostka ledu), ne zámky u každého předmětu
-3. [ ] Obchod: malá tlačítka vpravo dole (přehodit s cenou, zmrazit, úroveň); nad předmětem štítky sady (národ, typ)
+2. [x] Obchod: zmrazení celého obchodu jedním tlačítkem (kostka ledu), ne zámky u každého předmětu
+3. [x] (štítky; tlačítka zůstávají větší kvůli dotyku) Obchod: malá tlačítka vpravo dole (přehodit s cenou, zmrazit, úroveň); nad předmětem štítky sady (národ, typ)
 4. [ ] Inventář: zvláštní „Pouch“ (měšec) na lektvary nad inventářem; tlačítko Typy (seřadit)  – inventář volná plocha HOTOVO
-5. [ ] Panel vlevo dole: zlato, příjem, úroveň, XP lišta s tlačítkem šipky, štěstí, „Truhla: Legendární“
-6. [ ] Horní lišta: den (slunce), výhry x/10, prohry x/10, rychlost ×2
-7. [ ] Levý sloupec: výsada + ikony zvolených návštěv u dnů 3/4/6/8/9/11 (ikona vybrané možnosti)
-8. [ ] Detail předmětu: jméno, vzácnost, časovač, poškození s ikonami, text, štítky dole, vedle slovníček pojmů (Poison, Shock, Crit…)
+5. [x] Panel vlevo dole: zlato, příjem, úroveň, XP lišta s tlačítkem šipky, štěstí, „Truhla: Legendární“
+6. [x] (den, výhry, srdce; rychlost je v boji) Horní lišta: den (slunce), výhry x/10, prohry x/10, rychlost ×2
+7. [x] Levý sloupec: výsada + ikony zvolených návštěv u dnů 3/4/6/8/9/11 (ikona vybrané možnosti)
+8. [x] (slovníček pojmů) Detail předmětu: jméno, vzácnost, časovač, poškození s ikonami, text, štítky dole, vedle slovníček pojmů (Poison, Shock, Crit…)
 9. [ ] Předměty ve věži: čísla nasbíraných hodnot nad předmětem, hvězdy pod předmětem, šipky mezi sousedy, kteří se ovlivňují
 10. [ ] Boj: dvě věže proti sobě přes krajinu, uprostřed VÍTĚZSTVÍ/PORÁŽKA, Pokračovat, Záznam; dole součty poškození podle typu
 11. [ ] Návštěvník: dvě karty možností s obrázkem a postava vpravo přes obchod
