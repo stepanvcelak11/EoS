@@ -43,8 +43,17 @@ export const ENCOUNTERS: ChoiceDef[] = [
   { id: 'e_forest', name: 'Pradávný les', art: 'wood', description: 'Dřevorubci objevili hustý les: +25 dřeva.', effects: [{ kind: 'RES', res: 'WOOD', amount: 25 }] },
   { id: 'e_quarry', name: 'Skalní lom', art: 'stone', description: 'Odkrytá skála: +18 kamene.', effects: [{ kind: 'RES', res: 'STONE', amount: 18 }] },
   { id: 'e_hunt', name: 'Stádo bizonů', art: 'food', description: 'Lovci se vrátili s úlovkem: +30 jídla.', effects: [{ kind: 'RES', res: 'FOOD', amount: 30 }] },
-  { id: 'e_refugees', name: 'Uprchlíci', art: 'villager', description: 'Do osady přišli 2 noví osadníci.', effects: [{ kind: 'VILLAGER', amount: 2 }] },
+  { id: 'e_refugees', name: 'Noví osadníci', art: 'villager', description: 'Do osady přišli 2 noví osadníci.', effects: [{ kind: 'VILLAGER', amount: 2 }] },
   { id: 'e_fortune', name: 'Kočovná věštkyně', art: 'crystal', description: 'Předpověď štěstí: +6 % štěstí natrvalo a 3 zlaté.', effects: [{ kind: 'LUCK', amount: 6 }, { kind: 'GOLD', amount: 3 }] },
+  // ---------------- Návštěvníci (inspirováno Oaken Tower) ----------------
+  { id: 'e_apothecary', name: 'Potulný lékárník', art: 'vial_green', description: 'Prodá vám za úsměv 2 náhodné lahvičky vylepšení (do batohu).', minLevel: 2, effects: [{ kind: 'POTION', potionId: 'RANDOM', count: 2 }] },
+  { id: 'e_traveller', name: 'Oblačné lahvičky', art: 'vial_cloud', description: '3 Oblačné lahvičky (každá = 3 přehození zdarma).', effects: [{ kind: 'POTION', potionId: 'cloud_vial', count: 3 }] },
+  { id: 'e_armorer', name: 'Zbrojmistr', art: 'anvil', description: 'Nabrousí zbraně: všechny útočící předměty v pevnosti trvale +3 poškození.', minLevel: 3, effects: [{ kind: 'BUFF', need: 'DMG', mods: { dmg: 3 } }] },
+  { id: 'e_marksman', name: 'Výcvik střelce', art: 'vial_yellow', description: 'Vycvičí jeden náhodný útočící předmět v pevnosti: trvale +8 poškození a +25 % krit.', minLevel: 3, effects: [{ kind: 'BUFF', need: 'DMG', mods: { dmg: 8, crit: 25 }, one: true }] },
+  { id: 'e_mason', name: 'Pevnější štíty', art: 'vial_grey', description: 'Všechny předměty se štítem v pevnosti trvale +6 štítu.', minLevel: 3, effects: [{ kind: 'BUFF', need: 'SHIELD', mods: { shield: 6 } }] },
+  { id: 'e_cardreader', name: 'Karty štěstí', art: 'clover', description: 'Vyloží karty štěstí: +15 % štěstí natrvalo.', minLevel: 6, weight: 0.8, effects: [{ kind: 'LUCK', amount: 15 }] },
+  { id: 'e_drillmaster', name: 'Seřízené mechanismy', art: 'tower_clock', description: 'Seřídí mechanismy: všechny předměty s časovačem v pevnosti trvale o 6 % rychlejší.', minLevel: 6, weight: 0.8, effects: [{ kind: 'BUFF', need: 'ANY', mods: { cd: 6 } }] },
+  { id: 'e_wish', name: 'Královské přání', art: 'crown_brew', description: 'Panovník vám pošle Korunní elixír – povýší předmět ★★ rovnou na ★★★.', minLevel: 6, weight: 0.8, effects: [{ kind: 'POTION', potionId: 'crown_brew', count: 1 }] },
   { id: 'e_trade', name: 'Obchodní cesta', art: 'trading_post', description: '+6 zlatých a +4 zkušenosti.', effects: [{ kind: 'GOLD', amount: 6 }, { kind: 'XP', amount: 4 }] },
   // ---------------- Riskantní obchody (něco za něco) ----------------
   { id: 'e_dice', name: 'Kostky v krčmě', art: 'coin', description: 'Výhra 16 zlatých, ale kocovina stojí 1 srdce.', minLevel: 2, effects: [{ kind: 'GOLD', amount: 16 }, { kind: 'LIFE', amount: -1 }] },
@@ -75,6 +84,37 @@ export const SHIPMENTS: ChoiceDef[] = [
   { id: 's_charm', name: 'Talisman z metropole', art: 'horseshoe', description: '+5 % štěstí natrvalo a 1 přehození obchodu zdarma.', effects: [{ kind: 'LUCK', amount: 5 }, { kind: 'REROLL', amount: 1 }] },
   { id: 's_blessing', name: 'Požehnání koruny', art: 'heart', description: '+1 srdce a 5 zlatých.', minLevel: 3, effects: [{ kind: 'LIFE', amount: 1 }, { kind: 'GOLD', amount: 5 }] },
 ];
+
+/** Návštěvníci: v den události přijde jeden návštěvník a nabídne dilema ze dvou možností */
+export interface VisitorDef {
+  id: string;
+  name: string;
+  art: string;
+  text: string;
+  options: [string, string];
+}
+export const VISITORS: VisitorDef[] = [
+  { id: 'v_scout', name: 'Průzkumník', art: 'chest', text: 'Vrátil se z výzvědy a nese, co našel.', options: ['e_gold', 'e_silver'] },
+  { id: 'v_scholar', name: 'Učenec', art: 'book', text: 'Nabízí své vědění, nebo kontakty na kupce.', options: ['e_xp', 'e_trade'] },
+  { id: 'v_pilgrim', name: 'Poutník', art: 'heart', text: 'Žehná posádce i hradbám.', options: ['e_life', 'e_hp'] },
+  { id: 'v_herald', name: 'Královský herold', art: 'crown', text: 'Koruna vám přeje – za určitou cenu.', options: ['e_gold_item', 'e_ransom'] },
+  { id: 'v_smith', name: 'Potulný kovář', art: 'hammer', text: 'Jeden předmět povýší, nebo nabrousí všechny zbraně.', options: ['e_upgrade', 'e_armorer'] },
+  { id: 'v_engineer', name: 'Vojenský inženýr', art: 'star_fort', text: 'Přestaví jednu pozici pevnosti.', options: ['e_powder', 'e_bastion'] },
+  { id: 'v_quartermaster', name: 'Proviantmistr', art: 'rammer', text: 'Zařídí zbrojnici, nebo misijní kapli.', options: ['e_arsenal', 'e_chapel'] },
+  { id: 'v_architect', name: 'Architekt', art: 'bank', text: 'Postaví pokladnici, nebo zvonici.', options: ['e_treasury', 'e_belfry'] },
+  { id: 'v_mason', name: 'Stavitel hradeb', art: 'wall', text: 'Posílí štíty, nebo si vezme osadníky na stavbu.', options: ['e_mason', 'e_corvee'] },
+  { id: 'v_forge', name: 'Kovář z hor', art: 'flame', text: 'Postaví výheň, nebo za suroviny vylepší předmět.', options: ['e_furnace', 'e_smith'] },
+  { id: 'v_chief', name: 'Náčelník kmene', art: 'feather', text: 'Spojenectví, nebo společný lov.', options: ['e_natives', 'e_hunt'] },
+  { id: 'v_captain', name: 'Kapitán žoldnéřů', art: 'coins_sword', text: 'Nabízí své muže, nebo výcvik vašich.', options: ['e_mercs', 'e_marksman'] },
+  { id: 'v_steward', name: 'Správce panství', art: 'wood', text: 'Ukáže vám les, nebo skalní lom.', options: ['e_forest', 'e_quarry'] },
+  { id: 'v_refugees', name: 'Uprchlíci', art: 'villager', text: 'Přidají se k vám, nebo vám prodají povoz.', options: ['e_refugees', 'e_stash'] },
+  { id: 'v_seer', name: 'Kočovná věštkyně', art: 'crystal', text: 'Štěstí přeje odvážným.', options: ['e_fortune', 'e_dice'] },
+  { id: 'v_innkeeper', name: 'Hostinský', art: 'food', text: 'Hostina pro vojáky, nebo nocleh pro uprchlíky.', options: ['e_feast', 'e_refugees'] },
+  { id: 'v_traveller', name: 'Cestovatel', art: 'vial_cloud', text: 'Z dalekých krajů přináší lahvičky.', options: ['e_traveller', 'e_apothecary'] },
+  { id: 'v_cardreader', name: 'Pouťová kartářka', art: 'clover', text: 'Štěstí, nebo přesný čas?', options: ['e_cardreader', 'e_drillmaster'] },
+  { id: 'v_monarch', name: 'Panovník', art: 'crown_brew', text: 'Vzácný dar, nebo krvavá smlouva.', options: ['e_wish', 'e_pact'] },
+];
+export const VISITOR_MAP: Record<string, VisitorDef> = Object.fromEntries(VISITORS.map((v) => [v.id, v]));
 
 export const CHOICE_MAP: Record<string, ChoiceDef> = Object.fromEntries([...ENCOUNTERS, ...SHIPMENTS].map((c) => [c.id, c]));
 export const ENCOUNTER_DAYS = [3, 5, 7, 9, 12];

@@ -76,6 +76,9 @@ export function HelpContent() {
       <Row icon="vial_red" title="Lektvary a esence">
         Od 2. dne se na trhu občas objeví <b>lektvar</b> za pár zlatých. Koupený lektvar je v batohu – <b>přetáhněte ho na předmět</b> a ten se trvale vylepší: víc poškození, kritických zásahů, štítu, léčení nebo rychlejší časovač. <b>Pečeť spojenectví</b> přidá předmětu váš vůdčí národ (počítá se do jednoty a Bratrství), <b>Korunní elixír</b> povýší předmět ★★ rovnou na ★★★. Lektvar štěstí a Oblačná lahvička se použijí tlačítkem <b>Použít</b>. Vylepšení zůstanou i po sloučení. Výsada <b>Mistr slučování</b> od 7. dne jednou spojí dva předměty ★★ na ★★★.
       </Row>
+      <Row icon="villager" title="Návštěvníci">
+        Ve 3., 5., 7., 9. a 12. den přijde do pevnosti <b>návštěvník</b> – kovář, kartářka, herold, inženýr, cestovatel… Každý nabídne <b>dvě možnosti</b> a vy si vyberete jednu: třeba povýšit jeden předmět, nebo nabrousit všechny zbraně; +15 % štěstí, nebo rychlejší časovače. Vylepšení od návštěvníků jsou trvalá a platí pro předměty, které právě stojí v pevnosti.
+      </Row>
       <Row icon="tricorn" title="Hodnosti">
         Dokončením výpravy (10 vítězství) odemknete vyšší <b>hodnost</b> – od Rekruta po Generála. Každá přidá postih (méně životů pevnosti, méně srdcí, nižší příjem) a postihy se sčítají.
       </Row>

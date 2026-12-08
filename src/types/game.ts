@@ -213,7 +213,11 @@ export type EncounterEffect =
   | { kind: 'RES'; res: Resource; amount: number }
   | { kind: 'VILLAGER'; amount: number }
   | { kind: 'LUCK'; amount: number }
-  | { kind: 'REROLL'; amount: number };
+  | { kind: 'REROLL'; amount: number }
+  /** lektvar(y) do batohu; potionId 'RANDOM' = náhodná lahvička vylepšení */
+  | { kind: 'POTION'; potionId: string; count: number }
+  /** trvalé vylepšení předmětů v pevnosti (jako lektvar); one = jen jeden náhodný vhodný předmět */
+  | { kind: 'BUFF'; need: 'DMG' | 'SHIELD' | 'HEAL' | 'ANY'; mods: { dmg?: number; crit?: number; shield?: number; heal?: number; cd?: number }; one?: boolean };
 
 export interface ChoiceDef {
   id: string;
@@ -289,7 +293,7 @@ export interface RunState {
   rerollCount: number;
   freeRerollsLeft: number;
   perks: string[];
-  pendingChoice: { kind: 'PERK' | 'ENCOUNTER' | 'SHIPMENT' | 'CHEST'; options: string[]; chestUid?: string } | null;
+  pendingChoice: { kind: 'PERK' | 'ENCOUNTER' | 'SHIPMENT' | 'CHEST'; options: string[]; chestUid?: string; visitor?: string } | null;
   queuedShipments: number;
   history: BattleSummary[];
   /** celkové poškození jednotlivých předmětů za výpravu (podle uid) */

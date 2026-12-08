@@ -1,7 +1,7 @@
 // Průběh výpravy: zlato, úrovně, obchod se zamykáním, batoh, pevnost, slučování 3 kopií, volby a výsledky bojů
 import { COMMON_ITEMS, GOLD_UNITS, ITEMS, ITEM_MAP, ITEM_NATION, NATION_SETS, POTIONS, RARITY_COST, copiesOf, defAtStar, growsWithBattles, itemCostRes, starMult } from '../data/items';
 import { NATION_MAP } from '../data/nations';
-import { CHOICE_MAP, ENCOUNTERS, ENCOUNTER_DAYS, PERKS, PERK_MAP, SHIPMENTS } from '../data/choices';
+import { CHOICE_MAP, ENCOUNTERS, ENCOUNTER_DAYS, PERKS, PERK_MAP, SHIPMENTS, VISITORS } from '../data/choices';
 import type { Cost, Resource, EncounterEffect, FortSlot, ItemDef, OwnedItem, Rarity, RunState, ShopOffer, SideSetup, SlotType, Star } from '../types/game';
 import { Rng, uid } from '../utils/rng';
 import { DAILY_MODS, combineMods, rankMods, type RunMods } from '../data/modes';
@@ -984,6 +984,36 @@ function applyEffects(state: RunState, effects: EncounterEffect[], rng: Rng): st
         }
         break;
       }
+      case 'POTION': {
+        const vials = POTIONS.filter((p) => ['DMG', 'CRIT', 'SHIELD', 'HEAL', 'CD'].includes(p.potion!.kind));
+        const got: string[] = [];
+        for (let i = 0; i < ef.count; i++) {
+          const id = ef.potionId === 'RANDOM' ? rng.pick(vials).id : ef.potionId;
+          state.stash[firstFreeStash(state)] = newOwned(id, 1);
+          got.push(ITEM_MAP[id].name);
+        }
+        msgs.push(`Do batohu: ${got.join(', ')}.`);
+        break;
+      }
+      case 'BUFF': {
+        const fits = (it: OwnedItem) => {
+          const d = defAtStar(ITEM_MAP[it.itemId], it.star);
+          if (d.chest || d.potion) return false;
+          if (ef.need === 'ANY') return !!d.cooldown;
+          return d.actions.some((a) => a.k === ef.need);
+        };
+        let idx = state.slots.map((_, i) => i).filter((i) => state.slots[i].item && fits(state.slots[i].item!));
+        if (ef.one && idx.length) idx = [rng.pick(idx)];
+        for (const i of idx) {
+          const it = state.slots[i].item!;
+          const m = { ...(it.mods ?? {}) };
+          for (const [k, v] of Object.entries(ef.mods)) (m as Record<string, number>)[k] = ((m as Record<string, number>)[k] ?? 0) + (v as number);
+          state.slots[i] = { ...state.slots[i], item: { ...it, mods: m } };
+        }
+        msgs.push(idx.length ? (ef.one ? `${ITEM_MAP[state.slots[idx[0]].item!.itemId].name} trvale vylepšen.` : `Trvale vylepšeno předmětů: ${idx.length}.`) : 'V pevnosti není vhodný předmět – získáváte 6 zl.');
+        if (!idx.length) state.gold += 6;
+        break;
+      }
       case 'ADD_SLOT_TYPE': {
         const normals = state.slots.map((s, i) => ({ s, i })).filter((x) => x.s.type === 'NORMAL');
         if (normals.length) {
@@ -1058,9 +1088,19 @@ export function isEncounterDay(state: RunState): boolean {
   return ENCOUNTER_DAYS.includes(state.day);
 }
 
-export function rollEncounter(state: RunState): string[] {
-  const rng = rngFor(state, 777);
-  const pool = ENCOUNTERS.filter((e) => (e.minLevel ?? 1) <= state.level).filter((e) => {
+/** Den události: přijde jeden návštěvník se dvěma možnostmi (dilema) */
+export function rollVisitor(state: RunState): { visitor?: string; options: string[] } {
+  const valid = new Set(encounterPool(state).map((e) => e.id));
+  const vis = VISITORS.filter((v) => v.options.every((o) => valid.has(o)));
+  if (!vis.length) return { options: rollEncounter(state) };
+  const rng = rngFor(state, 778);
+  const w = (id: string) => CHOICE_MAP[id].weight ?? 1;
+  const v = rng.weighted(vis, (x) => Math.min(w(x.options[0]), w(x.options[1])));
+  return { visitor: v.id, options: [...v.options] };
+}
+
+function encounterPool(state: RunState) {
+  return ENCOUNTERS.filter((e) => (e.minLevel ?? 1) <= state.level).filter((e) => {
     for (const ef of e.effects) {
       if (ef.kind === 'ADD_SLOT_TYPE' && !state.slots.some((s) => s.type === 'NORMAL')) return false;
       // obchody „něco za něco“ jen když si je hráč může dovolit
@@ -1069,9 +1109,16 @@ export function rollEncounter(state: RunState): string[] {
       if (ef.kind === 'LIFE' && ef.amount < 0 && state.lives <= -ef.amount + 2) return false;
       if (ef.kind === 'VILLAGER' && ef.amount < 0 && state.villagers <= -ef.amount + 2) return false;
       if (ef.kind === 'UPGRADE_RANDOM' && !state.slots.some((s) => s.item && s.item.star < 3)) return false;
+      if (ef.kind === 'POTION' && ef.potionId === 'crown_brew' && ![...state.slots.map((s) => s.item), ...state.stash].some((i) => i?.star === 2)) return false;
+      if (ef.kind === 'BUFF' && state.slots.filter((s) => s.item).length < 2) return false;
     }
     return true;
   });
+}
+
+export function rollEncounter(state: RunState): string[] {
+  const rng = rngFor(state, 777);
+  const pool = encounterPool(state);
   const out: string[] = [];
   while (out.length < 3 && pool.length) {
     const e = rng.weighted(pool, (x) => x.weight ?? 1);
@@ -1103,7 +1150,7 @@ export function beginDay(state: RunState): RunState {
     next.shop = lucky ? lucky.shop : rollShop({ ...next, shop: state.shop }, rng);
     next.lucky = lucky?.lucky ?? null;
   }
-  if (!next.pendingChoice && isEncounterDay(next)) next.pendingChoice = { kind: 'ENCOUNTER', options: rollEncounter(next) };
+  if (!next.pendingChoice && isEncounterDay(next)) next.pendingChoice = { kind: 'ENCOUNTER', ...rollVisitor(next) };
   promoteChoice(next);
   return next;
 }

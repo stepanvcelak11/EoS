@@ -1,4 +1,4 @@
-import { CHOICE_MAP, PERK_MAP } from '../data/choices';
+import { CHOICE_MAP, PERK_MAP, VISITOR_MAP } from '../data/choices';
 import { useState } from 'react';
 import { ITEM_MAP, RARITY_COLOR, RARITY_LABEL } from '../data/items';
 import type { RunState } from '../types/game';
@@ -14,10 +14,16 @@ const TITLES = {
 export default function ChoiceModal({ run, onChoose, onCancel }: { run: RunState; onChoose: (id: string) => void; onCancel?: () => void }) {
   const pc = run.pendingChoice;
   if (!pc) return null;
-  const t = TITLES[pc.kind];
+  const vis = pc.kind === 'ENCOUNTER' && pc.visitor ? VISITOR_MAP[pc.visitor] : undefined;
+  const t = vis ? { title: `Návštěva: ${vis.name}`, sub: `${vis.text} Vyberte jednu ze dvou možností.` } : TITLES[pc.kind];
   return (
     <div className="fixed inset-0 safe-fixed z-50 flex items-center justify-center bg-black/75 p-3">
       <div className="parchment anim-in max-h-full w-full max-w-3xl overflow-y-auto rounded-xl p-4">
+        {vis && (
+          <div className="mb-1 flex justify-center">
+            <Art k={vis.art} size={64} />
+          </div>
+        )}
         <h2 className="title-font text-center text-2xl font-bold text-stone-900">{t.title}</h2>
         <p className="mb-3 text-center text-sm text-stone-700">
           {t.sub}
@@ -26,7 +32,7 @@ export default function ChoiceModal({ run, onChoose, onCancel }: { run: RunState
         {pc.kind === 'CHEST' ? (
           <ChestPicker options={pc.options} onChoose={onChoose} />
         ) : (
-          <div className={`grid gap-2 ${pc.options.length > 3 ? 'sm:grid-cols-2' : 'sm:grid-cols-3'}`}>
+          <div className={`grid gap-2 ${pc.options.length > 3 || pc.options.length === 2 ? 'sm:grid-cols-2' : 'sm:grid-cols-3'}`}>
             {pc.options.map((id) => {
               const d = pc.kind === 'PERK' ? PERK_MAP[id] : CHOICE_MAP[id];
               if (!d) return null;
