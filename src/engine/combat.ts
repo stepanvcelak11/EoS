@@ -212,6 +212,16 @@ export class Combat {
           }
           kinds.push('GROW');
           break;
+        case 'BASH': {
+          const amount = Math.round((me.shield * e.bash) / 100);
+          if (amount > 0) {
+            const [hp, ab] = this.hurt(foe, amount);
+            dealtNow += hp + ab;
+            absorbedNow += ab;
+            kinds.push('DMG');
+          }
+          break;
+        }
         case 'CLEANSE':
           me.burn = Math.max(0, me.burn - e.cleanse);
           me.poison = Math.max(0, me.poison - e.cleanse);

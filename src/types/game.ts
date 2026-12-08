@@ -19,7 +19,8 @@ export type ActionKind =
   | 'TRIGGER_ADJ' // okamžitě spustí sousední předměty (volitelně jen se štítkem)
   | 'GROW' // trvale (v boji) zvýší vlastní poškození
   | 'GROW_ADJ' // trvale zvýší poškození sousedů
-  | 'CLEANSE'; // odstraní vlastní hoření a jed
+  | 'CLEANSE' // odstraní vlastní hoření a jed
+  | 'BASH'; // poškození = v % aktuálního vlastního štítu
 
 export interface ItemAction {
   k: ActionKind;

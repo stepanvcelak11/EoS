@@ -254,6 +254,9 @@ export function describeLines(def: ItemDef, star: Star, eff?: EffItem | null): {
       case 'GROW_ADJ':
         out.push({ icon: 'grow', text: `Každý výstřel: sousedé +${fmt(a.v * F)} poškození` });
         break;
+      case 'BASH':
+        out.push({ icon: 'dmg', text: `Poškození ${fmt(a.v * P)} % vašeho aktuálního štítu` });
+        break;
       case 'CLEANSE':
         out.push({ icon: 'cleanse', text: `Odstraní ${fmt(a.v * F)} Hoření a Jedu z vaší pevnosti` });
         break;

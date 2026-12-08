@@ -48,6 +48,7 @@ export interface EffItem {
   grow: number;
   growAdj: number;
   cleanse: number;
+  bash: number;
   crit: number;
   multi: number;
   furnaceBurn: number;
@@ -107,6 +108,7 @@ export function computeItem(ctx: FortContext, idx: number): EffItem | null {
   const grow = actionVal(def, 'GROW') * F;
   const growAdj = actionVal(def, 'GROW_ADJ') * F;
   const cleanse = actionVal(def, 'CLEANSE') * F;
+  const bash = actionVal(def, 'BASH') * P;
   const trig = def.actions.find((a) => a.k === 'TRIGGER_ADJ');
   let crit = 0;
   let multi = 0;
@@ -276,6 +278,7 @@ export function computeItem(ctx: FortContext, idx: number): EffItem | null {
     grow,
     growAdj,
     cleanse,
+    bash,
     crit: Math.min(1, crit),
     multi,
     furnaceBurn,
@@ -316,7 +319,7 @@ export function fortPower(ctx: FortContext): number {
     const cd = e.cooldown ?? 0;
     if (cd > 0) {
       const rate = (1 + e.multi) / cd;
-      p += rate * (e.dmg * (1 + e.crit) + e.shield * 0.7 + e.heal * 0.8 + e.burn * 2.4 + e.poison * 4 + e.regen * 5 + e.grow * 6 + e.slow * 4 + e.haste * 5 + e.charge * 6 + (e.trigger ? 12 : 0));
+      p += rate * (e.dmg * (1 + e.crit) + e.shield * 0.7 + e.heal * 0.8 + e.burn * 2.4 + e.poison * 4 + e.regen * 5 + e.grow * 6 + e.slow * 4 + e.haste * 5 + e.charge * 6 + e.bash * 0.45 + (e.trigger ? 12 : 0));
     }
     p += e.startShield * 0.04 + e.startRegen * 0.4 + e.maxHp * 0.03;
     // pasivní podpora: hodnota je už promítnutá do sousedů
@@ -325,5 +328,5 @@ export function fortPower(ctx: FortContext): number {
 }
 
 export function hasDamage(def: ItemDef): boolean {
-  return has(def, 'DMG');
+  return has(def, 'DMG') || has(def, 'BASH');
 }
