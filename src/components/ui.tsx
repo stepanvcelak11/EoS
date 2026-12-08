@@ -9,7 +9,17 @@ import type { ItemDef, OwnedItem, SlotType, Star, Tag } from '../types/game';
 // ---------------------------------------------------------------------------
 
 export function Art({ k, size = 32, className = '', style }: { k: string; size?: number; className?: string; style?: React.CSSProperties }) {
-  return <img src={artUrl(k, Math.max(32, Math.min(128, size)))} width={size} height={size} alt="" draggable={false} className={`pointer-events-none select-none ${className}`} style={style} />;
+  return (
+    <img
+      src={artUrl(k, Math.max(32, Math.min(128, size)))}
+      width={size}
+      height={size}
+      alt=""
+      draggable={false}
+      className={`pointer-events-none shrink-0 select-none object-contain ${className}`}
+      style={{ width: size, height: size, ...style }}
+    />
+  );
 }
 
 type UiName =
