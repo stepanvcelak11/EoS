@@ -1112,15 +1112,24 @@ Object.assign(ARTS, {
     flame(c, 58, 12, 0.6);
   },
   lion: (c: Ctx) => {
-    for (let i = 0; i < 12; i++) {
-      const a = (i / 12) * Math.PI * 2;
-      poly(c, [32 + Math.cos(a - 0.3) * 14, 34 + Math.sin(a - 0.3) * 14, 32 + Math.cos(a) * 26, 34 + Math.sin(a) * 26, 32 + Math.cos(a + 0.3) * 14, 34 + Math.sin(a + 0.3) * 14], '#b8862f');
+    // hříva z kadeří
+    for (let i = 0; i < 14; i++) {
+      const a = (i / 14) * Math.PI * 2;
+      circle(c, 32 + Math.cos(a) * 17, 36 + Math.sin(a) * 17, 7, i % 2 ? '#8a4a1c' : '#a65d24');
     }
-    circle(c, 32, 34, 15, '#e8c547');
-    circle(c, 26, 30, 1.8, '#1c1917', false);
-    circle(c, 38, 30, 1.8, '#1c1917', false);
-    poly(c, [29, 36, 35, 36, 32, 40], '#6b3a1e');
-    poly(c, [22, 8, 26, 2, 32, 8, 38, 2, 42, 8, 42, 14, 22, 14], '#ffd43b');
+    circle(c, 32, 36, 15, '#a65d24', false);
+    // uši a tvář
+    circle(c, 21, 25, 4, '#e0a85a');
+    circle(c, 43, 25, 4, '#e0a85a');
+    poly(c, [20, 30, 32, 22, 44, 30, 42, 44, 32, 50, 22, 44], '#e8b866');
+    poly(c, [26, 40, 32, 38, 38, 40, 36, 48, 32, 50, 28, 48], '#f2d39a', false);
+    circle(c, 26, 33, 2, '#1c1917', false);
+    circle(c, 38, 33, 2, '#1c1917', false);
+    poly(c, [29, 39, 35, 39, 32, 43], '#5b2a14');
+    line(c, 32, 43, 32, 46, '#5b2a14', 1);
+    // koruna
+    poly(c, [20, 16, 22, 6, 27, 12, 32, 3, 37, 12, 42, 6, 44, 16], '#ffd43b');
+    circle(c, 32, 11, 1.6, '#c0392b', false);
   },
   fritz: (c: Ctx) => {
     soldier(c, 28, 30, '#1d3b70', 'tricorn');

@@ -247,6 +247,9 @@ function biasWeight(state: RunState, def: ItemDef): number {
   if (nation && def.tags.some((t) => nation.favoredTags.includes(t))) w += 0.5;
   // lehké vychýlení k tomu, co už vlastníte
   for (const s of state.slots) if (s.item && ITEM_MAP[s.item.itemId].tags.some((t) => def.tags.includes(t))) w += 0.12;
+  // jednota národa: předměty národů, které už máte v pevnosti
+  const dn = ITEM_NATION[def.id];
+  if (dn) for (const s of state.slots) if (s.item && ITEM_NATION[s.item.itemId] === dn) w += 0.1;
   // kopie vlastněných předmětů (usnadňuje slučování)
   const owned = [...state.slots.map((s) => s.item), ...state.stash].some((x) => x?.itemId === def.id && x.star < 3);
   if (owned) w += 0.4;

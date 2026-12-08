@@ -1,5 +1,5 @@
 // Výpočet efektivních hodnot předmětů v pevnosti (hvězdy, sousedé, pozice, národ, výsady)
-import { ITEM_MAP, starMult } from '../data/items';
+import { ITEM_MAP, ITEM_NATION, starMult } from '../data/items';
 import { NATION_MAP } from '../data/nations';
 import { PERK_MAP } from '../data/choices';
 import type { FortSlot, ItemDef, OwnedItem, Tag } from '../types/game';
@@ -255,6 +255,23 @@ export function computeItem(ctx: FortContext, idx: number): EffItem | null {
     if (pk.cdPct && def.cooldown) cdPct += pk.cdPct;
   }
 
+  // jednota národa: více předmětů stejného národa v pevnosti se navzájem posiluje
+  const nid = ITEM_NATION[def.id];
+  if (nid && !nid.startsWith('n:')) {
+    const cnt = unityCounts(ctx.slots, ctx.unlocked)[nid] ?? 0;
+    const pct = unityPct(cnt);
+    if (pct > 0) {
+      if (dmg > 0) dmgPct += pct;
+      shield *= 1 + pct;
+      startShield *= 1 + pct;
+      heal *= 1 + pct;
+      burn *= 1 + pct;
+      poison *= 1 + pct;
+      regen *= 1 + pct;
+      bonuses.push(`Jednota národa (${cnt} předměty) +${Math.round(pct * 100)} %`);
+    }
+  }
+
   dmg = Math.round(dmg * (1 + dmgPct));
   let cooldown: number | null = null;
   if (def.cooldown) cooldown = Math.max(MIN_COOLDOWN, def.cooldown / Math.max(0.5, 1 + cdPct));
@@ -334,4 +351,25 @@ export function hasDamage(def: ItemDef): boolean {
 /** Protiútok roste s hvězdou rychleji než procentní bonusy */
 export function bashMult(star: number): number {
   return star === 1 ? 1 : star === 2 ? 1.75 : 2.5;
+}
+
+/** Prahy jednoty národa: 3 předměty +10 %, 5 předmětů +20 %, 7 předmětů +30 % */
+export const UNITY_TIERS: [number, number][] = [
+  [7, 0.3],
+  [5, 0.2],
+  [3, 0.1],
+];
+export function unityPct(count: number): number {
+  for (const [n, p] of UNITY_TIERS) if (count >= n) return p;
+  return 0;
+}
+/** Počet předmětů každého národa v odemčené části pevnosti */
+export function unityCounts(slots: FortSlot[], unlocked: number): Record<string, number> {
+  const out: Record<string, number> = {};
+  slots.forEach((s, i) => {
+    if (!s.item || i >= unlocked) return;
+    const n = ITEM_NATION[s.item.itemId];
+    if (n && !n.startsWith('n:')) out[n] = (out[n] ?? 0) + 1;
+  });
+  return out;
 }

@@ -43,7 +43,7 @@ import {
   type ActionResult,
   type Loc,
 } from '../engine/run';
-import { FORT_COLS, FORT_ROWS, computeItem, fortPower, slotsForLevel } from '../engine/stats';
+import { FORT_COLS, FORT_ROWS, computeItem, fortPower, slotsForLevel, unityCounts, unityPct } from '../engine/stats';
 import { sound } from '../engine/soundEngine';
 import type { Cost, OwnedItem, Resource, RunState, SlotType } from '../types/game';
 import { Art, ItemDetail, ItemTile, Modal, SlotBadge, Stars, UiIcon } from './ui';
@@ -101,6 +101,7 @@ export default function ShopScreen({ run, onOpenSettings, onRunChange, onStartBa
   const [showMenu, setShowMenu] = useState(false);
   const [sheet, setSheet] = useState(false);
   const [slotInfo, setSlotInfo] = useState<SlotType | 'ALL' | null>(null);
+  const [unityInfo, setUnityInfo] = useState(false);
   const toastId = useRef(0);
   const dragRef = useRef<DragState | null>(null);
   const runRef = useRef(run);
@@ -568,6 +569,9 @@ export default function ShopScreen({ run, onOpenSettings, onRunChange, onStartBa
         </div>
       </header>
   );
+  const unityList = Object.entries(unityCounts(run.slots, unlocked))
+    .filter(([, c]) => c >= 2)
+    .sort((a, b) => b[1] - a[1]);
   const fortEl = (
           <section className="relative w-full rounded-xl p-2 pt-7" style={{ maxWidth: Math.max(400, slotPx * 4 + 64), background: 'linear-gradient(180deg,#8c8577 0%,#6f695e 60%,#5a554c 100%)', border: '3px solid #1c1917', boxShadow: 'inset 0 2px 0 rgba(255,255,255,0.25), 0 6px 18px rgba(0,0,0,0.5)' }}>
             {/* cimbuří */}
@@ -595,6 +599,21 @@ export default function ShopScreen({ run, onOpenSettings, onRunChange, onStartBa
                 </div>
               ))}
             </div>
+            {unityList.length > 0 && (
+              <button className="mt-1.5 flex w-full flex-wrap items-center gap-1 text-left" onClick={() => setUnityInfo(true)} aria-label="Jednota národa">
+                {unityList.map(([n, cnt]) => {
+                  const pct = unityPct(cnt);
+                  const next = [3, 5, 7].find((t) => t > cnt);
+                  return (
+                    <span key={n} className={`flex items-center gap-0.5 rounded px-1 py-0.5 text-[10px] font-bold ${pct ? 'bg-amber-300 text-stone-900' : 'bg-black/25 text-amber-50/80'}`} style={{ border: '1px solid #1c1917' }}>
+                      <Art k={`flag:${NATION_MAP[n]?.flag ?? n}`} size={13} />
+                      {cnt}
+                      {pct ? ` +${Math.round(pct * 100)} %` : next ? `/${next}` : ''}
+                    </span>
+                  );
+                })}
+              </button>
+            )}
           </section>
   );
   const stashEl = (
@@ -698,6 +717,27 @@ export default function ShopScreen({ run, onOpenSettings, onRunChange, onStartBa
     <>
 
 
+      {unityInfo && (
+        <Modal title="Jednota národa" onClose={() => setUnityInfo(false)}>
+          <p className="text-sm text-stone-800">Předměty stejného národa v pevnosti se navzájem posilují (poškození, štít, léčení, hoření i jed):</p>
+          <ul className="mt-1 space-y-0.5 text-sm font-bold text-stone-900">
+            <li>3 předměty: +10 %</li>
+            <li>5 předmětů: +20 %</li>
+            <li>7 předmětů: +30 %</li>
+          </ul>
+          <div className="mt-2 space-y-1">
+            {unityList.map(([n, cnt]) => (
+              <div key={n} className="flex items-center gap-2 rounded bg-stone-900/5 px-2 py-1 text-sm">
+                <Art k={`flag:${NATION_MAP[n]?.flag ?? n}`} size={20} />
+                <span className="flex-1 font-bold">{NATION_MAP[n]?.name}</span>
+                <span>{cnt} předm.</span>
+                <span className={`w-14 text-right font-bold ${unityPct(cnt) ? 'text-green-800' : 'text-stone-500'}`}>{unityPct(cnt) ? `+${Math.round(unityPct(cnt) * 100)} %` : '—'}</span>
+              </div>
+            ))}
+          </div>
+          <p className="mt-2 text-xs text-stone-600">Batoh se nepočítá. Neutrální sady jednotu nemají.</p>
+        </Modal>
+      )}
       {slotInfo && (
         <Modal title={slotInfo === 'ALL' ? 'Zvláštní pozice v pevnosti' : SLOT_INFO[slotInfo].name} onClose={() => setSlotInfo(null)}>
           {slotInfo !== 'ALL' && (
