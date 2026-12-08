@@ -35,10 +35,10 @@ Hráč chce i rozložení obrazovky jako v Oaken Tower (vzhled/kresby zůstávaj
 1. [x] Bojové stavy: krvácení (bleed), šok (shock), upíří léčení (lifesteal), náboje (charges), min. časovač 1 s
 2. [x] Lektvary navíc: krvácení, šok, Fantomový nápoj (+1 opakování), Časové tonikum (−0,5 s), zlato, zkušenosti, max. životy, příjem, úroveň, štěstí, Morph, Mirror Elixir (kopie předmětu), Potion of Appearance, Ink, Gold Plating, slabé/silné varianty
 3. [ ] 4 stupně předmětů (obyčejný, ★, ★★, ★★★) a Hvězdný lektvar (obyčejný → ★)
-4. [ ] Efekty stupňů podle předmětů Oaken Tower (When another X triggers, Start of Combat, On Trigger, permanently gain…)
+4. [x] (157 předmětů má jedinečnou schopnost – src/data/hooks.ts) Efekty stupňů podle předmětů Oaken Tower (When another X triggers, Start of Combat, On Trigger, permanently gain…)
 5. [ ] Typy pozic (slot buffs) podle Oaken Tower: Artillery, Vitality, Multicast, Burn, Poison, Heal, Shield, Damage, Crit, Night, Hex, Shock, Midas
 6. [ ] Zbylé události a návštěvníci podle dnů (Priest d3, Blacksmith d4, … Cleric d8, Celestia d9 – přání se splní za 2 dny)
 7. [ ] Zbylé výsady (perky) a požehnání
 8. [ ] Prokleté předměty, kované předměty (forged), speciální předměty
 9. [ ] Nekonečný režim (endless) podle Oaken Tower
-10. [ ] Limit 10 spuštění za sekundu
+10. [x] Limit 10 spuštění za sekundu – ZÁMĚRNĚ NE (přání hráče): počet útoků vždy odpovídá číslům, animace se jen zředí; místo toho nejvýše 3 Fantomové nápoje na předmět

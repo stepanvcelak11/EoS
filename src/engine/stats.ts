@@ -2,7 +2,7 @@
 import { ITEM_MAP, ITEM_NATION, defAtStar, starMult } from '../data/items';
 import { NATION_MAP } from '../data/nations';
 import { PERK_MAP } from '../data/choices';
-import type { FortSlot, ItemDef, OwnedItem, Tag } from '../types/game';
+import type { FortSlot, ItemDef, ItemHook, OwnedItem, Tag } from '../types/game';
 
 export const FORT_COLS = 3;
 export const FORT_ROWS = 4;
@@ -65,6 +65,8 @@ export interface EffItem {
   startRegen: number;
   startHasteAll: number;
   maxHp: number;
+  /** jedinečné schopnosti s hodnotami podle hvězd */
+  hooks: ItemHook[];
   bonuses: string[]; // lidsky čitelné zdroje bonusů
 }
 
@@ -193,6 +195,7 @@ export function computeItem(ctx: FortContext, idx: number): EffItem | null {
     if (m.dmg && dmg > 0) dmg += m.dmg;
     if (m.crit && dmg > 0) crit += m.crit / 100;
     if (m.shield && shield > 0) shield += m.shield;
+    else if (m.shield) startShield += m.shield;
     if (m.heal && heal > 0) heal += m.heal;
     if (m.cd && def.cooldown) cdPct += m.cd / 100;
     if (m.cdSec && def.cooldown) cdSec += m.cdSec;
@@ -200,7 +203,7 @@ export function computeItem(ctx: FortContext, idx: number): EffItem | null {
     if (m.poison) poison += m.poison;
     if (m.bleed) bleed += m.bleed;
     if (m.shock) shock += m.shock;
-    if (m.multi) multi += m.multi;
+    if (m.multi) multi += Math.min(3, m.multi);
     if (m.lifesteal) lifesteal = 0.5;
     const parts = [
       m.dmg && `+${m.dmg} poškození`,
@@ -425,9 +428,24 @@ export function computeItem(ctx: FortContext, idx: number): EffItem | null {
     startShield: Math.round(startShield),
     startRegen: Math.round(startRegen),
     startHasteAll,
-    maxHp,
+    maxHp: maxHp + (item.mods?.maxHp ?? 0),
+    hooks: scaleHooks(def, star),
     bonuses,
   };
+}
+
+const DUR_DO = new Set(['CHARGE', 'CHARGE_ADJ', 'CHARGE_ALL', 'HASTE', 'HASTE_ADJ', 'HASTE_ALL', 'SLOW']);
+const COUNT_DO = new Set(['FIRE', 'TRIGGER_ADJ', 'TRIGGER_RANDOM']);
+/** Hodnoty jedinečných schopností podle hvězd */
+export function scaleHooks(def: ItemDef, star: number): ItemHook[] {
+  if (!def.hooks?.length) return [];
+  const R = def.rarity;
+  return def.hooks.map((h) => {
+    if (COUNT_DO.has(h.do)) return h;
+    const m = DUR_DO.has(h.do) ? starMult(star, 'dur', R) : h.do === 'CRIT_UP' ? starMult(star, 'pct', R) : starMult(star, 'flat', R);
+    const v = h.v * m;
+    return { ...h, v: v < 3 ? Math.round(v * 10) / 10 : Math.round(v) };
+  });
 }
 
 export function computeFort(ctx: FortContext): EffItem[] {

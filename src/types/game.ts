@@ -71,6 +71,51 @@ export type PassiveKind =
   | 'GAIN_HEAL' // po každé bitvě v pevnosti trvale +v k léčení
   | 'GAIN_DMG'; // po každé bitvě v pevnosti trvale +v k poškození
 
+/** Kdy se spustí jedinečná schopnost předmětu (vzor: efekty předmětů Oaken Tower) */
+export type HookWhen =
+  | 'START' // na začátku boje
+  | 'FIRE' // při každém výstřelu tohoto předmětu (n = každý n-tý)
+  | 'CRIT' // když tento předmět kriticky zasáhne
+  | 'ALLY_CRIT' // když kterýkoli váš předmět kriticky zasáhne
+  | 'ALLY_TAG' // když vystřelí jiný váš předmět se štítkem tag
+  | 'ALLY_NATION' // když vystřelí jiný předmět stejného národa
+  | 'ADJ_FIRE' // když vystřelí sousední předmět
+  | 'HURT' // když vaši pevnost zasáhne nepřátelský předmět
+  | 'LOW_HP' // poprvé, když životy klesnou pod 50 %
+  | 'SHIELD_GONE' // když nepřítel prorazí váš štít
+  | 'FOE_FIRE' // když vystřelí nepřátelský předmět
+  | 'EVERY'; // každých n sekund
+export type HookDo =
+  | 'DMG' | 'SHIELD' | 'HEAL' | 'BURN' | 'POISON' | 'BLEED' | 'SHOCK' | 'REGEN' | 'CLEANSE' | 'SLOW'
+  | 'GROW' // tento předmět +v poškození do konce boje
+  | 'GROW_SH' // tento předmět +v štítu do konce boje
+  | 'GROW_HEAL' // tento předmět +v léčení do konce boje
+  | 'GROW_TAG' // všechny vaše předměty se štítkem tag +v poškození
+  | 'GROW_ADJ' // sousedé +v poškození
+  | 'CRIT_UP' // tento předmět +v % kritického zásahu do konce boje
+  | 'CHARGE' // tento předmět se nabije o v s
+  | 'CHARGE_ADJ' // sousedé se nabijí o v s
+  | 'CHARGE_ALL' // všechny vaše předměty se nabijí o v s
+  | 'FIRE' // tento předmět se spustí v×
+  | 'TRIGGER_ADJ' // spustí sousední předměty
+  | 'TRIGGER_RANDOM' // spustí náhodný váš předmět
+  | 'HASTE' | 'HASTE_ADJ' | 'HASTE_ALL' // zrychlení na v s
+  | 'DMG_TAG' // poškození v × počet vašich předmětů se štítkem tag
+  | 'PERM_DMG' | 'PERM_SHIELD' | 'PERM_HEAL' | 'PERM_MAXHP'; // trvalý zisk (zůstane po boji)
+export type HookIf = 'FOE_BURNING' | 'FOE_POISONED' | 'FOE_NO_SHIELD' | 'MY_SHIELD' | 'MY_LOW_HP';
+
+export interface ItemHook {
+  on: HookWhen;
+  do: HookDo;
+  v: number;
+  /** každý n-tý výskyt (u EVERY: počet sekund) */
+  n?: number;
+  tag?: Tag;
+  /** nejvýše tolikrát za boj */
+  max?: number;
+  if?: HookIf;
+}
+
 export interface ItemPassive {
   k: PassiveKind;
   v: number;
@@ -95,6 +140,8 @@ export interface ItemDef {
   potion?: PotionDef;
   /** předmět může vystřelit jen tolikrát za boj (náboje) */
   charges?: number;
+  /** jedinečné schopnosti předmětu */
+  hooks?: ItemHook[];
 }
 
 export interface StarUpgrade {
@@ -125,6 +172,8 @@ export interface ItemMods {
   shock?: number;
   multi?: number; // opakované výstřely navíc
   lifesteal?: boolean;
+  /** trvale získané max. životy (schopnosti „trvale získej“) */
+  maxHp?: number;
   /** předmět se počítá i k tomuto národu (Pečeť spojenectví) */
   nation?: string;
 }

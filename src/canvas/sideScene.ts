@@ -260,6 +260,8 @@ export class SideBattleScene {
   private seen = 0;
   private now = 0;
   private flash = new Map<string, number>();
+  /** poslední vystřelený projektil předmětu – při velmi rychlé palbě se animace zředí (čísla zůstávají přesná) */
+  private lastShot = new Map<string, number>();
   private hitAt: [number, number] = [-9, -9];
   private deadAt: [number, number] = [-1, -1];
   private unitPos = new Map<string, { x: number; y: number; kind: FieldKind | null; n: number }>();
@@ -436,7 +438,10 @@ export class SideBattleScene {
     const from = this.posOf(e.side, e.idx);
     const foe = fortTarget((1 - e.side) as 0 | 1);
     const me = fortTarget(e.side);
-    this.flash.set(`${e.side}_${e.idx}`, this.now);
+    const key = `${e.side}_${e.idx}`;
+    this.flash.set(key, this.now);
+    const thin = this.now - (this.lastShot.get(key) ?? -9) < 0.12;
+    if (!thin) this.lastShot.set(key, this.now);
     const tx = foe.x + (Math.random() - 0.5) * 70;
     const ty = foe.y + (Math.random() - 0.5) * 60;
     const tags = def.tags;
@@ -464,10 +469,12 @@ export class SideBattleScene {
         dur = 0.7;
       }
       const col = has('BURN') ? '#ff7a1a' : has('POISON') ? '#7bd389' : '#f4f0e6';
-      if (kind === 'RIDER') this.fx.push({ kind, x0: from.x, y0: from.y + 10, x1: foe.x + (e.side === 0 ? -50 : 50), y1: 246 + tierY((1 - e.side) as 0 | 1), t0: this.now, dur, color: col, art: fieldArt('CAV', def) });
+      if (thin) {
+        /* zředěná animace: bez projektilu a kouře */
+      } else if (kind === 'RIDER') this.fx.push({ kind, x0: from.x, y0: from.y + 10, x1: foe.x + (e.side === 0 ? -50 : 50), y1: 246 + tierY((1 - e.side) as 0 | 1), t0: this.now, dur, color: col, art: fieldArt('CAV', def) });
       else this.fx.push({ kind, x0: from.x, y0: from.y, x1: tx, y1: ty, t0: this.now, dur, color: col, arc, art: def.art });
       const dir = e.side === 0 ? 1 : -1;
-      this.fx.push({ kind: 'SMOKE', x0: from.x + dir * 10, y0: from.y - 2, x1: 0, y1: 0, t0: this.now, dur: 0.7, color: '#e7e2d8', size: kind === 'BALL' ? 9 : 5 });
+      if (!thin) this.fx.push({ kind: 'SMOKE', x0: from.x + dir * 10, y0: from.y - 2, x1: 0, y1: 0, t0: this.now, dur: 0.7, color: '#e7e2d8', size: kind === 'BALL' ? 9 : 5 });
       if (e.dmg > 0) {
         const showNum = getSettings().dmgNumbers;
         const hx = kind === 'RIDER' ? foe.x + (e.side === 0 ? -40 : 40) : tx;

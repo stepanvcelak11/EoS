@@ -2,9 +2,9 @@ import type { ReactNode } from 'react';
 import { artUrl } from '../canvas/art';
 import { ITEM_MAP, ITEM_NATION, NEUTRAL_SETS, RARITY_COLOR, RARITY_DARK, RARITY_LABEL, SLOT_INFO, TAG_COLOR, TAG_LABEL, defAtStar, growsWithBattles, starMult, starUpgrades } from '../data/items';
 import type { EffItem } from '../engine/stats';
-import { bashMult } from '../engine/stats';
+import { bashMult, scaleHooks } from '../engine/stats';
 import { NATION_MAP } from '../data/nations';
-import type { ItemDef, OwnedItem, SlotType, Star, Tag } from '../types/game';
+import type { ItemDef, ItemHook, OwnedItem, SlotType, Star, Tag } from '../types/game';
 
 // ---------------------------------------------------------------------------
 // Vlastní ikony
@@ -247,7 +247,7 @@ export function describeLines(def: ItemDef, star: Star, eff?: EffItem | null): {
       SHOCK: ['shock', `Použijte na předmět s časovačem: trvale +${v} šoku`],
       BURN: ['burn', `Použijte na předmět s časovačem: trvale +${v} hoření`],
       POISON: ['poison', `Použijte na předmět s časovačem: trvale +${v} jedu`],
-      MULTI: ['multi', `Použijte na předmět s časovačem: trvale +${v} opakovaný výstřel`],
+      MULTI: ['multi', `Použijte na předmět s časovačem: trvale +${v} opakovaný výstřel (nejvýše 3 nápoje na předmět; útoky za sekundu nejsou omezené)`],
       CDSEC: ['clock', `Použijte na předmět s časovačem: trvale o ${v} s rychlejší`],
       LIFESTEAL: ['heal', 'Esence: předmět natrvalo léčí 50 % poškození, které způsobí'],
       COPY: ['grow', 'Použijte na předmět: do batohu získáte jeho kopii ★'],
@@ -455,6 +455,7 @@ export function describeLines(def: ItemDef, star: Star, eff?: EffItem | null): {
         break;
     }
   }
+  for (const h of scaleHooks(def, star)) out.push(hookLine(h));
   if (eff) {
     if (eff.startShield > 0 && !full.passives.some((p) => p.k === 'START_SHIELD' || p.k === 'SHIELD_PER_GOLD' || p.k === 'GAIN_SHIELD')) out.push({ icon: 'shield', text: `Na začátku boje: štít ${eff.startShield}`, boosted: true });
     if (eff.startRegen > 0 && !full.passives.some((p) => p.k === 'START_REGEN')) out.push({ icon: 'regen', text: `Na začátku boje: Regenerace ${eff.startRegen}`, boosted: true });
@@ -469,6 +470,74 @@ export function describeLines(def: ItemDef, star: Star, eff?: EffItem | null): {
     if (eff.multi > 0 && !full.passives.some((p) => p.k === 'MULTI')) out.push({ icon: 'multi', text: `${fmt(eff.multi * 100)} % šance vystřelit znovu`, boosted: true });
   }
   return out;
+}
+
+const tagL = (t?: Tag) => (t ? TAG_LABEL[t].toLowerCase() : '');
+/** Popis jedinečné schopnosti předmětu */
+export function hookLine(h: ItemHook): { icon: string; text: string } {
+  const v = fmt(h.v);
+  const n = h.n;
+  let when = '';
+  switch (h.on) {
+    case 'START': when = 'Na začátku boje'; break;
+    case 'FIRE': when = n ? `Každý ${n}. výstřel` : h.max === 1 ? 'První výstřel' : 'Při každém výstřelu'; break;
+    case 'CRIT': when = 'Při kritickém zásahu'; break;
+    case 'ALLY_CRIT': when = 'Když jiný váš předmět kriticky zasáhne'; break;
+    case 'ALLY_TAG': when = `Když vystřelí jiný předmět (${tagL(h.tag)})`; break;
+    case 'ALLY_NATION': when = 'Když vystřelí jiný předmět stejného národa'; break;
+    case 'ADJ_FIRE': when = 'Když vystřelí soused'; break;
+    case 'HURT': when = 'Když vás zasáhne nepřátelský předmět'; break;
+    case 'LOW_HP': when = 'Poprvé pod 50 % životů'; break;
+    case 'SHIELD_GONE': when = 'Když nepřítel prorazí váš štít'; break;
+    case 'FOE_FIRE': when = 'Když vystřelí nepřátelský předmět'; break;
+    case 'EVERY': when = `Každých ${n} s`; break;
+  }
+  if (n && h.on !== 'FIRE' && h.on !== 'EVERY') when += ` – každý ${n}.`;
+  const cond: Record<string, string> = {
+    FOE_BURNING: ', pokud nepřítel hoří',
+    FOE_POISONED: ', je-li nepřítel otráven',
+    FOE_NO_SHIELD: ', pokud nepřítel nemá štít',
+    MY_SHIELD: ', pokud máte štít',
+    MY_LOW_HP: ', pokud máte pod 50 % životů',
+  };
+  if (h.if) when += cond[h.if];
+  const D: Record<string, [string, string]> = {
+    DMG: ['dmg', `${v} poškození navíc`],
+    DMG_TAG: ['dmg', `${v} poškození za každý váš předmět (${tagL(h.tag)})`],
+    SHIELD: ['shield', `+${v} štítu`],
+    HEAL: ['heal', `vyléčí ${v}`],
+    BURN: ['burn', `+${v} hoření nepříteli`],
+    POISON: ['poison', `+${v} jedu nepříteli`],
+    BLEED: ['bleed', `+${v} krvácení nepříteli`],
+    SHOCK: ['shock', `+${v} šoku nepříteli`],
+    REGEN: ['regen', `+${v} regenerace`],
+    CLEANSE: ['cleanse', `odstraní ${v} hoření, jedu i šoku`],
+    SLOW: ['slow', `zpomalí náhodný nepřátelský předmět na ${v} s`],
+    GROW: ['grow', `+${v} poškození do konce boje`],
+    GROW_SH: ['grow', `+${v} k vlastnímu štítu do konce boje`],
+    GROW_HEAL: ['grow', `+${v} k vlastnímu léčení do konce boje`],
+    GROW_TAG: ['grow', `všechny vaše předměty (${tagL(h.tag)}) +${v} poškození do konce boje`],
+    GROW_ADJ: ['grow', `sousedé +${v} poškození do konce boje`],
+    CRIT_UP: ['crit', `+${v} % kritického zásahu do konce boje`],
+    CHARGE: ['charge', `nabije se o ${v} s`],
+    CHARGE_ADJ: ['charge', `sousedé se nabijí o ${v} s`],
+    CHARGE_ALL: ['charge', `ostatní předměty se nabijí o ${v} s`],
+    FIRE: ['trigger', h.v === 1 ? 'spustí se znovu' : `spustí se ${v}×`],
+    TRIGGER_ADJ: ['trigger', h.tag ? `spustí sousedy (${tagL(h.tag)})` : 'spustí sousední předměty'],
+    TRIGGER_RANDOM: ['trigger', 'spustí náhodný váš předmět'],
+    HASTE: ['haste', `zrychlí se na ${v} s`],
+    HASTE_ADJ: ['haste', `zrychlí sousedy na ${v} s`],
+    HASTE_ALL: ['haste', `zrychlí všechny vaše předměty na ${v} s`],
+    PERM_DMG: ['grow', `trvale +${v} poškození`],
+    PERM_SHIELD: ['grow', `trvale +${v} štítu`],
+    PERM_HEAL: ['grow', `trvale +${v} léčení`],
+    PERM_MAXHP: ['heart', `trvale +${v} max. životů`],
+  };
+  const [icon, what] = D[h.do];
+  let tail = '';
+  if (h.max && h.max > 1) tail = ` (nejvýše ${h.max}× za boj)`;
+  else if (h.max === 1 && h.on !== 'FIRE') tail = ' (jednou za boj)';
+  return { icon, text: `${when}: ${what}${tail}` };
 }
 
 const NUM_RE = /(\d+(?:,\d+)?)/;

@@ -1,4 +1,5 @@
 // Předměty pevnosti – doba střelného prachu (vlastní obsah)
+import { HOOKS } from './hooks';
 import type { ItemAction, ItemDef, ItemPassive, Rarity, SlotType, StarUpgrade, Tag } from '../types/game';
 
 export const RARITY_COST: Record<Rarity, number> = { BRONZE: 3, SILVER: 5, GOLD: 8, DIAMOND: 11 };
@@ -310,7 +311,8 @@ const SYNERGY: Record<string, ItemPassive[]> = {
   longhouse: [{ k: 'ADJ_NATION_CD', v: 8 }],
 };
 
-function scaleRarity(d0: ItemDef): ItemDef {
+function scaleRarity(d00: ItemDef): ItemDef {
+  const d0 = HOOKS[d00.id] ? { ...d00, hooks: HOOKS[d00.id] } : d00;
   const d = SYNERGY[d0.id] ? { ...d0, passives: [...d0.passives, ...SYNERGY[d0.id]] } : d0;
   const m = RARITY_POWER[d.rarity];
   if (m === 1) return d;

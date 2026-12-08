@@ -2,7 +2,7 @@
 import { COMMON_ITEMS, GOLD_UNITS, ITEMS, ITEM_MAP, ITEM_NATION, NATION_SETS, POTIONS, RARITY_COST, copiesOf, defAtStar, growsWithBattles, itemCostRes, starMult } from '../data/items';
 import { NATION_MAP } from '../data/nations';
 import { BLESSINGS, CHOICE_MAP, ENCOUNTERS, ENCOUNTER_DAYS, PERKS, PERK_MAP, SHIPMENTS, VISITORS } from '../data/choices';
-import type { Cost, Resource, EncounterEffect, FortSlot, ItemDef, OwnedItem, Rarity, RunState, ShopOffer, SideSetup, SlotType, Star } from '../types/game';
+import type { Cost, Resource, EncounterEffect, FortSlot, ItemDef, ItemMods, OwnedItem, Rarity, RunState, ShopOffer, SideSetup, SlotType, Star } from '../types/game';
 import { Rng, uid } from '../utils/rng';
 import { DAILY_MODS, combineMods, rankMods, type RunMods } from '../data/modes';
 import { FORT_SIZE, computeFort, computeMaxHp, slotsForLevel, unityCounts } from './stats';
@@ -735,9 +735,11 @@ export function potionBlock(state: RunState, potion: ItemDef, target: OwnedItem)
     case 'SHOCK':
     case 'BURN':
     case 'POISON':
-    case 'MULTI':
     case 'CDSEC':
       return td.cooldown ? null : 'Tento lektvar posílí jen předmět s časovačem.';
+    case 'MULTI':
+      if (!td.cooldown) return 'Tento lektvar posílí jen předmět s časovačem.';
+      return (target.mods?.multi ?? 0) >= MAX_MULTI_MODS ? `Předmět už unese nejvýše ${MAX_MULTI_MODS} opakování z nápojů.` : null;
     case 'LIFESTEAL':
       return has('DMG') ? (target.mods?.lifesteal ? 'Předmět už upíří léčení má.' : null) : 'Upíří esenci použijte na útočící předmět.';
     case 'MORPH':
@@ -1338,6 +1340,9 @@ export function lifeLoss(state: RunState): number {
   return Math.max(1, Math.round(base * mult));
 }
 
+/** Bez limitu útoků za sekundu (na rozdíl od Oaken Tower); místo toho nejvýše 3 Fantomové nápoje na předmět */
+export const MAX_MULTI_MODS = 3;
+
 export interface BattleOutcome {
   won: boolean;
   draw: boolean;
@@ -1345,6 +1350,8 @@ export interface BattleOutcome {
   opponentName: string;
   /** poškození jednotlivých předmětů v této bitvě (uid → poškození) */
   itemDamage?: Record<string, number>;
+  /** trvalé zisky předmětů ze schopností („trvale získej“) */
+  perm?: Record<string, ItemMods>;
 }
 
 export function applyBattleResult(state: RunState, res: BattleOutcome): { state: RunState; showVictory: boolean; defeated: boolean; livesLost: number } {
@@ -1358,6 +1365,15 @@ export function applyBattleResult(state: RunState, res: BattleOutcome): { state:
   }
   next.bestBattleDamage = Math.max(next.bestBattleDamage, res.damageDealt);
   let livesLost = 0;
+  // trvalé zisky ze schopností předmětů
+  if (res.perm) {
+    const add = (a: ItemMods | undefined, b: ItemMods): ItemMods => {
+      const m: ItemMods = { ...(a ?? {}) };
+      for (const k of ['dmg', 'shield', 'heal', 'maxHp'] as const) if (b[k]) m[k] = Math.round(((m[k] ?? 0) + (b[k] ?? 0)) * 10) / 10;
+      return m;
+    };
+    next.slots = next.slots.map((sl) => (sl.item && res.perm![sl.item.uid] ? { ...sl, item: { ...sl.item, mods: add(sl.item.mods, res.perm![sl.item.uid]) } } : sl));
+  }
   // Veteráni v pevnosti získají zkušenost z bitvy
   const unl = unlockedSlots(next);
   next.slots = next.slots.map((sl, i) => {
