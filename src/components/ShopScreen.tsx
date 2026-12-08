@@ -42,6 +42,12 @@ import {
   unlockedSlots,
   wouldFuse,
   xpToNext,
+  firstFreeStash,
+  stashShown,
+  ownedCopies,
+  luckBreakdown,
+  LUCKY_INFO,
+  LUCK_CAP,
   type ActionResult,
   type Loc,
 } from '../engine/run';
@@ -406,6 +412,7 @@ export default function ShopScreen({ run, onOpenSettings, onRunChange, onStartBa
           compact
           def={ITEM_MAP[selOffer.itemId]}
           star={1}
+          owned={ownedCopies(run, selOffer.itemId, 1)}
           footer={
             <div className="mt-3 flex flex-wrap gap-2">
               <button
@@ -432,6 +439,7 @@ export default function ShopScreen({ run, onOpenSettings, onRunChange, onStartBa
           def={ITEM_MAP[selOwned.itemId]}
           star={selOwned.star}
           eff={selEff}
+          owned={ITEM_MAP[selOwned.itemId].chest ? undefined : ownedCopies(run, selOwned.itemId, selOwned.star)}
           footer={
             <div className="mt-3 flex flex-wrap gap-2">
               {ITEM_MAP[selOwned.itemId].chest && (
@@ -470,9 +478,7 @@ export default function ShopScreen({ run, onOpenSettings, onRunChange, onStartBa
                 <button
                   className="btn-stone flex-1"
                   onClick={() => {
-                    const free = run.stash.findIndex((s) => !s);
-                    if (free < 0) toast('Batoh je plný.', 'err');
-                    else doMove(sel.loc, { area: 'stash', idx: free });
+                    doMove(sel.loc, { area: 'stash', idx: firstFreeStash(run) });
                     setSheet(false);
                   }}
                 >
@@ -637,19 +643,35 @@ export default function ShopScreen({ run, onOpenSettings, onRunChange, onStartBa
           <section className="w-full max-w-[400px] rounded-xl p-2" style={{ background: 'linear-gradient(180deg,#7a5530,#5a3c20)', border: '3px solid #1c1917', boxShadow: 'inset 0 2px 0 rgba(255,255,255,0.18)' }}>
             <div className="mb-1 flex items-center justify-between text-xs font-bold text-amber-50">
               <span className="flex items-center gap-1">
-                <Art k="wagon" size={18} /> Batoh ({run.stash.filter(Boolean).length}/{run.stash.length})
+                <Art k="wagon" size={18} /> Batoh ({run.stash.filter(Boolean).length})
               </span>
               {midW >= 300 && <span className="text-[10px] font-normal text-amber-100/70">Předměty zde nebojují</span>}
             </div>
-            <div className="grid grid-cols-5 justify-items-center gap-1 sm:grid-cols-5">{run.stash.map((_, i) => renderSlot({ area: 'stash', idx: i }, stashPx))}</div>
+            <div className="grid grid-cols-5 justify-items-center gap-1 sm:grid-cols-5">{Array.from({ length: stashShown(run) }, (_, i) => renderSlot({ area: 'stash', idx: i }, stashPx))}</div>
           </section>
   );
+  const luck = luckBreakdown(run);
   const marketHead = (
-        <div className="mb-1 flex items-center justify-between text-xs text-amber-100">
-          <span className="flex items-center gap-1 font-bold">
-            <Art k="stall" size={18} /> Tržiště {drag?.active && drag.src.kind === 'owned' ? '– pusťte sem pro prodej' : ''}
-          </span>
-          {!land && <span className="text-[10px] text-amber-100/70">Klepni = info · táhni = koupit · zámek = podržet</span>}
+        <div className="mb-1">
+          <div className="flex items-center justify-between gap-1 text-xs text-amber-100">
+            <span className="flex items-center gap-1 font-bold">
+              <Art k="stall" size={18} /> Tržiště {drag?.active && drag.src.kind === 'owned' ? '– pusťte sem pro prodej' : ''}
+            </span>
+            {!land && !luck.total && <span className="text-[10px] text-amber-100/70">Klepni = info · táhni = koupit · zámek = podržet</span>}
+            <button
+              className="flex shrink-0 items-center gap-0.5 rounded-full px-1.5 text-[11px] font-bold leading-5"
+              style={{ background: luck.total ? 'rgba(22,163,74,0.85)' : 'rgba(28,25,23,0.55)', border: '1px solid #1c1917', color: '#f0fdf4' }}
+              onClick={() => toast(`Štěstí ${luck.total} % (max. ${LUCK_CAP} %): šance, že nová nabídka bude šťastná – kopie vašich předmětů, vzácnější zboží nebo předměty vašeho národa. Zdroje: předměty se štěstím (i z batohu) ${luck.items} %, ostatní ${luck.other} %.`, 'ok')}
+              title="Štěstí – šance na šťastnou nabídku"
+            >
+              <Art k="luck" size={14} /> {luck.total} %
+            </button>
+          </div>
+          {run.lucky && (
+            <div className="mt-0.5 flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-bold leading-tight text-emerald-950" style={{ background: 'linear-gradient(90deg,#bbf7d0,#4ade80)', border: '1.5px solid #14532d' }}>
+              <Art k="luck" size={16} /> {LUCKY_INFO[run.lucky].name} <span className="font-normal">– {LUCKY_INFO[run.lucky].desc}</span>
+            </div>
+          )}
         </div>
   );
   const offersEl = (
@@ -667,7 +689,21 @@ export default function ShopScreen({ run, onOpenSettings, onRunChange, onStartBa
                   </div>
                 ) : (
                   <div onPointerDown={(e) => startPointer(e, { kind: 'offer', uid: o.uid }, o.itemId, 1)} style={{ cursor: 'grab', touchAction: 'none', WebkitTouchCallout: 'none', opacity: drag?.active && drag.src.kind === 'offer' && drag.src.uid === o.uid ? 0.3 : 1 }}>
-                    <ItemTile def={def} size={offerPx} selected={isSel} dim={!afford} badge={fuse ? <span className="absolute -left-1 -top-1 rounded bg-amber-400 px-1 text-[9px] font-bold text-stone-900" style={{ border: '1px solid #1c1917' }}>★★!</span> : undefined} />
+                    <ItemTile
+                      def={def}
+                      size={offerPx}
+                      selected={isSel}
+                      dim={!afford}
+                      badge={
+                        fuse ? (
+                          <span className="absolute -left-1 -top-1 rounded bg-amber-400 px-1 text-[9px] font-bold text-stone-900" style={{ border: '1px solid #1c1917' }}>★★!</span>
+                        ) : ownedCopies(run, o.itemId, 1) > 0 ? (
+                          <span className="absolute -left-1 -top-1 rounded bg-sky-200 px-1 text-[9px] font-bold text-stone-900" style={{ border: '1px solid #1c1917' }} title="Kolik kusů ★ už máte (3 = ★★)">
+                            {ownedCopies(run, o.itemId, 1)}/3
+                          </span>
+                        ) : undefined
+                      }
+                    />
                   </div>
                 )}
                 {!o.sold && (

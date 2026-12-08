@@ -1,11 +1,11 @@
 // Průběh výpravy: zlato, úrovně, obchod se zamykáním, batoh, pevnost, slučování 3 kopií, volby a výsledky bojů
-import { COMMON_ITEMS, GOLD_UNITS, ITEMS, ITEM_MAP, ITEM_NATION, RARITY_COST, copiesOf, itemCostRes } from '../data/items';
+import { COMMON_ITEMS, GOLD_UNITS, ITEMS, ITEM_MAP, ITEM_NATION, NATION_SETS, RARITY_COST, copiesOf, defAtStar, growsWithBattles, itemCostRes, starMult } from '../data/items';
 import { NATION_MAP } from '../data/nations';
 import { CHOICE_MAP, ENCOUNTERS, ENCOUNTER_DAYS, PERKS, PERK_MAP, SHIPMENTS } from '../data/choices';
 import type { Cost, Resource, EncounterEffect, FortSlot, ItemDef, OwnedItem, Rarity, RunState, ShopOffer, SideSetup, SlotType, Star } from '../types/game';
 import { Rng, uid } from '../utils/rng';
 import { DAILY_MODS, combineMods, rankMods, type RunMods } from '../data/modes';
-import { FORT_SIZE, computeFort, computeMaxHp, slotsForLevel } from './stats';
+import { FORT_SIZE, computeFort, computeMaxHp, slotsForLevel, unityCounts } from './stats';
 
 export const RUN_VERSION = 6;
 export const XP_COST = 4;
@@ -14,8 +14,12 @@ export const REROLL_COST = 1;
 export const WIN_GOAL = 10;
 export const BASE_STASH = 10;
 export const START_LIVES = 10;
-export const MAX_LEVEL = 10;
-export const LEVEL_XP = [0, 0, 4, 10, 18, 28, 40, 54, 70, 88, 108]; // kumulativní XP pro úroveň 1..10
+/** úrovně nejsou omezené – za 10. úrovní už jen roste pevnost, příjem a truhly */
+export const MAX_LEVEL = Infinity;
+/** kumulativní XP pro úroveň l (1 → 0, 2 → 4, 3 → 10, … 10 → 108, dál stále rychleji) */
+export function levelXp(l: number): number {
+  return l <= 1 ? 0 : (l - 1) * (l + 2);
+}
 export const AGE_NAMES = ['Věk objevů', 'Koloniální věk', 'Věk pevností', 'Průmyslový věk', 'Císařský věk'];
 
 export function ageName(level: number): string {
@@ -49,13 +53,12 @@ const fail = (state: RunState, message: string): ActionResult => ({ state, ok: f
 
 export function levelForXp(xp: number): number {
   let lvl = 1;
-  for (let l = 1; l <= MAX_LEVEL; l++) if (xp >= LEVEL_XP[l]) lvl = l;
+  while (xp >= levelXp(lvl + 1)) lvl++;
   return lvl;
 }
 
 export function xpToNext(state: RunState): { have: number; need: number } | null {
-  if (state.level >= MAX_LEVEL) return null;
-  return { have: state.xp - LEVEL_XP[state.level], need: LEVEL_XP[state.level + 1] - LEVEL_XP[state.level] };
+  return { have: state.xp - levelXp(state.level), need: levelXp(state.level + 1) - levelXp(state.level) };
 }
 
 function rngFor(state: RunState, salt: number): Rng {
@@ -109,7 +112,7 @@ function dayPassiveSum(state: RunState, kind: 'DAY_GOLD' | 'DAY_XP'): number {
   const all: (OwnedItem | null)[] = [...state.slots.map((s, i) => (i < unlockedSlots(state) ? s.item : null)), ...state.stash];
   for (const it of all) {
     if (!it) continue;
-    const def = ITEM_MAP[it.itemId];
+    const def = defAtStar(ITEM_MAP[it.itemId], it.star);
     for (const p of def.passives) if (p.k === kind) sum += p.v * copiesMult(it.star);
   }
   return sum;
@@ -124,7 +127,7 @@ function copiesMult(star: Star): number {
 // ---------------------------------------------------------------------------
 
 export const START_VILLAGERS = 5;
-export const MAX_VILLAGERS = 40;
+export const MAX_VILLAGERS = Infinity;
 /** Výnos jednoho osadníka za den */
 export const GATHER_RATE: Record<Resource, number> = { FOOD: 5, WOOD: 4, STONE: 3, GOLD: 2 };
 export const RES_LABEL: Record<Resource, string> = { FOOD: 'Jídlo', WOOD: 'Dřevo', STONE: 'Kámen', GOLD: 'Zlato' };
@@ -139,7 +142,7 @@ function ownedAll(state: RunState): OwnedItem[] {
 
 function passiveTotal(state: RunState, kind: 'GATHER' | 'VILLAGERS', res?: Resource): number {
   let sum = 0;
-  for (const it of ownedAll(state)) for (const p of ITEM_MAP[it.itemId].passives) if (p.k === kind && (!res || p.res === res)) sum += p.v * copiesMult(it.star);
+  for (const it of ownedAll(state)) for (const p of defAtStar(ITEM_MAP[it.itemId], it.star).passives) if (p.k === kind && (!res || p.res === res)) sum += p.v * copiesMult(it.star);
   return sum;
 }
 
@@ -181,7 +184,6 @@ export function hireCost(state: RunState): number {
 }
 
 export function hireVillager(state: RunState): ActionResult {
-  if (state.villagers >= MAX_VILLAGERS) return fail(state, 'Osada je plná.');
   const c = hireCost(state);
   if (state.res.FOOD < c) return fail(state, `Nový osadník stojí ${c} jídla.`);
   return { state: { ...state, villagers: state.villagers + 1, res: { ...state.res, FOOD: state.res.FOOD - c } }, ok: true, sound: 'coin', message: 'Nový osadník se přidal k osadě (sbírá jídlo).' };
@@ -265,6 +267,83 @@ function biasWeight(state: RunState, def: ItemDef): number {
   return w;
 }
 
+// ---------------------------------------------------------------------------
+// Štěstí a šťastné nabídky (jako Lucky Shop v Oaken Tower)
+// ---------------------------------------------------------------------------
+
+export const LUCK_CAP = 35;
+export type LuckyKind = 'COPIES' | 'RARE' | 'NATION';
+export const LUCKY_INFO: Record<LuckyKind, { name: string; desc: string }> = {
+  COPIES: { name: 'Šťastná nabídka: kopie', desc: 'Obchod nabízí kopie předmětů, které už máte – snadné slučování na ★★ a ★★★.' },
+  RARE: { name: 'Šťastná nabídka: vzácné zboží', desc: 'Všechny nabídky jsou o stupeň vzácnější.' },
+  NATION: { name: 'Šťastná nabídka: váš národ', desc: 'Obchod nabízí předměty národa, který ve vaší pevnosti převládá.' },
+};
+
+/** Zdroje štěstí: národ, výsady, události a předměty (fungují i z batohu) */
+export function luckBreakdown(state: RunState): { total: number; items: number; other: number } {
+  let items = 0;
+  for (const it of ownedAll(state)) {
+    const def = defAtStar(ITEM_MAP[it.itemId], it.star);
+    for (const p of def.passives) if (p.k === 'LUCK') items += p.v * starMult(it.star, 'pct', def.rarity);
+  }
+  const other = (state.luck ?? 0) + (NATION_MAP[state.nationId]?.luck ?? 0) + perkSum(state, 'luck');
+  return { total: Math.min(LUCK_CAP, Math.round(items + other)), items: Math.round(items), other };
+}
+export function luckOf(state: RunState): number {
+  return luckBreakdown(state).total;
+}
+
+/** Národ, který v pevnosti převládá (jinak vlastní národ) */
+function mainNation(state: RunState): string {
+  const counts = unityCounts(state.slots, unlockedSlots(state));
+  let best = state.nationId;
+  let bn = counts[best] ?? 0;
+  for (const [n, c] of Object.entries(counts)) if (c > bn) {
+    best = n;
+    bn = c;
+  }
+  return best;
+}
+
+const RARITY_UP: Record<Rarity, Rarity> = { BRONZE: 'SILVER', SILVER: 'GOLD', GOLD: 'DIAMOND', DIAMOND: 'DIAMOND' };
+
+function offerOf(def: ItemDef): ShopOffer {
+  return { uid: uid('o'), itemId: def.id, price: RARITY_COST[def.rarity], frozen: false, sold: false };
+}
+
+/** Rozhodne o šťastné nabídce a případně ji vytvoří */
+function maybeLucky(state: RunState, rng: Rng, chancePct: number): { shop: ShopOffer[]; lucky: LuckyKind } | null {
+  if (chancePct <= 0 || rng.next() * 100 >= chancePct) return null;
+  const owned = ownedAll(state).filter((o) => o.star < 3 && !ITEM_MAP[o.itemId].chest && itemAllowed(state, ITEM_MAP[o.itemId]));
+  const kinds: LuckyKind[] = ['RARE', 'NATION'];
+  if (owned.length) kinds.push('COPIES');
+  const kind = rng.weighted(kinds, (k) => (k === 'COPIES' ? 40 : k === 'RARE' ? 35 : 25));
+  const keep = state.shop.filter((o) => o.frozen && !o.sold);
+  const out: ShopOffer[] = [...keep];
+  const odds = RARITY_ODDS[Math.min(10, state.level)];
+  const rarities: Rarity[] = ['BRONZE', 'SILVER', 'GOLD', 'DIAMOND'];
+  let guard = 0;
+  while (out.length < shopSize(state) && guard++ < 80) {
+    if (kind === 'COPIES') {
+      // kopie vlastněných předmětů; přednost mají ty, ke kterým chybí málo do trojice
+      const o = rng.weighted(owned, (x) => 1 + owned.filter((y) => y.itemId === x.itemId && y.star === x.star).length * 2);
+      out.push(offerOf(ITEM_MAP[o.itemId]));
+    } else if (kind === 'RARE') {
+      const rarity = RARITY_UP[rng.weighted(rarities, (r) => odds[r])];
+      const pool = ITEMS.filter((i) => i.rarity === rarity && itemAllowed(state, i));
+      if (pool.length) out.push(offerOf(rng.weighted(pool, (d) => biasWeight(state, d))));
+    } else {
+      const nat = mainNation(state);
+      const ids = NATION_SETS[nat] ?? [];
+      const pool = ids.map((id) => ITEM_MAP[id]).filter((d) => d && itemAllowed(state, d) && (odds[d.rarity] > 0 || d.rarity === 'SILVER'));
+      if (!pool.length) break;
+      out.push(offerOf(rng.weighted(pool, (d) => odds[d.rarity] + 8)));
+    }
+  }
+  if (out.length < shopSize(state)) return null;
+  return { shop: out, lucky: kind };
+}
+
 export function rollShop(state: RunState, rng: Rng): ShopOffer[] {
   const keep = state.shop.filter((o) => o.frozen && !o.sold);
   const out: ShopOffer[] = [...keep];
@@ -326,7 +405,7 @@ export function createRun(nationId: string, seed?: number, pool?: string[], opts
     endless: false,
     victoryShown: false,
     slots,
-    stash: Array.from({ length: BASE_STASH + (nation?.stashBonus ?? 0) }, () => null),
+    stash: Array.from({ length: BASE_STASH }, () => null),
     shop: [],
     rerollCount: 0,
     freeRerollsLeft: 0,
@@ -367,11 +446,29 @@ export function getAt(state: RunState, loc: Loc): OwnedItem | null {
 
 function setAt(state: RunState, loc: Loc, item: OwnedItem | null): void {
   if (loc.area === 'fort') state.slots[loc.idx] = { ...state.slots[loc.idx], item };
-  else state.stash[loc.idx] = item;
+  else {
+    while (state.stash.length <= loc.idx) state.stash.push(null);
+    state.stash[loc.idx] = item;
+  }
 }
 
 function cloneState(state: RunState): RunState {
-  return { ...state, slots: state.slots.map((s) => ({ ...s })), stash: [...state.stash], shop: state.shop.map((o) => ({ ...o })), perks: [...state.perks] };
+  return { ...state, slots: state.slots.map((s) => ({ ...s })), stash: tidyStash(state.stash), shop: state.shop.map((o) => ({ ...o })), perks: [...state.perks] };
+}
+
+/** Batoh je neomezený: odstraní prázdná místa na konci (minimálně BASE_STASH míst) */
+export function tidyStash(stash: (OwnedItem | null)[]): (OwnedItem | null)[] {
+  const out = Array.from(stash, (x) => x ?? null);
+  while (out.length > BASE_STASH && !out[out.length - 1]) out.pop();
+  while (out.length < BASE_STASH) out.push(null);
+  return out;
+}
+
+/** Kolik míst batohu zobrazit (vždy aspoň jedna volná řada) */
+export function stashShown(state: Pick<RunState, 'stash'>): number {
+  let last = -1;
+  state.stash.forEach((x, i) => x && (last = i));
+  return Math.max(BASE_STASH, Math.ceil((last + 2) / 5) * 5);
 }
 
 function allLocs(state: RunState): Loc[] {
@@ -383,7 +480,8 @@ function allLocs(state: RunState): Loc[] {
 }
 
 export function firstFreeStash(state: RunState): number {
-  return state.stash.findIndex((x) => !x);
+  const i = state.stash.findIndex((x) => !x);
+  return i >= 0 ? i : state.stash.length;
 }
 
 export function firstFreeFort(state: RunState): number {
@@ -421,6 +519,16 @@ function resolveFusions(state: RunState): Star | undefined {
     }
   }
   return best;
+}
+
+/** Počet vlastněných kusů předmětu dané hvězdy (pevnost + batoh) */
+export function ownedCopies(state: RunState, itemId: string, star: Star): number {
+  let n = 0;
+  for (const loc of allLocs(state)) {
+    const it = getAt(state, loc);
+    if (it && it.itemId === itemId && it.star === star) n++;
+  }
+  return n;
 }
 
 /** Zjistí, zda by koupě dalšího kusu vytvořila trojici (lze koupit i s plným batohem) */
@@ -487,7 +595,7 @@ export function moveItem(state: RunState, from: Loc, to: Loc): ActionResult {
   const a = getAt(state, from);
   if (!a) return fail(state, 'Zde není žádný předmět.');
   if (to.area === 'fort' && to.idx >= unlockedSlots(state)) return fail(state, 'Tato pozice je zamčená – postupte na vyšší úroveň.');
-  if (to.area === 'stash' && to.idx >= state.stash.length) return fail(state, 'Neplatné místo.');
+  if (to.area === 'stash' && to.idx < 0) return fail(state, 'Neplatné místo.');
   const b0 = getAt(state, to);
   if ((to.area === 'fort' && ITEM_MAP[a.itemId].chest) || (from.area === 'fort' && b0 && ITEM_MAP[b0.itemId].chest))
     return fail(state, 'Truhla patří do batohu – otevřete ji nebo prodejte.');
@@ -517,7 +625,11 @@ export function reroll(state: RunState): ActionResult {
   if (free) next.freeRerollsLeft--;
   else next.gold -= REROLL_COST;
   next.rerollCount++;
-  next.shop = rollShop(next, rngFor(next, 100 + next.rerollCount));
+  const rng = rngFor(next, 100 + next.rerollCount);
+  const lucky = maybeLucky(next, rng, luckOf(next));
+  next.shop = lucky ? lucky.shop : rollShop(next, rng);
+  next.lucky = lucky?.lucky ?? null;
+  if (lucky) return { state: next, ok: true, sound: 'levelup', message: `🍀 ${LUCKY_INFO[lucky.lucky].name}!` };
   return { state: next, ok: true, sound: 'reroll' };
 }
 
@@ -538,7 +650,6 @@ function applyLevel(state: RunState): void {
 }
 
 export function buyXp(state: RunState): ActionResult {
-  if (state.level >= MAX_LEVEL) return fail(state, 'Dosáhli jste nejvyšší úrovně.');
   if (state.gold < XP_COST) return fail(state, 'Nemáte dost zlata.');
   const next = cloneState(state);
   const before = next.level;
@@ -567,7 +678,7 @@ export function levelUp(state: RunState): ActionResult {
   if (state.gold < cost) return fail(state, `Na vylepšení potřebujete ${cost} zl.`);
   const next = cloneState(state);
   next.gold -= cost;
-  next.xp = LEVEL_XP[state.level + 1];
+  next.xp = levelXp(state.level + 1);
   applyLevel(next);
   promoteChoice(next);
   return { state: next, ok: true, sound: 'levelup', message: `Úroveň ${next.level}! Víc životů, vyšší příjem, nové místo a truhla v batohu.` };
@@ -575,7 +686,6 @@ export function levelUp(state: RunState): ActionResult {
 
 /** Co přinese další úroveň */
 export function nextLevelPreview(state: RunState): { hp: number; income: number; slot: boolean; chest: Rarity; shipment: boolean } | null {
-  if (state.level >= MAX_LEVEL) return null;
   const L = state.level + 1;
   const up = { ...state, level: L };
   return {
@@ -675,9 +785,18 @@ function applyEffects(state: RunState, effects: EncounterEffect[], rng: Rng): st
         state.bonusMaxHp += ef.amount;
         msgs.push(`+${ef.amount} max. životů.`);
         break;
+      case 'LUCK':
+        state.luck = (state.luck ?? 0) + ef.amount;
+        msgs.push(`+${ef.amount} % štěstí.`);
+        break;
+      case 'REROLL':
+        state.freeRerollsLeft += ef.amount;
+        msgs.push(`+${ef.amount} přehození zdarma.`);
+        break;
       case 'STASH':
-        for (let i = 0; i < ef.amount; i++) state.stash.push(null);
-        msgs.push(`+${ef.amount} místo v batohu.`);
+        // batoh je neomezený – starší efekt dává zlato
+        state.gold += ef.amount * 2;
+        msgs.push(`+${ef.amount * 2} zlata.`);
         break;
       case 'RES':
         state.res = { ...state.res, [ef.res]: Math.max(0, state.res[ef.res as 'FOOD'] + ef.amount) };
@@ -747,7 +866,6 @@ export function chooseOption(state: RunState, optionId: string): ActionResult {
     next.gold += p.startGold ?? 0;
     next.xp += p.startXp ?? 0;
     next.lives += p.extraLives ?? 0;
-    for (let i = 0; i < (p.stashBonus ?? 0); i++) next.stash.push(null);
     next.freeRerollsLeft += p.freeRerollsPerDay ?? 0;
     if (p.freeItemRarity) {
       const def = randomItemOf(rng, next, p.freeItemRarity);
@@ -812,7 +930,12 @@ export function beginDay(state: RunState): RunState {
   next.res = { FOOD: next.res.FOOD + y.FOOD, WOOD: next.res.WOOD + y.WOOD, STONE: next.res.STONE + y.STONE };
   next.lastIncome = income.total;
   next.freeRerollsLeft = perkSum(next, 'freeRerollsPerDay') + runMods(next).dailyRerolls;
-  next.shop = rollShop({ ...next, shop: state.shop }, rngFor(next, 1));
+  {
+    const rng = rngFor(next, 1);
+    const lucky = maybeLucky({ ...next, shop: state.shop }, rng, luckOf(next));
+    next.shop = lucky ? lucky.shop : rollShop({ ...next, shop: state.shop }, rng);
+    next.lucky = lucky?.lucky ?? null;
+  }
   if (!next.pendingChoice && isEncounterDay(next)) next.pendingChoice = { kind: 'ENCOUNTER', options: rollEncounter(next) };
   promoteChoice(next);
   return next;
@@ -863,7 +986,7 @@ export function applyBattleResult(state: RunState, res: BattleOutcome): { state:
   // Veteráni v pevnosti získají zkušenost z bitvy
   const unl = unlockedSlots(next);
   next.slots = next.slots.map((sl, i) => {
-    if (!sl.item || i >= unl || !ITEM_MAP[sl.item.itemId].passives.some((p) => p.k === 'VETERAN')) return sl;
+    if (!sl.item || i >= unl || !growsWithBattles(ITEM_MAP[sl.item.itemId])) return sl;
     return { ...sl, item: { ...sl.item, vet: (sl.item.vet ?? 0) + 1 } };
   });
   if (res.won) {

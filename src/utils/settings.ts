@@ -12,14 +12,20 @@ export interface Settings {
 }
 
 const KEY = 'eos_settings';
-const DEFAULTS: Settings = { volume: 0.8, battleSpeed: 1, uiScale: 1, dmgNumbers: true, scoutReport: true, titleAnim: true, lowGfx: false };
+const DEFAULTS: Settings = { volume: 0.8, battleSpeed: 1, uiScale: 1, dmgNumbers: true, scoutReport: false, titleAnim: true, lowGfx: false };
 
 let current: Settings = load();
 const subs = new Set<(s: Settings) => void>();
 
 function load(): Settings {
   try {
-    return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') };
+    const raw = JSON.parse(localStorage.getItem(KEY) ?? '{}');
+    // v2: hlášení zvědů před bojem je ve výchozím stavu vypnuté
+    if (!raw.v2) {
+      raw.scoutReport = false;
+      raw.v2 = true;
+    }
+    return { ...DEFAULTS, ...raw };
   } catch {
     return { ...DEFAULTS };
   }

@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react';
 import { COMMON_ITEMS, ITEM_MAP, NATION_SETS, NEUTRAL_SETS, RARITY_COLOR, RARITY_LABEL } from '../data/items';
 import { NATIONS, NATION_MAP } from '../data/nations';
 import type { ItemDef, Star } from '../types/game';
-import { Art, ItemTile, TagChip, TierLines, UiIcon, describeLines } from './ui';
+import { Art, ItemTile, StarExtras, TagChip, TierLines, UiIcon, describeLines } from './ui';
 
 interface Group {
   id: string;
@@ -122,6 +122,7 @@ function CodexCard({ def, star }: { def: ItemDef; star: Star }) {
         <div className="text-[11px] font-bold text-stone-600">{def.cooldown ? `Časovač ${fmtCd(def.cooldown)} s` : 'Pasivní'}</div>
         <div className="mt-0.5">
           <TierLines def={def} star={star} size="xs" />
+          <StarExtras def={def} star={star} size="xs" />
         </div>
         <div className="mt-0.5 text-[10px] italic leading-tight text-stone-500">{def.flavor}</div>
       </div>

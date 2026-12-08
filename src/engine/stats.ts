@@ -1,5 +1,5 @@
 // Výpočet efektivních hodnot předmětů v pevnosti (hvězdy, sousedé, pozice, národ, výsady)
-import { ITEM_MAP, ITEM_NATION, starMult } from '../data/items';
+import { ITEM_MAP, ITEM_NATION, defAtStar, starMult } from '../data/items';
 import { NATION_MAP } from '../data/nations';
 import { PERK_MAP } from '../data/choices';
 import type { FortSlot, ItemDef, OwnedItem, Tag } from '../types/game';
@@ -75,6 +75,8 @@ function actionVal(def: ItemDef, k: string): number {
   return def.actions.filter((a) => a.k === k).reduce((s, a) => s + a.v, 0);
 }
 
+const pl = (n: number) => (n === 1 ? 'předmět' : n < 5 ? 'předměty' : 'předmětů');
+
 /** Maximální počet započtených bitev u Veteránů */
 export const VET_CAP = 12;
 
@@ -82,16 +84,18 @@ export function computeItem(ctx: FortContext, idx: number): EffItem | null {
   const slot = ctx.slots[idx];
   if (!slot?.item || idx >= ctx.unlocked) return null;
   const item = slot.item;
-  const def = ITEM_MAP[item.itemId];
-  if (!def) return null;
+  const baseDef = ITEM_MAP[item.itemId];
+  if (!baseDef) return null;
   const star = item.star;
+  const def = defAtStar(baseDef, star);
+  const R = def.rarity;
   const nation = NATION_MAP[ctx.nationId];
   const perks = ctx.perks.map((p) => PERK_MAP[p]).filter(Boolean);
   const vetPass = def.passives.find((p) => p.k === 'VETERAN');
-  const vetPct = vetPass ? (Math.min(VET_CAP, item.vet ?? 0) * vetPass.v * starMult(star, 'pct')) / 100 : 0;
-  const F = starMult(star, 'flat') * (1 + vetPct);
-  const P = starMult(star, 'pct');
-  const D = starMult(star, 'dur');
+  const vetPct = vetPass ? (Math.min(VET_CAP, item.vet ?? 0) * vetPass.v * starMult(star, 'pct', R)) / 100 : 0;
+  const F = starMult(star, 'flat', R) * (1 + vetPct);
+  const P = starMult(star, 'pct', R);
+  const D = starMult(star, 'dur', R);
   const bonuses: string[] = [];
   if (vetPct > 0) bonuses.push(`Veterán (${item.vet} bitev) +${Math.round(vetPct * 100)} %`);
   const adjMult = nation?.adjacencyMult ?? 1;
@@ -120,6 +124,8 @@ export function computeItem(ctx: FortContext, idx: number): EffItem | null {
   let maxHp = 0;
   let furnaceBurn = 0;
 
+  const myNation = ITEM_NATION[def.id];
+  const battles = item.vet ?? 0;
   for (const p of def.passives) {
     if (p.k === 'CRIT') crit += (p.v / 100) * P;
     if (p.k === 'MULTI') multi += (p.v / 100) * P;
@@ -128,6 +134,26 @@ export function computeItem(ctx: FortContext, idx: number): EffItem | null {
     if (p.k === 'START_HASTE_ALL') startHasteAll += p.v * D;
     if (p.k === 'MAXHP') maxHp += p.v * F;
     if (p.k === 'SHIELD_PER_GOLD') startShield += p.v * F * Math.min(ctx.gold, 40);
+    if (p.k === 'TAG_COUNT_SHIELD' && p.tag && shield > 0) {
+      let n = 0;
+      ctx.slots.forEach((s, i) => {
+        if (i !== idx && i < ctx.unlocked && s.item && ITEM_MAP[s.item.itemId].tags.includes(p.tag!)) n++;
+      });
+      if (n > 0) {
+        shield += p.v * F * n;
+        bonuses.push(`+${Math.round(p.v * F * n)} štítu za ${n} ${pl(n)}`);
+      }
+    }
+    if (p.k === 'NATION_DMG' && dmg > 0 && myNation && !myNation.startsWith('n:')) {
+      let n = 0;
+      ctx.slots.forEach((s, i) => {
+        if (i !== idx && i < ctx.unlocked && s.item && ITEM_NATION[s.item.itemId] === myNation) n++;
+      });
+      if (n > 0) {
+        dmg += p.v * F * n;
+        bonuses.push(`Bratrství: +${Math.round(p.v * F * n)} poškození za ${n} ${pl(n)} národa`);
+      }
+    }
     if (p.k === 'TAG_COUNT_DMG' && p.tag && dmg > 0) {
       let n = 0;
       ctx.slots.forEach((s, i) => {
@@ -135,8 +161,21 @@ export function computeItem(ctx: FortContext, idx: number): EffItem | null {
       });
       if (n > 0) {
         dmg += p.v * F * n;
-        bonuses.push(`+${p.v * F * n} poškození za ${n} předmětů`);
+        bonuses.push(`+${p.v * F * n} poškození za ${n} ${pl(n)}`);
       }
+    }
+  }
+
+  // Odkaz předků: trvalý růst po každé bitvě (bez omezení)
+  if (battles > 0) {
+    for (const p of def.passives) {
+      const g = p.v * starMult(star, 'flat', R) * battles;
+      if (p.k === 'GAIN_MAXHP') maxHp += g;
+      else if (p.k === 'GAIN_SHIELD') startShield += g;
+      else if (p.k === 'GAIN_HEAL' && heal > 0) heal += g;
+      else if (p.k === 'GAIN_DMG' && dmg > 0) dmg += g;
+      else continue;
+      bonuses.push(`Odkaz (${battles} bitev): +${Math.round(g)}`);
     }
   }
 
@@ -179,9 +218,9 @@ export function computeItem(ctx: FortContext, idx: number): EffItem | null {
     const ns = ctx.slots[n];
     if (!ns?.item) continue;
     occupiedNbs++;
-    const nd = ITEM_MAP[ns.item.itemId];
-    const nF = starMult(ns.item.star, 'flat');
-    const nP = starMult(ns.item.star, 'pct');
+    const nd = defAtStar(ITEM_MAP[ns.item.itemId], ns.item.star);
+    const nF = starMult(ns.item.star, 'flat', nd.rarity);
+    const nP = starMult(ns.item.star, 'pct', nd.rarity);
     for (const p of nd.passives) {
       const v = p.v * adjMult;
       if (p.k === 'ADJ_DMG' && dmg > 0) {
@@ -202,6 +241,12 @@ export function computeItem(ctx: FortContext, idx: number): EffItem | null {
       } else if (p.k === 'ADJ_CRIT' && dmg > 0) {
         crit += (v / 100) * nP;
         bonuses.push(`${nd.name}: +${Math.round(v * nP)} % kritického zásahu`);
+      } else if (p.k === 'ADJ_TAG_CRIT' && dmg > 0 && p.tag && def.tags.includes(p.tag)) {
+        crit += (v / 100) * nP;
+        bonuses.push(`${nd.name}: +${Math.round(v * nP)} % kritického zásahu`);
+      } else if (p.k === 'ADJ_NATION_CD' && def.cooldown && myNation && ITEM_NATION[nd.id] === myNation) {
+        cdPct += (v / 100) * nP;
+        bonuses.push(`${nd.name} (stejný národ): −${Math.round(v * nP)} % časovače`);
       } else if (p.k === 'ADJ_MULTI' && def.cooldown) {
         multi += (v / 100) * nP;
         bonuses.push(`${nd.name}: +${Math.round(v * nP)} % opakovaného výstřelu`);
@@ -218,9 +263,10 @@ export function computeItem(ctx: FortContext, idx: number): EffItem | null {
   // celopevnostní
   ctx.slots.forEach((s, i) => {
     if (!s.item || i >= ctx.unlocked) return;
-    for (const p of ITEM_MAP[s.item.itemId].passives) {
-      const sp = starMult(s.item.star, 'pct');
-      const name = ITEM_MAP[s.item.itemId].name;
+    const gd = defAtStar(ITEM_MAP[s.item.itemId], s.item.star);
+    for (const p of gd.passives) {
+      const sp = starMult(s.item.star, 'pct', gd.rarity);
+      const name = gd.name;
       if (p.k === 'GLOBAL_DMG_PCT' && dmg > 0) dmgPct += (p.v / 100) * sp;
       if (p.k === 'ALL_CD' && def.cooldown) {
         cdPct += (p.v / 100) * sp;

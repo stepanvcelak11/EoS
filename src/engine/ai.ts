@@ -1,6 +1,6 @@
 // AI soupeři: simulují celou výpravu podle stejných pravidel jako hráč (stejné zlato, obchod a úrovně)
 import { AI_ARCHETYPES, type AIArchetype } from '../data/aiArchetypes';
-import { ITEM_MAP, MIN_POOL } from '../data/items';
+import { ITEM_MAP, MIN_POOL, growsWithBattles } from '../data/items';
 import { NATIONS, NATION_MAP } from '../data/nations';
 import { CHOICE_MAP, PERK_MAP } from '../data/choices';
 import type { GhostSnapshot, ItemDef, OwnedItem, RunState, SideSetup } from '../types/game';
@@ -28,11 +28,11 @@ import {
 } from './run';
 import { fortPower } from './stats';
 
-const RARITY_VAL: Record<string, number> = { BRONZE: 1, SILVER: 2, GOLD: 3.4, DIAMOND: 5.2 };
+const RARITY_VAL: Record<string, number> = { BRONZE: 1, SILVER: 1.7, GOLD: 2.6, DIAMOND: 3.6 };
 const STAR_VAL = [0, 1, 2.6, 6];
 
 function isEconOnly(def: ItemDef): boolean {
-  return !def.cooldown && def.passives.every((p) => p.k === 'DAY_GOLD' || p.k === 'DAY_XP' || p.k === 'GATHER' || p.k === 'VILLAGERS');
+  return !def.cooldown && def.passives.every((p) => p.k === 'DAY_GOLD' || p.k === 'DAY_XP' || p.k === 'GATHER' || p.k === 'VILLAGERS' || p.k === 'LUCK');
 }
 
 function itemValue(def: ItemDef, star: number, arche: AIArchetype): number {
@@ -109,7 +109,7 @@ function arrange(state: RunState, arche: AIArchetype): RunState {
   const slots = state.slots.map((s, i) => ({ ...s, item: i < un ? (inFort[i] ?? null) : null }));
   const stash: (OwnedItem | null)[] = state.stash.map(() => null);
   rest.forEach((it, i) => {
-    if (i < stash.length) stash[i] = it;
+    stash[i] = it;
   });
   let next: RunState = { ...state, slots, stash };
   const ctx = () => ({ slots: next.slots, unlocked: un, nationId: next.nationId, perks: next.perks, gold: next.gold });
@@ -228,7 +228,7 @@ export function simulateAI(seed: number, arche: AIArchetype, nationId: string, t
   for (let d = 1; d <= targetDay; d++) {
     state = shopTurn(state, arche, rng);
     if (d < targetDay) {
-      state = { ...state, slots: state.slots.map((sl) => (sl.item && ITEM_MAP[sl.item.itemId].passives.some((p) => p.k === 'VETERAN') ? { ...sl, item: { ...sl.item, vet: (sl.item.vet ?? 0) + 1 } } : sl)) };
+      state = { ...state, slots: state.slots.map((sl) => (sl.item && growsWithBattles(ITEM_MAP[sl.item.itemId]) ? { ...sl, item: { ...sl.item, vet: (sl.item.vet ?? 0) + 1 } } : sl)) };
       state = beginDay(state);
     }
   }

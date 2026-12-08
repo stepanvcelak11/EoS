@@ -6,7 +6,6 @@ import { NATION_MAP } from '../data/nations';
 import { COMBAT_DT, Combat, OVERTIME_AT, type SideState } from '../engine/combat';
 import { lifeLoss, playerSetup, type BattleOutcome } from '../engine/run';
 import { sound, type SfxName } from '../engine/soundEngine';
-import { fortPower } from '../engine/stats';
 import type { RunState } from '../types/game';
 import { hashString } from '../utils/rng';
 import { Art, ItemDetail, ItemTile, Modal, SlotBadge, UiIcon } from './ui';
@@ -226,7 +225,7 @@ export default function BattleScreen({ run, onFinish }: Props) {
 
       {info && (
         <Modal onClose={() => { setInfo(null); if (!intro) setPaused(false); }}>
-          <ItemDetail def={info.eff.def} star={info.eff.item.star} eff={info.eff} footer={<div className="mt-2 text-xs text-stone-600">V tomto boji: {Math.round(info.dealt)} poškození, {info.fires}× výstřel.</div>} />
+          <ItemDetail def={ITEM_MAP[info.eff.item.itemId]} star={info.eff.item.star} eff={info.eff} footer={<div className="mt-2 text-xs text-stone-600">V tomto boji: {Math.round(info.dealt)} poškození, {info.fires}× výstřel.</div>} />
         </Modal>
       )}
 
@@ -309,11 +308,6 @@ function StatusPip({ icon, v }: { icon: string; v: number }) {
 function ScoutModal({ run, combat, onStart, onInfo }: { run: RunState; combat: Combat; onStart: () => void; onInfo: (it: LiveItem) => void }) {
   const opp = run.opponent!;
   const n = NATION_MAP[opp.nationId];
-  const pw = (s: SideState) => fortPower({ slots: s.setup.slots, unlocked: s.setup.unlocked, nationId: s.setup.nationId, perks: s.setup.perks, gold: s.setup.gold });
-  const mine = pw(combat.sides[0]) + combat.sides[0].maxHp * 0.02;
-  const theirs = pw(combat.sides[1]) + combat.sides[1].maxHp * 0.02;
-  const ratio = mine / Math.max(1, mine + theirs);
-  const verdict = ratio > 0.6 ? ['Slabý soupeř', '#16a34a'] : ratio > 0.45 ? ['Vyrovnaný boj', '#ca8a04'] : ratio > 0.33 ? ['Silný soupeř', '#ea580c'] : ['Smrtelné nebezpečí', '#dc2626'];
   const items = combat.sides[1].items;
   return (
     <div className="fixed inset-0 safe-fixed z-50 flex items-center justify-center bg-black/70 p-3">
@@ -331,17 +325,6 @@ function ScoutModal({ run, combat, onStart, onInfo }: { run: RunState; combat: C
                 Den {opp.player.day} · bilance {opp.player.wins} {opp.player.wins === 1 ? 'výhra' : opp.player.wins >= 2 && opp.player.wins <= 4 ? 'výhry' : 'výher'} · {opp.player.lives}♥
               </div>
             )}
-          </div>
-        </div>
-        <div className="mt-2">
-          <div className="flex justify-between text-[11px] font-bold text-stone-700">
-            <span>Vaše síla</span>
-            <span style={{ color: verdict[1] }}>{verdict[0]}</span>
-            <span>Nepřítel</span>
-          </div>
-          <div className="mt-0.5 flex h-3 overflow-hidden rounded" style={{ border: '1.5px solid #1c1917' }}>
-            <div style={{ width: `${ratio * 100}%`, background: 'linear-gradient(180deg,#4ade80,#15803d)' }} />
-            <div className="flex-1" style={{ background: 'linear-gradient(180deg,#f87171,#991b1b)' }} />
           </div>
         </div>
         <div className="mt-2 text-xs font-bold text-stone-700">Sestava soupeře ({items.length} předmětů)</div>

@@ -19,10 +19,10 @@ export const NATIONS: NationDef[] = [
   },
   {
     id: 'portugal', name: 'Portugalsko', adjective: 'Portugalské království', difficulty: 1, flag: 'portugal', color: '#15803d',
-    difficultyNote: 'Větší batoh a rychlé lodě – pohodlné plánování.',
+    difficultyNote: 'Štěstí v obchodě a rychlé lodě – pohodlné plánování.',
     description: 'Mořeplavci, kteří objevili cestu kolem světa.',
-    bonuses: ['+2 místa v batohu', 'Loďstvo o 15 % rychlejší'],
-    favoredTags: ['NAVAL', 'TRADE'], stashBonus: 2, tagCdPct: { NAVAL: 0.15 },
+    bonuses: ['+6 % štěstí (šťastné nabídky v obchodě)', 'Loďstvo o 15 % rychlejší'],
+    favoredTags: ['NAVAL', 'TRADE'], luck: 6, tagCdPct: { NAVAL: 0.15 },
   },
   {
     id: 'spain', name: 'Španělsko', adjective: 'Španělské impérium', difficulty: 1, flag: 'spain', color: '#ca8a04',

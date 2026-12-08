@@ -7,7 +7,7 @@ export const PERKS: PerkDef[] = [
   { id: 'walls', name: 'Mohutné hradby', art: 'wall', description: '+60 max. životů pevnosti po celou výpravu.', maxHpFlat: 60 },
   { id: 'haggler', name: 'Smlouvání', art: 'coin', description: 'Každý den 1 přehození obchodu zdarma.', freeRerollsPerDay: 1 },
   { id: 'contract', name: 'Zbrojní kontrakt', art: 'scroll', description: 'Náhodný stříbrný předmět zdarma do batohu.', freeItemRarity: 'SILVER' },
-  { id: 'wagons', name: 'Zásobovací vozy', art: 'wagon', description: '+2 místa v batohu.', stashBonus: 2 },
+  { id: 'wagons', name: 'Zásobovací vozy', art: 'wagon', description: '+8 zlatých a 1 přehození obchodu zdarma denně.', startGold: 8, freeRerollsPerDay: 1 },
   { id: 'powder', name: 'Jemný střelný prach', art: 'keg', description: 'Všechny poškozující předměty +2 poškození.', dmgFlat: 2 },
   { id: 'surgeons', name: 'Lékařská služba', art: 'tent', description: '+3 Regenerace na začátku každého boje.', startRegen: 3 },
   { id: 'adventurer', name: 'Dobrodruh', art: 'heart', description: '+2 srdce, ale −10 % max. životů pevnosti.', extraLives: 2, maxHpPct: -0.1 },
@@ -16,6 +16,7 @@ export const PERKS: PerkDef[] = [
   { id: 'earthworks', name: 'Zemní valy', art: 'sandbag', description: '+25 štítu na začátku každého boje.', startShield: 25 },
   { id: 'greek_fire', name: 'Řecký oheň', art: 'flame', description: 'Hoření +30 %.', burnPct: 0.3 },
   { id: 'curare', name: 'Kurare', art: 'arrows', description: 'Jed +30 %.', poisonPct: 0.3 },
+  { id: 'clover', name: 'Čtyřlístek', art: 'clover', description: '+10 % štěstí: častější šťastné nabídky v obchodě (kopie, vzácnější zboží, předměty vašeho národa).', luck: 10 },
   { id: 'drill', name: 'Pruský dril', art: 'whistle', description: 'Všechny předměty o 6 % rychlejší.', cdPct: 0.06 },
 ];
 export const PERK_MAP: Record<string, PerkDef> = Object.fromEntries(PERKS.map((p) => [p.id, p]));
@@ -35,13 +36,14 @@ export const ENCOUNTERS: ChoiceDef[] = [
   { id: 'e_belfry', name: 'Zvonice', art: 'bell', description: 'Náhodná obyčejná pozice se změní na Zvonici (+25 % opakování).', effects: [{ kind: 'ADD_SLOT_TYPE', slotType: 'BELFRY' }] },
   { id: 'e_furnace', name: 'Výheň', art: 'flame', description: 'Náhodná obyčejná pozice se změní na Výheň (výstřely přidávají Hoření).', effects: [{ kind: 'ADD_SLOT_TYPE', slotType: 'FURNACE' }] },
   { id: 'e_hp', name: 'Zpevnění zdí', art: 'wall', description: '+80 max. životů pevnosti natrvalo.', effects: [{ kind: 'MAXHP', amount: 80 }] },
-  { id: 'e_stash', name: 'Nový povoz', art: 'wagon', description: '+1 místo v batohu a 4 zlaté.', effects: [{ kind: 'STASH', amount: 1 }, { kind: 'GOLD', amount: 4 }] },
+  { id: 'e_stash', name: 'Nový povoz', art: 'wagon', description: '6 zlatých a 10 dřeva.', effects: [{ kind: 'GOLD', amount: 6 }, { kind: 'RES', res: 'WOOD', amount: 10 }] },
   { id: 'e_natives', name: 'Spojenectví s kmenem', art: 'feather', description: 'Stříbrný předmět domorodých spojenců ★★ do batohu.', minLevel: 4, effects: [{ kind: 'FREE_ITEM', rarity: 'SILVER', star: 2, tag: 'MYSTIC' }] },
   { id: 'e_mercs', name: 'Žoldnéři u brány', art: 'coins_sword', description: 'Náhodný bronzový předmět ★★ do batohu.', effects: [{ kind: 'FREE_ITEM', rarity: 'BRONZE', star: 2 }] },
   { id: 'e_forest', name: 'Pradávný les', art: 'wood', description: 'Dřevorubci objevili hustý les: +25 dřeva.', effects: [{ kind: 'RES', res: 'WOOD', amount: 25 }] },
   { id: 'e_quarry', name: 'Skalní lom', art: 'stone', description: 'Odkrytá skála: +18 kamene.', effects: [{ kind: 'RES', res: 'STONE', amount: 18 }] },
   { id: 'e_hunt', name: 'Stádo bizonů', art: 'food', description: 'Lovci se vrátili s úlovkem: +30 jídla.', effects: [{ kind: 'RES', res: 'FOOD', amount: 30 }] },
   { id: 'e_refugees', name: 'Uprchlíci', art: 'villager', description: 'Do osady přišli 2 noví osadníci.', effects: [{ kind: 'VILLAGER', amount: 2 }] },
+  { id: 'e_fortune', name: 'Kočovná věštkyně', art: 'crystal', description: 'Předpověď štěstí: +6 % štěstí natrvalo a 3 zlaté.', effects: [{ kind: 'LUCK', amount: 6 }, { kind: 'GOLD', amount: 3 }] },
   { id: 'e_trade', name: 'Obchodní cesta', art: 'trading_post', description: '+6 zlatých a +4 zkušenosti.', effects: [{ kind: 'GOLD', amount: 6 }, { kind: 'XP', amount: 4 }] },
   // ---------------- Riskantní obchody (něco za něco) ----------------
   { id: 'e_dice', name: 'Kostky v krčmě', art: 'coin', description: 'Výhra 16 zlatých, ale kocovina stojí 1 srdce.', minLevel: 2, effects: [{ kind: 'GOLD', amount: 16 }, { kind: 'LIFE', amount: -1 }] },
@@ -54,7 +56,7 @@ export const ENCOUNTERS: ChoiceDef[] = [
 
 export const SHIPMENTS: ChoiceDef[] = [
   { id: 's_crates', name: 'Bedny zlata', art: 'crates', description: 'Loď z metropole přiváží 8 zlatých.', effects: [{ kind: 'GOLD', amount: 8 }] },
-  { id: 's_settlers', name: 'Osadníci', art: 'wagon', description: '+2 místa v batohu a 3 zlaté.', effects: [{ kind: 'STASH', amount: 2 }, { kind: 'GOLD', amount: 3 }] },
+  { id: 's_settlers', name: 'Osadníci', art: 'wagon', description: '+2 osadníci.', effects: [{ kind: 'VILLAGER', amount: 2 }] },
   { id: 's_mercs', name: 'Najatí žoldnéři', art: 'coins_sword', description: 'Náhodný stříbrný předmět do batohu.', effects: [{ kind: 'FREE_ITEM', rarity: 'SILVER', star: 1 }] },
   { id: 's_lumber', name: 'Náklad dřeva', art: 'wood', description: '+30 dřeva a +10 kamene.', effects: [{ kind: 'RES', res: 'WOOD', amount: 30 }, { kind: 'RES', res: 'STONE', amount: 10 }] },
   { id: 's_provisions', name: 'Zásoby', art: 'food', description: '+40 jídla.', effects: [{ kind: 'RES', res: 'FOOD', amount: 40 }] },
@@ -69,6 +71,7 @@ export const SHIPMENTS: ChoiceDef[] = [
   { id: 's_veterans', name: 'Veteráni', art: 'bearskin', description: 'Náhodný předmět v pevnosti získá hvězdu.', minLevel: 4, effects: [{ kind: 'UPGRADE_RANDOM' }] },
   { id: 's_gold_fleet', name: 'Stříbrná flotila', art: 'galleon', description: 'Obrovská zásilka: 16 zlatých.', minLevel: 6, effects: [{ kind: 'GOLD', amount: 16 }] },
   { id: 's_elite', name: 'Elitní pluk', art: 'crown', description: 'Náhodný diamantový předmět do batohu.', minLevel: 7, effects: [{ kind: 'FREE_ITEM', rarity: 'DIAMOND', star: 1 }] },
+  { id: 's_charm', name: 'Talisman z metropole', art: 'horseshoe', description: '+5 % štěstí natrvalo a 1 přehození obchodu zdarma.', effects: [{ kind: 'LUCK', amount: 5 }, { kind: 'REROLL', amount: 1 }] },
   { id: 's_blessing', name: 'Požehnání koruny', art: 'heart', description: '+1 srdce a 5 zlatých.', minLevel: 3, effects: [{ kind: 'LIFE', amount: 1 }, { kind: 'GOLD', amount: 5 }] },
 ];
 

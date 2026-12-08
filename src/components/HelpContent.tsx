@@ -38,10 +38,10 @@ export function HelpContent() {
         Na trhu je 7 nabídek. Vojáci se platí hlavně jídlem, stavby a opevnění dřevem a kamenem, děla, lodě a jízda i zlatem. Chybějící suroviny se doplatí zlatem (1 zl. za 2 suroviny) – za zlato jde koupit vše, jen dráž. Tlačítkem <b>Trh</b> v osadě můžete 10 surovin prodat za 3 zl. nebo koupit za 5 zl. <b>Přehození</b> nabídky stojí 1 zl., zámkem si nabídku podržíte na další den. Metropole posílá denně 3 zl. + úroveň.
       </Row>
       <Row icon="xp" title="Úroveň a věky">
-        Za 4 zlaté koupíte 4 zkušenosti (každý den navíc +2), nebo tlačítkem <b>Úr.</b> rovnou postoupíte. Každá úroveň dá víc životů pevnosti, +1 zl. denně, často nové místo v pevnosti, vzácnější zboží a <b>truhlu</b> do batohu (otevřete = výběr 1 ze 3 předmětů, nebo ji prodejte). Liché úrovně přinášejí i <b>zásilku z metropole</b>. Úrovně procházejí věky od Věku objevů po Císařský věk.
+        Za 4 zlaté koupíte 4 zkušenosti (každý den navíc +2), nebo tlačítkem <b>Úr.</b> rovnou postoupíte. Každá úroveň dá víc životů pevnosti, +1 zl. denně, často nové místo v pevnosti, vzácnější zboží a <b>truhlu</b> do batohu (otevřete = výběr 1 ze 3 předmětů, nebo ji prodejte). Liché úrovně přinášejí i <b>zásilku z metropole</b>. Úrovně procházejí věky od Věku objevů po Císařský věk a <b>nejsou omezené</b> – za 10. úrovní dál rostou životy, příjem a truhly.
       </Row>
       <Row icon="chest" title="Batoh">
-        Koupené předměty jdou do batohu (nebo rovnou na hradby). V batohu nebojují, ale můžete je kdykoli přesouvat. Předměty se zlatem či zkušenostmi „za den“ fungují i z batohu.
+        Koupené předměty jdou do batohu (nebo rovnou na hradby). Batoh je <b>neomezený</b> – když se zaplní, přibude další řada. V batohu předměty nebojují, ale můžete je kdykoli přesouvat. Předměty se zlatem či zkušenostmi „za den“ fungují i z batohu.
       </Row>
       <Row icon="slot_BASTION" title="Pevnost a sousedství">
         Pevnost má 3 patra po 4 místech. Předmět můžete dát na jakékoli odemčené místo. Mnoho předmětů posiluje <b>sousedy</b> (vlevo, vpravo, nad a pod) – rozmístění rozhoduje. Některá místa jsou zvláštní:
@@ -56,22 +56,25 @@ export function HelpContent() {
         </ul>
       </Row>
       <Row icon="crown" title="Vzácnost a veteráni">
-        Předměty jsou <b>bronzové, stříbrné, zlaté a diamantové</b>. Vzácnější stojí víc, ale jsou za svou cenu výrazně silnější a na trhu se objevují až s vyšší úrovní. <b>Veteráni</b> (značka ▲) po každé bitvě v pevnosti trvale zesílí – čím dřív je postavíte, tím víc vyrostou (max. 12 bitev).
+        Předměty jsou <b>bronzové, stříbrné, zlaté a diamantové</b>. Vzácnější stojí víc a na trhu se objevují až s vyšší úrovní. Nejsou ale mnohonásobně silnější – jejich výhodou je <b>lepší škálování hvězdami</b> (diamant ★★★ až 5,5× oproti bronzu 3,5×), silnější synergie a bonusy. <b>Veteráni</b> a předměty sady <b>Odkaz předků</b> (značka ▲) po každé bitvě v pevnosti trvale rostou – víc životů, štítu, léčení či poškození. Čím dřív je postavíte, tím víc vyrostou.
       </Row>
       <Row icon="grow" title="Slučování">
-        Tři stejné předměty se stejnou hvězdou se automaticky sloučí ve vyšší hvězdu (max ★★★). Každá hvězda zhruba zdvojnásobí sílu.
+        Tři stejné předměty ★ se samy sloučí na ★★, tři předměty ★★ na ★★★ (celkem 9 kusů). Stačí koupit další kus v obchodě – nabídka se značkou <b>1/3, 2/3</b> ukazuje, kolik kusů už máte, <b>★★!</b> znamená, že nákupem hned sloučíte. Hvězda nezvětší jen čísla: na <b>★★ a ★★★ předmět získá nové schopnosti</b> (kritický zásah, opakovaný výstřel, hoření, štít na začátku boje, protiútok…) – v detailu předmětu je vidíte pod hodnotami.
       </Row>
       <Row icon="clock" title="Boj">
         Boj probíhá sám. Každý předmět má odpočet a po jeho naplnění vystřelí: poškodí, dá štít, léčí, zapálí, otráví, zrychlí nebo spustí sousedy. <b>Štít</b> pohlcuje poškození, <b>jed</b> jím proniká, <b>hoření</b> každou sekundu zraňuje a slábne. <b>Protiútok</b> udeří silou podle vašeho aktuálního štítu – obranné pevnosti tak umí i útočit. Po 30 s přichází vyčerpání zásob, které zraňuje obě strany stále víc.
       </Row>
       <Row icon="flag:britain" title="Národy">
-        Každý z 15 národů má <b>vlastní sadu 8 předmětů</b>. Před výpravou vyberete <b>alespoň 8 národů</b> – v obchodě a truhlách se pak objevují jen jejich předměty (hospodářské stavby jsou společné). Ve hře jsou navíc <b>vždy čtyři neutrální sady</b> (Velitelství, Zásobování a lazaret, Taktika, Zbrojnice) – jejich předměty posilují sousedy jakéhokoli typu: zrychlují časovače, dávají opakovaný výstřel (multicast), kritické zásahy, léčení či štíty. Jeden z národů je <b>vůdčí</b> (korunka): jeho bonusy platí pro vaši pevnost. Kombinujte národy, jejichž předměty spolu ladí.
+        Každý z 15 národů má <b>vlastní sadu 8 předmětů</b>. Před výpravou vyberete <b>alespoň 8 národů</b> – v obchodě a truhlách se pak objevují jen jejich předměty (hospodářské stavby jsou společné). Ve hře jsou navíc <b>vždy neutrální sady</b> (Velitelství, Zásobování a lazaret, Taktika, Zbrojnice, Odkaz předků) – jejich předměty posilují sousedy jakéhokoli typu: zrychlují časovače, dávají opakovaný výstřel (multicast), kritické zásahy, léčení či štíty. Jeden z národů je <b>vůdčí</b> (korunka): jeho bonusy platí pro vaši pevnost. Kombinujte národy, jejichž předměty spolu ladí.
       </Row>
-      <Row icon="flag" title="Jednota národa">
-        Máte-li v pevnosti <b>3, 5 nebo 7 předmětů stejného národa</b>, všechny zesílí o 10, 20 nebo 30 %. Neutrální sady se nepočítají.
+      <Row icon="flag" title="Jednota národa a synergie">
+        Máte-li v pevnosti <b>3, 5 nebo 7 předmětů stejného národa</b>, všechny zesílí o 10, 20 nebo 30 %. Neutrální sady se nepočítají. Mnoho národních předmětů má navíc <b>Bratrství</b> (+poškození za každý další předmět svého národa) nebo zrychluje sousedy stejného národa. S ostatními národy je propojují <b>typy jednotek</b> – např. předměty, které sílí za každou pěchotu, jízdu či opevnění v pevnosti, ať je odkudkoli. Vlaječka v rohu ikony ukazuje, ke kterému národu předmět patří.
+      </Row>
+      <Row icon="luck" title="Štěstí">
+        <b>Štěstí</b> (ukazatel 🍀 u tržiště, max. 35 %) je šance, že nová nabídka bude <b>šťastná</b>: buď kopie předmětů, které už máte (snadné slučování), nebo zboží o stupeň vzácnější, nebo předměty národa, který ve vaší pevnosti převládá. Štěstí dávají Podkova, Věštkyně, Šťastný tolar, Navigátor, výsada Čtyřlístek, některé události, zásilky a Portugalsko. Předměty se štěstím fungují i z batohu.
       </Row>
       <Row icon="tricorn" title="Hodnosti">
-        Dokončením výpravy (10 vítězství) odemknete vyšší <b>hodnost</b> – od Rekruta po Generála. Každá přidá postih (silnější soupeři, méně srdcí, nižší příjem) a postihy se sčítají.
+        Dokončením výpravy (10 vítězství) odemknete vyšší <b>hodnost</b> – od Rekruta po Generála. Každá přidá postih (méně životů pevnosti, méně srdcí, nižší příjem) a postihy se sčítají.
       </Row>
       <Row icon="scroll" title="Denní výzva a úspěchy">
         Každý den čeká <b>denní výzva</b>: pevně daný národ, výběr národů a zvláštní pravidlo – soupeři i obchod jsou pro všechny stejní. Za výkony napříč výpravami získáváte <b>úspěchy</b>.

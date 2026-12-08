@@ -41,6 +41,11 @@ export type PassiveKind =
   | 'ADJ_SHIELD' // sousední štítové předměty +štít
   | 'ADJ_CRIT' // sousední předměty +v % kritického zásahu
   | 'ADJ_MULTI' // sousední předměty +v % šance vystřelit znovu
+  | 'ADJ_TAG_CRIT' // sousední předměty se štítkem +v % kritického zásahu
+  | 'NATION_DMG' // +v poškození za každý další předmět stejného národa v pevnosti (Bratrství)
+  | 'ADJ_NATION_CD' // sousední předměty stejného národa rychlejší o v %
+  | 'TAG_COUNT_SHIELD' // +v štítu za každý další předmět se štítkem v pevnosti
+  | 'LUCK' // +v % štěstí (šance na šťastnou nabídku), funguje i z batohu
   | 'ROW_CD' // ostatní předměty ve stejném patře rychlejší o v %
   | 'ALL_CD' // všechny předměty v pevnosti rychlejší o v %
   | 'ALL_CRIT' // všechny útočící předměty +v % kritického zásahu
@@ -57,7 +62,11 @@ export type PassiveKind =
   | 'DAY_GOLD' // na začátku dne +zlato (funguje i z batohu)
   | 'DAY_XP' // na začátku dne +zkušenosti (funguje i z batohu)
   | 'GLOBAL_DMG_PCT' // všechny předměty v pevnosti +v % poškození
-  | 'VETERAN'; // po každé bitvě v pevnosti trvale +v % ke všem hodnotám
+  | 'VETERAN' // po každé bitvě v pevnosti trvale +v % ke všem hodnotám
+  | 'GAIN_MAXHP' // po každé bitvě v pevnosti trvale +v max. životů (bez omezení)
+  | 'GAIN_SHIELD' // po každé bitvě v pevnosti trvale +v štítu na začátku boje
+  | 'GAIN_HEAL' // po každé bitvě v pevnosti trvale +v k léčení
+  | 'GAIN_DMG'; // po každé bitvě v pevnosti trvale +v k poškození
 
 export interface ItemPassive {
   k: PassiveKind;
@@ -77,6 +86,13 @@ export interface ItemDef {
   art: string; // klíč vlastní ikony
   flavor: string;
   chest?: Rarity; // truhla z metropole – otevřením vyberete 1 ze 3 předmětů
+  /** nové schopnosti, které předmět získá na ★★ a ★★★ (jinak se použije obecné pravidlo) */
+  upgrades?: Partial<Record<2 | 3, StarUpgrade>>;
+}
+
+export interface StarUpgrade {
+  actions?: ItemAction[];
+  passives?: ItemPassive[];
 }
 
 export interface OwnedItem {
@@ -118,7 +134,7 @@ export interface NationDef {
   maxHpFlat?: number;
   dayGold?: number;
   startGold?: number;
-  stashBonus?: number;
+  luck?: number; // % štěstí
   slotDelta?: number;
   shieldPct?: number;
   healPct?: number;
@@ -146,7 +162,7 @@ export interface PerkDef {
   maxHpFlat?: number;
   maxHpPct?: number;
   freeRerollsPerDay?: number;
-  stashBonus?: number;
+  luck?: number;
   dmgFlat?: number; // +poškození všem poškozujícím předmětům
   startRegen?: number;
   startShield?: number;
@@ -170,7 +186,9 @@ export type EncounterEffect =
   | { kind: 'STASH'; amount: number }
   | { kind: 'PERK'; perkId: string }
   | { kind: 'RES'; res: Resource; amount: number }
-  | { kind: 'VILLAGER'; amount: number };
+  | { kind: 'VILLAGER'; amount: number }
+  | { kind: 'LUCK'; amount: number }
+  | { kind: 'REROLL'; amount: number };
 
 export interface ChoiceDef {
   id: string;
@@ -257,6 +275,10 @@ export interface RunState {
   daily?: string;
   /** id modifikátoru denní výzvy */
   dailyMod?: string;
+  /** základní štěstí v % (z událostí a výsad) */
+  luck?: number;
+  /** aktuální šťastná nabídka v obchodě */
+  lucky?: 'COPIES' | 'RARE' | 'NATION' | null;
   /** porazil boss během výpravy */
   bossKills?: number;
   phase: 'SHOP' | 'BATTLE' | 'ENDED';
