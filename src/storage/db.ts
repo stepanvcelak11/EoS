@@ -1,6 +1,7 @@
 // Perzistence: IndexedDB s fallbackem na localStorage
 import type { GhostSnapshot, GlobalStats, RunState } from '../types/game';
 import { RUN_VERSION } from '../engine/run';
+import { FORT_SIZE } from '../engine/stats';
 
 const DB_NAME = 'empires-of-synergy';
 const STORE = 'kv';
@@ -85,7 +86,16 @@ async function idbDel(key: string): Promise<void> {
 
 // ---------------------------------------------------------------- aktivní výprava
 function valid(r: RunState | undefined | null): RunState | undefined {
+  if (r && r.version === 6 && Array.isArray(r.slots) && Array.isArray(r.stash)) r = migrate6(r);
   return r && r.version === RUN_VERSION && Array.isArray(r.slots) && Array.isArray(r.stash) ? r : undefined;
+}
+
+/** Věž 3 × 4 → 2 × 3: prvních 6 předmětů zůstane ve věži, zbytek jde do inventáře */
+function migrate6(r: RunState): RunState {
+  const items = r.slots.map((s) => s.item).filter(Boolean);
+  const slots = Array.from({ length: FORT_SIZE }, (_, i) => ({ type: 'NORMAL' as const, item: items[i] ?? null }));
+  const stash = [...r.stash.filter(Boolean), ...items.slice(FORT_SIZE)];
+  return { ...r, version: RUN_VERSION, slots, stash, opponent: null, phase: r.phase === 'BATTLE' ? 'SHOP' : r.phase };
 }
 
 export async function loadRun(): Promise<RunState | undefined> {
@@ -116,7 +126,7 @@ export function loadRunBackup(): RunState | undefined {
 const GHOST_LIMIT = 80;
 
 export async function loadGhosts(): Promise<GhostSnapshot[]> {
-  return (await idbGet<GhostSnapshot[]>('ghosts_v5')) ?? [];
+  return ((await idbGet<GhostSnapshot[]>('ghosts_v5')) ?? []).filter((g) => g.slots?.length === FORT_SIZE);
 }
 
 export async function addGhost(snap: GhostSnapshot): Promise<void> {

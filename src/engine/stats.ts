@@ -4,8 +4,8 @@ import { NATION_MAP } from '../data/nations';
 import { PERK_MAP } from '../data/choices';
 import type { FortSlot, ItemDef, ItemHook, OwnedItem, Tag } from '../types/game';
 
-export const FORT_COLS = 3;
-export const FORT_ROWS = 4;
+export const FORT_COLS = 2;
+export const FORT_ROWS = 3;
 export const FORT_SIZE = FORT_COLS * FORT_ROWS;
 export const MIN_COOLDOWN = 1; // jako Oaken Tower: časovač nejméně 1 s
 
@@ -16,10 +16,10 @@ export function slotsForLevel(_level: number, nationId: string): number {
 }
 
 export function baseHpForLevel(level: number): number {
-  return Math.round(160 + 60 * level + 16 * level * level);
+  return Math.round(110 + 35 * level + 5 * level * level);
 }
 
-/** Sousední pozice: vlevo, vpravo, nad, pod (index = patro*4 + sloupec, patro 0 = přízemí) */
+/** Sousední pozice: vlevo, vpravo, nad, pod (index = patro*2 + sloupec, patro 0 = přízemí) */
 export function neighbors(idx: number, unlocked: number): number[] {
   const col = idx % FORT_COLS;
   const out: number[] = [];
@@ -526,11 +526,11 @@ export function bashMult(star: number): number {
   return star === 1 ? 1 : star === 2 ? 1.75 : 2.5;
 }
 
-/** Prahy jednoty národa: 3 předměty +10 %, 5 předmětů +20 %, 7 předmětů +30 % */
+/** Prahy jednoty národa (věž má 6 pozic): 2 předměty +10 %, 4 předměty +20 %, 6 předmětů +30 % */
 export const UNITY_TIERS: [number, number][] = [
-  [7, 0.3],
-  [5, 0.2],
-  [3, 0.1],
+  [6, 0.3],
+  [4, 0.2],
+  [2, 0.1],
 ];
 export function unityPct(count: number): number {
   for (const [n, p] of UNITY_TIERS) if (count >= n) return p;

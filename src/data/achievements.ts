@@ -54,7 +54,7 @@ export const ACHIEVEMENTS: AchDef[] = [
     art: 'flag',
     test: (c) => !!c.run && Object.values(unityCounts(c.run.slots, unlockedSlots(c.run))).some((n) => n >= 7),
   },
-  { id: 'full_fort', name: 'Plná posádka', desc: 'Obsaďte všech 12 pozic pevnosti.', art: 'fort', test: (c) => !!c.run && c.run.slots.every((s) => !!s.item) && unlockedSlots(c.run) >= 12 },
+  { id: 'full_fort', name: 'Plná posádka', desc: 'Obsaďte všech 6 pozic pevnosti.', art: 'fort', test: (c) => !!c.run && c.run.slots.every((s) => !!s.item) && unlockedSlots(c.run) >= 6 },
   { id: 'rich', name: 'Pokladník říše', desc: 'Mějte najednou 60 zlata.', art: 'gold', test: (c) => (c.run?.gold ?? 0) >= 60 },
   { id: 'rank2', name: 'Kapitánské lampasy', desc: 'Dokončete výpravu v hodnosti Kapitán.', art: 'tricorn', test: (c) => (c.stats.rankBeaten ?? -1) >= 2 },
   { id: 'rank5', name: 'Generál', desc: 'Dokončete výpravu v hodnosti Generál.', art: 'bearskin', test: (c) => (c.stats.rankBeaten ?? -1) >= 5 },

@@ -151,9 +151,9 @@ export default function ShopScreen({ run, onOpenSettings, onRunChange, onStartBa
   const land = vw > vh;
   // rozložení jako Oaken Tower: věž vlevo přes celou výšku, obchod (police) vpravo nahoře,
   // dole panel se zlatem/úrovní a dlouhá police inventáře
-  const slotPxL = Math.max(40, Math.min(140, Math.floor((vh - 46 - 116) / 4), Math.floor((vw * 0.36 - 62) / 3)));
+  const slotPxL = Math.max(44, Math.min(150, Math.floor((vh - 46 - 150) / 3), Math.floor((vw * 0.3 - 48) / 2)));
   const stripW = 34;
-  const shopAreaW = vw - (slotPxL * 3 + 64) - stripW - (vh < 520 ? 24 : 48);
+  const shopAreaW = vw - (slotPxL * 2 + 48) - stripW - (vh < 520 ? 24 : 48);
   const stashPxL = Math.max(36, Math.min(64, Math.round(slotPxL * 0.55)));
   /** nízké obrazovky (telefon na šířku): zboží v jedné řadě, inventář v jedné řadě */
   const shortL = land && vh < 520;
@@ -363,8 +363,8 @@ export default function ShopScreen({ run, onOpenSettings, onRunChange, onStartBa
   // věž 3 × 4: velikost políčka podle výšky obrazovky (vše bez posouvání stránky)
   const slotPx = land
     ? slotPxL
-    : Math.max(56, Math.min(96, Math.floor((Math.min(vw, 420) - 64) / 3)));
-  const fortW = slotPx * 3 + 64;
+    : Math.max(56, Math.min(120, Math.floor((Math.min(vw, 420) - 64) / 2)));
+  const fortW = slotPx * 2 + 48;
   // na šířku: tržiště a osada jako záložky nad policemi
   const [shopTab, setShopTab] = useState<'shop' | 'village'>('shop');
   const midRef = useRef<HTMLDivElement>(null);
@@ -675,14 +675,14 @@ export default function ShopScreen({ run, onOpenSettings, onRunChange, onStartBa
           <section className="relative w-full rounded-xl p-2 pt-4" style={{ maxWidth: fortW, ...SCENE.stone, border: '3px solid #1c1917', boxShadow: 'inset 0 2px 0 rgba(255,255,255,0.25), 0 10px 24px rgba(0,0,0,0.6)' }}>
             {/* cimbuří */}
             <div className="absolute inset-x-2 -top-3 flex justify-between">
-              {Array.from({ length: 7 }).map((_, i) => (
+              {Array.from({ length: 5 }).map((_, i) => (
                 <div key={i} className="h-4 w-6 rounded-t-sm" style={{ background: '#857f76', border: '3px solid #1c1917', borderBottom: 'none' }} />
               ))}
             </div>
             <div className="flex flex-col gap-1.5">
-              {[3, 2, 1, 0].map((floor) => (
+              {[2, 1, 0].map((floor) => (
                 <div key={floor} className="flex items-center gap-1.5">
-                  <div className="flex flex-1 justify-between gap-1">{[0, 1, 2].map((col) => renderSlot({ area: 'fort', idx: floor * FORT_COLS + col }))}</div>
+                  <div className="flex flex-1 justify-center gap-2">{[0, 1].map((col) => renderSlot({ area: 'fort', idx: floor * FORT_COLS + col }))}</div>
                 </div>
               ))}
             </div>

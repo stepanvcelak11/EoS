@@ -351,7 +351,7 @@ function FortGrid({ side, onInfo }: { side: SideState; onInfo: (it: LiveItem) =>
           <div className="w-3 text-[8px] font-bold uppercase text-amber-100/70" style={{ writingMode: 'vertical-rl', transform: 'rotate(180deg)' }}>
             {FLOORS[floor]}
           </div>
-          <div className="grid flex-1 grid-cols-3 gap-1">
+          <div className="grid flex-1 grid-cols-2 gap-1">
             {[0, 1, 2].map((col) => {
               const idx = floor * 3 + col;
               const it = side.byIdx.get(idx);

@@ -7,7 +7,7 @@ import { Rng, uid } from '../utils/rng';
 import { DAILY_MODS, combineMods, rankMods, type RunMods } from '../data/modes';
 import { FORT_SIZE, computeFort, computeMaxHp, slotsForLevel, unityCounts } from './stats';
 
-export const RUN_VERSION = 6;
+export const RUN_VERSION = 7;
 export const XP_COST = 4;
 export const XP_GAIN = 4;
 export const REROLL_COST = 1;
