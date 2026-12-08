@@ -85,6 +85,22 @@ export function computePositionalFor(
     }
   }
 
+  // obecná afinita k terénu (na poli nebo vedle něj)
+  if (nation?.terrainAffinity && receivesBonuses) {
+    const aff = nation.terrainAffinity;
+    const near = node.terrainFeature === aff.feature || node.adjacentNodeIds.some((id) => nodeById(nodes, id)?.terrainFeature === aff.feature);
+    if (near) {
+      out.push({
+        id: `pos_affinity_${node.id}`,
+        sourceName: aff.name,
+        isPermanent: false,
+        statBonuses: aff.statBonuses ? { ...aff.statBonuses } : undefined,
+        triggers: aff.triggers?.map((t) => ({ ...t })),
+        sourceNodeId: node.id,
+      });
+    }
+  }
+
   if (!receivesBonuses) return out;
 
   // Sousední podpůrné budovy
@@ -108,7 +124,8 @@ export function computePositionalFor(
     }
     const evo = nbDef.evolutions[nb.tier - 1];
     if (!evo.auraModifiers) continue;
-    const mult = nbDef.id === 'blacksmith' && nation?.smithyMultiplier ? nation.smithyMultiplier : 1;
+    const mult =
+      (nbDef.id === 'blacksmith' && nation?.smithyMultiplier ? nation.smithyMultiplier : 1) * (nation?.auraMultipliers?.[nbDef.id] ?? 1);
     for (const am of evo.auraModifiers) {
       const scaled = scaleModifier(cloneModifier(am), mult);
       out.push({ ...scaled, id: `pos_${am.id}_${adjId}`, isPermanent: false, sourceNodeId: adjId });

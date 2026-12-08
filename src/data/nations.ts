@@ -1,4 +1,5 @@
 import type { HeroDef, NationDef } from '../types/game';
+import { EXTRA_NATIONS } from './nationsExtra';
 
 export const NATIONS: NationDef[] = [
   {
@@ -85,6 +86,7 @@ export const NATIONS: NationDef[] = [
     difficultyNote: 'Pro zkušené: křehké jednotky, ale obrovský strop. Musíte šetřit na úroky a skládat Multicast řetězy.',
     prestigeLossMultiplier: 1,
   },
+  ...EXTRA_NATIONS,
 ];
 
 export const HEROES: HeroDef[] = [

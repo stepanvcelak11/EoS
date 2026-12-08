@@ -170,6 +170,8 @@ export interface NationDef {
   goldBonus: number;
   forestBonus?: boolean;
   smithyMultiplier?: number;
+  auraMultipliers?: Record<string, number>; // zesílení aur konkrétních podpůrných budov
+  terrainAffinity?: { feature: TerrainFeature; name: string; statBonuses?: StatBonuses; triggers?: TriggerDef[] };
   roleBonuses?: Partial<Record<UnitRole, StatBonuses>>;
   roleTriggers?: Partial<Record<UnitRole, TriggerDef[]>>;
   favoredTags: SynergyTag[];
