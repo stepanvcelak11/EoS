@@ -161,7 +161,9 @@ export type EncounterEffect =
   | { kind: 'UPGRADE_RANDOM' }
   | { kind: 'MAXHP'; amount: number }
   | { kind: 'STASH'; amount: number }
-  | { kind: 'PERK'; perkId: string };
+  | { kind: 'PERK'; perkId: string }
+  | { kind: 'RES'; res: Resource; amount: number }
+  | { kind: 'VILLAGER'; amount: number };
 
 export interface ChoiceDef {
   id: string;

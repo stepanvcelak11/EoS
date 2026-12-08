@@ -63,6 +63,8 @@ function chooseBest(state: RunState): string {
         if (ef.kind === 'MAXHP') s += ef.amount * 0.05;
         if (ef.kind === 'ADD_SLOT_TYPE') s += 3;
         if (ef.kind === 'LIFE') s += 1;
+        if (ef.kind === 'RES') s += ef.amount * 0.15;
+        if (ef.kind === 'VILLAGER') s += ef.amount * 2.5;
       }
     }
     if (s > bs) {

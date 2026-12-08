@@ -204,6 +204,19 @@ export function goldOnlyPrice(cost: Cost): number {
   return (cost.GOLD ?? 0) + Math.ceil(((cost.FOOD ?? 0) + (cost.WOOD ?? 0) + (cost.STONE ?? 0)) / GOLD_UNITS);
 }
 
+/** Tržiště: prodej/nákup 10 jednotek suroviny za zlato */
+export const TRADE_LOT = 10;
+export const TRADE_SELL = 3;
+export const TRADE_BUY = 5;
+export function tradeRes(state: RunState, res: 'FOOD' | 'WOOD' | 'STONE', dir: 'SELL' | 'BUY'): ActionResult {
+  if (dir === 'SELL') {
+    if (state.res[res] < TRADE_LOT) return fail(state, `Na prodej je třeba ${TRADE_LOT} ks (${RES_LABEL[res].toLowerCase()}).`);
+    return { state: { ...state, gold: state.gold + TRADE_SELL, res: { ...state.res, [res]: state.res[res] - TRADE_LOT } }, ok: true, sound: 'coin', message: `Prodáno ${TRADE_LOT} za ${TRADE_SELL} zl.` };
+  }
+  if (state.gold < TRADE_BUY) return fail(state, 'Nedostatek zlata.');
+  return { state: { ...state, gold: state.gold - TRADE_BUY, res: { ...state.res, [res]: state.res[res] + TRADE_LOT } }, ok: true, sound: 'coin', message: `Koupeno ${TRADE_LOT} za ${TRADE_BUY} zl.` };
+}
+
 function pay(state: RunState, plan: NonNullable<ReturnType<typeof payPlan>>): void {
   state.res = { FOOD: state.res.FOOD - plan.FOOD, WOOD: state.res.WOOD - plan.WOOD, STONE: state.res.STONE - plan.STONE };
   state.gold -= plan.GOLD;
@@ -634,6 +647,14 @@ function applyEffects(state: RunState, effects: EncounterEffect[], rng: Rng): st
       case 'STASH':
         for (let i = 0; i < ef.amount; i++) state.stash.push(null);
         msgs.push(`+${ef.amount} místo v batohu.`);
+        break;
+      case 'RES':
+        state.res = { ...state.res, [ef.res]: state.res[ef.res as 'FOOD'] + ef.amount };
+        msgs.push(`+${ef.amount} ${RES_LABEL[ef.res].toLowerCase()}.`);
+        break;
+      case 'VILLAGER':
+        state.villagers = Math.min(MAX_VILLAGERS, state.villagers + ef.amount);
+        msgs.push(`+${ef.amount} osadníci.`);
         break;
       case 'PERK':
         if (!state.perks.includes(ef.perkId)) state.perks.push(ef.perkId);

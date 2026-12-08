@@ -38,6 +38,10 @@ export const ENCOUNTERS: ChoiceDef[] = [
   { id: 'e_stash', name: 'Nový povoz', art: 'wagon', description: '+1 místo v batohu a 4 zlaté.', effects: [{ kind: 'STASH', amount: 1 }, { kind: 'GOLD', amount: 4 }] },
   { id: 'e_natives', name: 'Spojenectví s kmenem', art: 'feather', description: 'Stříbrný předmět domorodých spojenců ★★ do batohu.', minLevel: 4, effects: [{ kind: 'FREE_ITEM', rarity: 'SILVER', star: 2, tag: 'MYSTIC' }] },
   { id: 'e_mercs', name: 'Žoldnéři u brány', art: 'coins_sword', description: 'Náhodný bronzový předmět ★★ do batohu.', effects: [{ kind: 'FREE_ITEM', rarity: 'BRONZE', star: 2 }] },
+  { id: 'e_forest', name: 'Pradávný les', art: 'wood', description: 'Dřevorubci objevili hustý les: +25 dřeva.', effects: [{ kind: 'RES', res: 'WOOD', amount: 25 }] },
+  { id: 'e_quarry', name: 'Skalní lom', art: 'stone', description: 'Odkrytá skála: +18 kamene.', effects: [{ kind: 'RES', res: 'STONE', amount: 18 }] },
+  { id: 'e_hunt', name: 'Stádo bizonů', art: 'food', description: 'Lovci se vrátili s úlovkem: +30 jídla.', effects: [{ kind: 'RES', res: 'FOOD', amount: 30 }] },
+  { id: 'e_refugees', name: 'Uprchlíci', art: 'villager', description: 'Do osady přišli 2 noví osadníci.', effects: [{ kind: 'VILLAGER', amount: 2 }] },
   { id: 'e_trade', name: 'Obchodní cesta', art: 'trading_post', description: '+6 zlatých a +4 zkušenosti.', effects: [{ kind: 'GOLD', amount: 6 }, { kind: 'XP', amount: 4 }] },
 ];
 
@@ -45,6 +49,9 @@ export const SHIPMENTS: ChoiceDef[] = [
   { id: 's_crates', name: 'Bedny zlata', art: 'crates', description: 'Loď z metropole přiváží 8 zlatých.', effects: [{ kind: 'GOLD', amount: 8 }] },
   { id: 's_settlers', name: 'Osadníci', art: 'wagon', description: '+2 místa v batohu a 3 zlaté.', effects: [{ kind: 'STASH', amount: 2 }, { kind: 'GOLD', amount: 3 }] },
   { id: 's_mercs', name: 'Najatí žoldnéři', art: 'coins_sword', description: 'Náhodný stříbrný předmět do batohu.', effects: [{ kind: 'FREE_ITEM', rarity: 'SILVER', star: 1 }] },
+  { id: 's_lumber', name: 'Náklad dřeva', art: 'wood', description: '+30 dřeva a +10 kamene.', effects: [{ kind: 'RES', res: 'WOOD', amount: 30 }, { kind: 'RES', res: 'STONE', amount: 10 }] },
+  { id: 's_provisions', name: 'Zásoby', art: 'food', description: '+40 jídla.', effects: [{ kind: 'RES', res: 'FOOD', amount: 40 }] },
+  { id: 's_colonists', name: 'Kolonisté', art: 'villager', description: '+3 osadníci.', effects: [{ kind: 'VILLAGER', amount: 3 }] },
   { id: 's_scholars', name: 'Učenci', art: 'book', description: '+6 zkušeností.', effects: [{ kind: 'XP', amount: 6 }] },
   { id: 's_masons', name: 'Stavitelé', art: 'wall', description: '+60 max. životů pevnosti natrvalo.', effects: [{ kind: 'MAXHP', amount: 60 }] },
   { id: 's_infantry', name: 'Pluk pěchoty', art: 'musket', description: 'Stříbrná pěchota do batohu.', minLevel: 2, effects: [{ kind: 'FREE_ITEM', rarity: 'SILVER', star: 1, tag: 'INFANTRY' }] },

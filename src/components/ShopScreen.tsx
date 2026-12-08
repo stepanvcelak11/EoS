@@ -23,6 +23,10 @@ import {
   workForce,
   RES_ART,
   RES_LABEL,
+  TRADE_BUY,
+  TRADE_LOT,
+  TRADE_SELL,
+  tradeRes,
   levelUp,
   levelUpCost,
   nextLevelPreview,
@@ -738,17 +742,44 @@ function VillagePanel({ run, onChange, apply }: { run: RunState; onChange: (r: R
   const y = gatherYield(run);
   const total = totalVillagers(run);
   const cost = hireCost(run);
+  const [market, setMarket] = useState(false);
   return (
     <section className="w-full max-w-[400px] rounded-xl p-2" style={{ background: 'linear-gradient(180deg,#5f7a3a,#435a27)', border: '3px solid #1c1917', boxShadow: 'inset 0 2px 0 rgba(255,255,255,0.18)' }}>
       <div className="mb-1 flex items-center justify-between gap-2 text-xs font-bold text-amber-50">
         <span className="flex items-center gap-1">
           <Art k="villager" size={20} /> Osada · {total} osadníků
         </span>
+        <span className="flex items-center gap-1">
+        <button className={`${market ? 'btn-gold' : 'btn-stone'} px-2 py-1 text-xs`} onClick={() => setMarket((m) => !m)} title="Tržiště – výměna surovin za zlato">
+          <Art k="stall" size={14} /> Trh
+        </button>
         <button className="btn-stone px-2 py-1 text-xs" disabled={run.res.FOOD < cost} onClick={() => apply(hireVillager(run), true)} title="Najmout dalšího osadníka">
           + Osadník <Art k="food" size={14} />
           {cost}
         </button>
+        </span>
       </div>
+      {market && (
+        <div className="anim-in mb-1 grid grid-cols-3 gap-1 rounded-lg bg-black/25 p-1 text-amber-50">
+          {(['FOOD', 'WOOD', 'STONE'] as const).map((r) => (
+            <div key={r} className="flex flex-col items-center gap-0.5">
+              <div className="flex items-center gap-0.5 text-[10px] font-bold">
+                {TRADE_LOT}× <Art k={RES_ART[r]} size={16} />
+              </div>
+              <div className="flex gap-0.5">
+                <button className="rounded bg-emerald-800/80 px-1.5 py-0.5 text-[10px] font-bold disabled:opacity-40" disabled={run.res[r] < TRADE_LOT} onClick={() => apply(tradeRes(run, r, 'SELL'), true)}>
+                  Prodat +{TRADE_SELL}
+                  <Art k="gold" size={11} />
+                </button>
+                <button className="rounded bg-red-900/80 px-1.5 py-0.5 text-[10px] font-bold disabled:opacity-40" disabled={run.gold < TRADE_BUY} onClick={() => apply(tradeRes(run, r, 'BUY'), true)}>
+                  Koupit −{TRADE_BUY}
+                  <Art k="gold" size={11} />
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
       <div className="grid grid-cols-4 gap-1">
         {(['FOOD', 'WOOD', 'STONE', 'GOLD'] as Resource[]).map((r) => (
           <div key={r} className="flex flex-col items-center rounded-lg bg-black/20 px-1 py-1 text-amber-50" style={{ border: '1.5px solid rgba(0,0,0,0.35)' }}>
@@ -772,7 +803,7 @@ function VillagePanel({ run, onChange, apply }: { run: RunState; onChange: (r: R
           </div>
         ))}
       </div>
-      <p className="mt-1 text-[10px] text-amber-50/80">Těžba proběhne po boji. Osadníci bez úkolu sbírají jídlo. Lidé se platí jídlem, stavby dřevem a kamenem, děla a jízda i zlatem. Chybějící suroviny lze doplatit zlatem (2 : 1).</p>
+      <p className="mt-1 text-[10px] text-amber-50/80">Těžba proběhne po boji, volní osadníci sbírají jídlo. Chybějící suroviny se doplatí zlatem (2 : 1).</p>
     </section>
   );
 }
