@@ -54,6 +54,10 @@ export const ENCOUNTERS: ChoiceDef[] = [
   { id: 'e_cardreader', name: 'Karty štěstí', art: 'clover', description: 'Vyloží karty štěstí: +15 % štěstí natrvalo.', minLevel: 6, weight: 0.8, effects: [{ kind: 'LUCK', amount: 15 }] },
   { id: 'e_drillmaster', name: 'Seřízené mechanismy', art: 'tower_clock', description: 'Seřídí mechanismy: všechny předměty s časovačem v pevnosti trvale o 6 % rychlejší.', minLevel: 6, weight: 0.8, effects: [{ kind: 'BUFF', need: 'ANY', mods: { cd: 6 } }] },
   { id: 'e_wish', name: 'Královské přání', art: 'crown_brew', description: 'Panovník vám pošle Korunní elixír – povýší předmět ★★ rovnou na ★★★.', minLevel: 6, weight: 0.8, effects: [{ kind: 'POTION', potionId: 'crown_brew', count: 1 }] },
+  { id: 'e_tutor', name: 'Učení praxí', art: 'book', description: '+4 zkušenosti hned a každý další den +4 zkušenosti navíc.', effects: [{ kind: 'XP', amount: 4 }, { kind: 'DAILY', xp: 4 }] },
+  { id: 'e_roads', name: 'Obchodní stezky', art: 'wagon', description: '+1 přehození zdarma každý den – nevyužitá se sčítají.', effects: [{ kind: 'DAILY', rerolls: 1 }, { kind: 'REROLL', amount: 1 }] },
+  { id: 'e_tithe', name: 'Desátky', art: 'coins_sword', description: 'Každý den +2 zlaté navíc.', minLevel: 3, effects: [{ kind: 'DAILY', gold: 2 }] },
+  { id: 'e_voucher', name: 'Kupecká směnka', art: 'voucher', description: 'Směnka do batohu: vyměníte ji za libovolné zboží na trhu, i diamantové.', minLevel: 4, effects: [{ kind: 'POTION', potionId: 'voucher', count: 1 }] },
   { id: 'e_trade', name: 'Obchodní cesta', art: 'trading_post', description: '+6 zlatých a +4 zkušenosti.', effects: [{ kind: 'GOLD', amount: 6 }, { kind: 'XP', amount: 4 }] },
   // ---------------- Riskantní obchody (něco za něco) ----------------
   { id: 'e_dice', name: 'Kostky v krčmě', art: 'coin', description: 'Výhra 16 zlatých, ale kocovina stojí 1 srdce.', minLevel: 2, effects: [{ kind: 'GOLD', amount: 16 }, { kind: 'LIFE', amount: -1 }] },
@@ -95,7 +99,7 @@ export interface VisitorDef {
 }
 export const VISITORS: VisitorDef[] = [
   { id: 'v_scout', name: 'Průzkumník', art: 'chest', text: 'Vrátil se z výzvědy a nese, co našel.', options: ['e_gold', 'e_silver'] },
-  { id: 'v_scholar', name: 'Učenec', art: 'book', text: 'Nabízí své vědění, nebo kontakty na kupce.', options: ['e_xp', 'e_trade'] },
+  { id: 'v_scholar', name: 'Učenec', art: 'book', text: 'Rychlé vědění, nebo učení praxí každý den?', options: ['e_xp', 'e_tutor'] },
   { id: 'v_pilgrim', name: 'Poutník', art: 'heart', text: 'Žehná posádce i hradbám.', options: ['e_life', 'e_hp'] },
   { id: 'v_herald', name: 'Královský herold', art: 'crown', text: 'Koruna vám přeje – za určitou cenu.', options: ['e_gold_item', 'e_ransom'] },
   { id: 'v_smith', name: 'Potulný kovář', art: 'hammer', text: 'Jeden předmět povýší, nebo nabrousí všechny zbraně.', options: ['e_upgrade', 'e_armorer'] },
@@ -110,7 +114,9 @@ export const VISITORS: VisitorDef[] = [
   { id: 'v_refugees', name: 'Uprchlíci', art: 'villager', text: 'Přidají se k vám, nebo vám prodají povoz.', options: ['e_refugees', 'e_stash'] },
   { id: 'v_seer', name: 'Kočovná věštkyně', art: 'crystal', text: 'Štěstí přeje odvážným.', options: ['e_fortune', 'e_dice'] },
   { id: 'v_innkeeper', name: 'Hostinský', art: 'food', text: 'Hostina pro vojáky, nebo nocleh pro uprchlíky.', options: ['e_feast', 'e_refugees'] },
-  { id: 'v_traveller', name: 'Cestovatel', art: 'vial_cloud', text: 'Z dalekých krajů přináší lahvičky.', options: ['e_traveller', 'e_apothecary'] },
+  { id: 'v_traveller', name: 'Cestovatel', art: 'vial_cloud', text: 'Zná cesty i kupce z dalekých krajů.', options: ['e_traveller', 'e_roads'] },
+  { id: 'v_apothecary', name: 'Lékárnice', art: 'vial_green', text: 'Lahvičky hned, nebo kupecká směnka?', options: ['e_apothecary', 'e_voucher'] },
+  { id: 'v_merchant', name: 'Kupec', art: 'trading_post', text: 'Obchod teď, nebo stálý příjem?', options: ['e_trade', 'e_tithe'] },
   { id: 'v_cardreader', name: 'Pouťová kartářka', art: 'clover', text: 'Štěstí, nebo přesný čas?', options: ['e_cardreader', 'e_drillmaster'] },
   { id: 'v_monarch', name: 'Panovník', art: 'crown_brew', text: 'Vzácný dar, nebo krvavá smlouva.', options: ['e_wish', 'e_pact'] },
 ];

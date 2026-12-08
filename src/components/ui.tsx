@@ -241,6 +241,7 @@ export function describeLines(def: ItemDef, star: Star, eff?: EffItem | null): {
       LUCKY: ['luck', `Použijte: příští ${v} přehození obchodu budou zaručeně šťastná`],
       REROLLS: ['vial_cloud', `Použijte: +${v} přehození obchodu zdarma`],
       STAR: ['crown', 'Použijte na předmět ★★: povýší ho rovnou na ★★★'],
+      VOUCHER: ['coin', 'Vyměňte za libovolné zboží na trhu: vyberte nabídku a stiskněte „Za směnku“'],
     };
     const [icon, text] = T[def.potion.kind];
     return [{ icon, text }];

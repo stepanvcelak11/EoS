@@ -66,6 +66,7 @@ function chooseBest(state: RunState): string {
         if (ef.kind === 'RES') s += ef.amount * 0.15;
         if (ef.kind === 'VILLAGER') s += ef.amount * 2.5;
         if (ef.kind === 'POTION') s += ef.count * 2;
+        if (ef.kind === 'DAILY') s += (ef.xp ?? 0) * 1.5 + (ef.rerolls ?? 0) * 2 + (ef.gold ?? 0) * 3;
         if (ef.kind === 'BUFF') s += ef.one ? 5 : 7;
       }
     }

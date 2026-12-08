@@ -117,7 +117,7 @@ export interface ItemMods {
   nation?: string;
 }
 
-export type PotionKind = 'DMG' | 'CRIT' | 'SHIELD' | 'HEAL' | 'CD' | 'SEAL' | 'LUCKY' | 'REROLLS' | 'STAR';
+export type PotionKind = 'DMG' | 'CRIT' | 'SHIELD' | 'HEAL' | 'CD' | 'SEAL' | 'LUCKY' | 'REROLLS' | 'STAR' | 'VOUCHER';
 export interface PotionDef {
   kind: PotionKind;
   v: number;
@@ -216,6 +216,8 @@ export type EncounterEffect =
   | { kind: 'REROLL'; amount: number }
   /** lektvar(y) do batohu; potionId 'RANDOM' = náhodná lahvička vylepšení */
   | { kind: 'POTION'; potionId: string; count: number }
+  /** trvalý bonus na začátku každého dne */
+  | { kind: 'DAILY'; xp?: number; rerolls?: number; gold?: number }
   /** trvalé vylepšení předmětů v pevnosti (jako lektvar); one = jen jeden náhodný vhodný předmět */
   | { kind: 'BUFF'; need: 'DMG' | 'SHIELD' | 'HEAL' | 'ANY'; mods: { dmg?: number; crit?: number; shield?: number; heal?: number; cd?: number }; one?: boolean };
 
@@ -312,6 +314,8 @@ export interface RunState {
   lucky?: 'COPIES' | 'RARE' | 'NATION' | 'SINGLE' | 'POTIONS' | 'SALE' | 'TAG' | null;
   /** výsada Slučování už použita */
   mergeUsed?: boolean;
+  /** trvalé denní bonusy od návštěvníků; přehození se sčítají (nevyužitá zůstávají) */
+  perDay?: { xp: number; rerolls: number; gold: number };
   /** porazil boss během výpravy */
   bossKills?: number;
   phase: 'SHOP' | 'BATTLE' | 'ENDED';

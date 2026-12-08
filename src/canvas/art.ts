@@ -1591,6 +1591,14 @@ function vial(c: Ctx, liquid: string, round = true): void {
 }
 
 const ARTS_EXTRA: Record<string, (c: Ctx) => void> = {
+  voucher: (c) => {
+    poly(c, [12, 14, 52, 14, 52, 50, 12, 50], '#efe2bf');
+    line(c, 18, 22, 46, 22, '#7a5a35', 2);
+    line(c, 18, 29, 46, 29, '#7a5a35', 2);
+    line(c, 18, 36, 36, 36, '#7a5a35', 2);
+    circle(c, 44, 46, 8, '#b0352c');
+    star5(c, 44, 46, 4.5, '#f2b632');
+  },
   vial_red: (c) => {
     vial(c, '#c0392b');
     flame(c, 32, 46, 0.6);

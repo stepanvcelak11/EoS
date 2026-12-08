@@ -10,6 +10,8 @@ import {
   XP_GAIN,
   ageName,
   buyOffer,
+  buyWithVoucher,
+  voucherIdx,
   buyXp,
   computeIncome,
   fortContext,
@@ -427,6 +429,17 @@ export default function ShopScreen({ run, onOpenSettings, onRunChange, onStartBa
               >
                 Koupit <CostView cost={offerCost(selOffer)} /> {wouldFuse(run, selOffer.itemId) ? '(sloučí se!)' : ''}
               </button>
+              {voucherIdx(run) >= 0 && !selOffer.sold && ITEM_MAP[selOffer.itemId].potion?.kind !== 'VOUCHER' && (
+                <button
+                  className="btn-stone"
+                  onClick={() => {
+                    apply(buyWithVoucher(runRef.current, selOffer.uid));
+                    setSheet(false);
+                  }}
+                >
+                  <Art k="voucher" size={16} /> Za směnku
+                </button>
+              )}
               <button className="btn-stone" onClick={() => onRunChange(toggleFreeze(run, selOffer.uid))}>
                 <UiIcon name={selOffer.frozen ? 'unlock' : 'lock'} size={16} /> {selOffer.frozen ? 'Odemknout' : 'Zamknout'}
               </button>

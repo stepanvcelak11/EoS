@@ -404,7 +404,7 @@ export function rollShop(state: RunState, rng: Rng): ShopOffer[] {
 function addPotion(state: RunState, out: ShopOffer[], rng: Rng): ShopOffer[] {
   if (state.day < 2 || out.some((o) => ITEM_MAP[o.itemId].potion) || rng.next() > 0.35) return out;
   const pool = POTIONS.filter((p) => p.potion!.kind !== 'STAR' || state.level >= 6);
-  const p = rng.weighted(pool, (d) => (d.potion!.kind === 'STAR' ? 0.4 : d.potion!.kind === 'SEAL' ? 1.2 : 1));
+  const p = rng.weighted(pool, (d) => (d.potion!.kind === 'STAR' ? 0.4 : d.potion!.kind === 'VOUCHER' ? 0.5 : d.potion!.kind === 'SEAL' ? 1.2 : 1));
   const idx = out.map((o, i) => (o.frozen ? -1 : i)).filter((i) => i >= 0).pop();
   if (idx === undefined) return out;
   const next = [...out];
@@ -709,7 +709,7 @@ export function moveItem(state: RunState, from: Loc, to: Loc): ActionResult {
 /** Lektvary, které se nepoužívají na předmět */
 export function potionNeedsTarget(def: ItemDef): boolean {
   const k = def.potion?.kind;
-  return k !== 'LUCKY' && k !== 'REROLLS';
+  return k !== 'LUCKY' && k !== 'REROLLS' && k !== 'VOUCHER';
 }
 
 /** Ověří, zda lze lektvar použít na daný předmět (vrací důvod, proč ne) */
@@ -745,6 +745,7 @@ export function usePotion(state: RunState, from: Loc, to?: Loc): ActionResult {
   const next = cloneState(state);
   const k = pd.potion.kind;
   const v = pd.potion.v;
+  if (k === 'VOUCHER') return fail(state, 'Směnku vyměníte na trhu: vyberte nabídku a stiskněte „Za směnku“.');
   if (!potionNeedsTarget(pd)) {
     setAt(next, from, null);
     if (k === 'LUCKY') next.luckyRerolls = (next.luckyRerolls ?? 0) + v;
@@ -771,6 +772,26 @@ export function usePotion(state: RunState, from: Loc, to?: Loc): ActionResult {
   const msg =
     k === 'SEAL' ? `${name}: nyní patří i k národu ${NATION_MAP[state.nationId]?.name}.` : k === 'STAR' ? `${name}: povýšení na ★★★!` : `${name}: vylepšení (${pd.name}).`;
   return { state: next, ok: true, sound: star || k === 'STAR' ? 'fusion' : 'levelup', fusedStar: star, message: msg };
+}
+
+/** Kupecká směnka v batohu (index), nebo -1 */
+export function voucherIdx(state: RunState): number {
+  return state.stash.findIndex((i) => i && ITEM_MAP[i.itemId].potion?.kind === 'VOUCHER');
+}
+
+/** Koupí nabídku výměnou za kupeckou směnku */
+export function buyWithVoucher(state: RunState, offerUid: string): ActionResult {
+  const vi = voucherIdx(state);
+  const offer = state.shop.find((o) => o.uid === offerUid);
+  if (vi < 0) return fail(state, 'Nemáte kupeckou směnku.');
+  if (!offer || offer.sold) return fail(state, 'Nabídka už není k dispozici.');
+  if (ITEM_MAP[offer.itemId].potion?.kind === 'VOUCHER') return fail(state, 'Směnku nelze měnit za směnku.');
+  const tmp = cloneState(state);
+  tmp.stash[vi] = null;
+  tmp.shop = tmp.shop.map((o) => (o.uid === offerUid ? { ...o, free: true } : o));
+  const r = buyOffer(tmp, offerUid);
+  if (!r.ok) return fail(state, r.message ?? 'Nelze koupit.');
+  return { ...r, message: r.message ?? `${ITEM_MAP[offer.itemId].name} získán za směnku.` };
 }
 
 export function sellItem(state: RunState, loc: Loc): ActionResult {
@@ -995,6 +1016,16 @@ function applyEffects(state: RunState, effects: EncounterEffect[], rng: Rng): st
         msgs.push(`Do batohu: ${got.join(', ')}.`);
         break;
       }
+      case 'DAILY': {
+        const d = { xp: 0, rerolls: 0, gold: 0, ...(state.perDay ?? {}) };
+        d.xp += ef.xp ?? 0;
+        d.rerolls += ef.rerolls ?? 0;
+        d.gold += ef.gold ?? 0;
+        state.perDay = d;
+        const parts = [ef.xp && `+${ef.xp} zkušeností`, ef.rerolls && `+${ef.rerolls} přehození`, ef.gold && `+${ef.gold} zlaté`].filter(Boolean);
+        msgs.push(`Každý den navíc: ${parts.join(', ')}.`);
+        break;
+      }
       case 'BUFF': {
         const fits = (it: OwnedItem) => {
           const d = defAtStar(ITEM_MAP[it.itemId], it.star);
@@ -1134,7 +1165,7 @@ export function beginDay(state: RunState): RunState {
   next.phase = 'SHOP';
   next.opponent = null;
   next.rerollCount = 0;
-  next.xp += 2 + (NATION_MAP[next.nationId]?.dayXp ?? 0) + dayPassiveSum(next, 'DAY_XP');
+  next.xp += 2 + (NATION_MAP[next.nationId]?.dayXp ?? 0) + dayPassiveSum(next, 'DAY_XP') + (next.perDay?.xp ?? 0);
   applyLevel(next);
   // Pokladnice zvyšuje prodejní cenu
   next.slots = next.slots.map((s) => (s.type === 'TREASURY' && s.item ? { ...s, item: { ...s.item, sellBonus: s.item.sellBonus + 1 } } : s));
@@ -1143,7 +1174,10 @@ export function beginDay(state: RunState): RunState {
   next.gold += income.total;
   next.res = { FOOD: next.res.FOOD + y.FOOD, WOOD: next.res.WOOD + y.WOOD, STONE: next.res.STONE + y.STONE };
   next.lastIncome = income.total;
-  next.freeRerollsLeft = perkSum(next, 'freeRerollsPerDay') + runMods(next).dailyRerolls;
+  // přehození od návštěvníků se sčítají, ostatní denní přehození se obnovují
+  const carried = next.perDay?.rerolls ? Math.max(0, state.freeRerollsLeft - perkSum(next, 'freeRerollsPerDay') - runMods(next).dailyRerolls) : 0;
+  next.freeRerollsLeft = perkSum(next, 'freeRerollsPerDay') + runMods(next).dailyRerolls + (next.perDay?.rerolls ?? 0) + carried;
+  next.gold += next.perDay?.gold ?? 0;
   {
     const rng = rngFor(next, 1);
     const lucky = maybeLucky({ ...next, shop: state.shop }, rng, luckOf(next));
