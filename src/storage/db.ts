@@ -1,6 +1,6 @@
 // Perzistence: IndexedDB s fallbackem na localStorage
 import type { GhostSnapshot, GlobalStats, RunState } from '../types/game';
-import { RUN_VERSION } from '../engine/run';
+import { RUN_VERSION, levelXp } from '../engine/run';
 import { FORT_SIZE } from '../engine/stats';
 
 const DB_NAME = 'empires-of-synergy';
@@ -87,6 +87,8 @@ async function idbDel(key: string): Promise<void> {
 // ---------------------------------------------------------------- aktivní výprava
 function valid(r: RunState | undefined | null): RunState | undefined {
   if (r && r.version === 6 && Array.isArray(r.slots) && Array.isArray(r.stash)) r = migrate6(r);
+  // nová křivka zkušeností: XP nesmí být pod začátkem aktuální úrovně
+  if (r && typeof r.level === 'number') r = { ...r, xp: Math.max(r.xp ?? 0, levelXp(r.level)) };
   return r && r.version === RUN_VERSION && Array.isArray(r.slots) && Array.isArray(r.stash) ? r : undefined;
 }
 

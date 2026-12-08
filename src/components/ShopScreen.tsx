@@ -59,7 +59,7 @@ import {
   type ActionResult,
   type Loc,
 } from '../engine/run';
-import { FORT_COLS, computeItem, fortPower, slotsForLevel, unityCounts, unityPct } from '../engine/stats';
+import { FORT_COLS, computeItem, givesTo, fortPower, slotsForLevel, unityCounts, unityPct } from '../engine/stats';
 import { sound } from '../engine/soundEngine';
 import type { Cost, OwnedItem, Resource, RunState, SlotType } from '../types/game';
 import { Art, ItemDetail, ItemTile, Modal, SlotBadge, Stars, UiIcon } from './ui';
@@ -322,7 +322,7 @@ export default function ShopScreen({ run, onOpenSettings, onRunChange, onStartBa
   const power = useMemo(() => Math.round(fortPower(ctx)), [run]);
   const selOffer = sel?.kind === 'offer' ? run.shop.find((o) => o.uid === sel.uid) : undefined;
   // náhled: o kolik se změní síla pevnosti, když vybraný předmět dáte na danou pozici
-  const previewSrc = drag?.active ? drag.src : sel;
+  const previewSrc = drag?.active ? drag.src : sel?.kind === 'offer' ? sel : null;
   const preview = useMemo(() => {
     const out = new Map<number, number>();
     if (!previewSrc) return out;
@@ -386,6 +386,9 @@ export default function ShopScreen({ run, onOpenSettings, onRunChange, onStartBa
   const lastStash = run.stash.reduce((a, x, i) => (x ? i : a), -1);
   const floorInnerH = Math.max(floor.h, Math.ceil((lastStash + 1) / floorCols) * (stashPx + 4) + 4);
 
+  // kdo komu pomáhá polohou (šipky mezi pozicemi jako v originále)
+  const gives = useMemo(() => run.slots.map((_, i) => givesTo({ slots: run.slots, unlocked }, i)), [run, unlocked]);
+  const selFort = sel?.kind === 'owned' && sel.loc.area === 'fort' ? sel.loc.idx : -1;
   const renderSlot = (loc: Loc, px: number = slotPx) => {
     const tileSize = `${px}px`;
     const tilePx = px - 6;
@@ -397,8 +400,10 @@ export default function ShopScreen({ run, onOpenSettings, onRunChange, onStartBa
     const isSel = sel?.kind === 'owned' && locKey(sel.loc) === key;
     const isHover = hover === key;
     const dragging = drag?.active && drag.src.kind === 'owned' && locKey(drag.src.loc) === key;
-    const canTarget = !!sel && !locked && !isSel && (sel.kind === 'owned' || !item);
     const special = slot && slot.type !== 'NORMAL';
+    const helpedBySel = isFort && selFort >= 0 && gives[selFort]?.includes(loc.idx);
+    const helpsSel = isFort && selFort >= 0 && gives[loc.idx]?.includes(selFort);
+    const arrows = isFort && item ? gives[loc.idx] ?? [] : [];
     return (
       <div
         key={key}
@@ -414,8 +419,8 @@ export default function ShopScreen({ run, onOpenSettings, onRunChange, onStartBa
               : isFort
                 ? 'rgba(28,25,23,0.45)'
                 : 'rgba(60,40,20,0.35)',
-          border: `2px ${item || locked ? 'solid' : 'dashed'} ${isHover ? '#fde68a' : canTarget ? 'rgba(134,239,172,0.9)' : special ? SLOT_INFO[slot!.type].color : 'rgba(255,240,210,0.25)'}`,
-          boxShadow: isHover ? '0 0 0 3px rgba(253,230,138,0.6)' : undefined,
+          border: `2px ${item || locked ? 'solid' : 'dashed'} ${isHover ? '#fde68a' : special ? SLOT_INFO[slot!.type].color : 'rgba(255,240,210,0.25)'}`,
+          boxShadow: isHover ? '0 0 0 3px rgba(253,230,138,0.6)' : helpedBySel ? '0 0 0 3px #4ade80' : helpsSel ? '0 0 0 3px #38bdf8' : undefined,
           // na dotykových zařízeních tah prstem po předmětu nesmí posouvat stránku
           touchAction: item ? 'none' : undefined,
           WebkitTouchCallout: 'none',
@@ -431,6 +436,16 @@ export default function ShopScreen({ run, onOpenSettings, onRunChange, onStartBa
           if (!item && !locked) onSlotTap(loc);
         }}
       >
+        {arrows.map((n) => {
+          const d = n - loc.idx;
+          // patro 0 je dole: +FORT_COLS = nahoru, −FORT_COLS = dolů
+          const pos: React.CSSProperties =
+            d === 1 ? { right: -9, top: '50%', transform: 'translateY(-50%) rotate(90deg)' } : d === -1 ? { left: -9, top: '50%', transform: 'translateY(-50%) rotate(-90deg)' } : d === FORT_COLS ? { top: -9, left: '50%', transform: 'translateX(-50%)' } : d === -FORT_COLS ? { bottom: -9, left: '50%', transform: 'translateX(-50%) rotate(180deg)' } : null as never;
+          if (!pos) return null;
+          return (
+            <span key={n} className="pointer-events-none absolute z-20" style={{ ...pos, width: 0, height: 0, borderLeft: '7px solid transparent', borderRight: '7px solid transparent', borderBottom: '9px solid #fbbf24', filter: 'drop-shadow(0 1px 0 #1c1917)' }} title="Pomáhá sousedovi" />
+          );
+        })}
         {isFort && !locked && !!preview.get(loc.idx) && (
           <span
             className="pointer-events-none absolute bottom-0.5 left-1/2 z-10 -translate-x-1/2 whitespace-nowrap rounded px-1 text-[10px] font-bold leading-4"
@@ -524,6 +539,15 @@ export default function ShopScreen({ run, onOpenSettings, onRunChange, onStartBa
           item={selOwned}
           footer={
             <div className="mt-3 flex flex-wrap gap-2">
+              {sel.loc.area === 'fort' && (
+                <div className="w-full rounded-md bg-amber-100/70 px-2 py-1 text-[11px] leading-tight text-stone-800" style={{ border: '1px solid rgba(28,25,23,0.35)' }}>
+                  <b>Umístění:</b>{' '}
+                  {gives[sel.loc.idx]?.length ? <span className="font-bold text-emerald-800">pomáhá {gives[sel.loc.idx].length} {gives[sel.loc.idx].length === 1 ? 'předmětu' : 'předmětům'} (zeleně)</span> : 'nikomu svou polohou nepomáhá'}
+                  {' · '}
+                  {gives.filter((g, i) => i !== sel.loc.idx && g.includes(sel.loc.idx)).length ? <span className="font-bold text-sky-800">pomáhají mu modře označené</span> : 'žádný soused mu nepomáhá'}
+                  . Zlaté šipky ve věži ukazují, komu který předmět pomáhá (sousedé vlevo, vpravo, nad a pod).
+                </div>
+              )}
               {ITEM_MAP[selOwned.itemId].potion && potionNeedsTarget(ITEM_MAP[selOwned.itemId]) && (
                 <div className="w-full rounded-md bg-sky-100 px-2 py-1 text-xs font-bold text-sky-950" style={{ border: '1.5px solid #0c4a6e' }}>
                   Přetáhněte lektvar na předmět v pevnosti nebo batohu.
@@ -701,21 +725,6 @@ export default function ShopScreen({ run, onOpenSettings, onRunChange, onStartBa
                 </span>
               )}
             </div>
-            {unityList.length > 0 && (
-              <button className="mt-1.5 flex w-full flex-wrap items-center gap-1 text-left" onClick={() => setUnityInfo(true)} aria-label="Jednota národa">
-                {unityList.map(([n, cnt]) => {
-                  const pct = unityPct(cnt);
-                  const next = [3, 5, 7].find((t) => t > cnt);
-                  return (
-                    <span key={n} className={`flex items-center gap-0.5 rounded px-1 py-0.5 text-[10px] font-bold ${pct ? 'bg-amber-300 text-stone-900' : 'bg-black/25 text-amber-50/80'}`} style={{ border: '1px solid #1c1917' }}>
-                      <Art k={`flag:${NATION_MAP[n]?.flag ?? n}`} size={13} />
-                      {cnt}
-                      {pct ? ` +${Math.round(pct * 100)} %` : next ? `/${next}` : ''}
-                    </span>
-                  );
-                })}
-              </button>
-            )}
           </section>
   );
   const stashCnt = run.stash.filter(Boolean).length;

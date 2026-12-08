@@ -47,6 +47,24 @@ export function neighbors(idx: number, unlocked: number): number[] {
   return out.filter((n) => n >= 0 && n < unlocked);
 }
 
+/** Komu předmět na pozici idx pomáhá svou polohou (sousedé, řada, celá věž) */
+export function givesTo(ctx: { slots: FortSlot[]; unlocked: number }, idx: number): number[] {
+  const it = ctx.slots[idx]?.item;
+  if (!it) return [];
+  const d = defAtStar(ITEM_MAP[it.itemId], it.star);
+  const out = new Set<number>();
+  const nbs = neighbors(idx, ctx.unlocked);
+  for (const p of d.passives) {
+    if (p.k.startsWith('ADJ_')) nbs.forEach((n) => out.add(n));
+    if (p.k === 'ABOVE_DMG' && idx + FORT_COLS < ctx.unlocked) out.add(idx + FORT_COLS);
+    if (p.k === 'BELOW_SHIELD' && idx - FORT_COLS >= 0) out.add(idx - FORT_COLS);
+    if (p.k.startsWith('ROW_')) for (let i = 0; i < ctx.unlocked; i++) if (i !== idx && Math.floor(i / FORT_COLS) === Math.floor(idx / FORT_COLS)) out.add(i);
+  }
+  for (const h of d.hooks ?? []) if (h.do.endsWith('_ADJ') || h.do === 'TRIGGER_ADJ') nbs.forEach((n) => out.add(n));
+  out.delete(idx);
+  return [...out].filter((n) => ctx.slots[n]?.item);
+}
+
 export interface EffItem {
   idx: number;
   item: OwnedItem;

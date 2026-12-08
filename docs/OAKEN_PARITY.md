@@ -72,7 +72,7 @@ A. Rychlé úpravy obchodu
  - [x] A6 bez truhly za úroveň – truhla jen za sloučení (jako v originále)
  - [x] A7 otevření truhly bez automatického detailu předmětu (detail jen po klepnutí)
  - [x] A8 žádné zvláštní pozice ve věži od začátku (jen když si je hráč vybere)
- - [ ] A9 vysvětlit, kdo z čeho těží podle umístění (sousedé, řada, sloupec) – šipky/zvýraznění
+ - [x] A9 (zlaté šipky mezi pozicemi, zelené/modré zvýraznění, vysvětlivka v detailu) vysvětlit, kdo z čeho těží podle umístění (sousedé, řada, sloupec) – šipky/zvýraznění
  - [x] A10 potvrzení „Do boje?“ bez otravných varování (prázdné pozice v 1. kole)
  - [x] A11 tlačítko „Do menu“ (bez ukončení výpravy)
  - [ ] A12 nic není nakřivo ani kostrbaté (zarovnání, cedule bez natočení)
@@ -90,6 +90,9 @@ E. Celkový vzhled blíž screenshotům (bohatší kresba)
 - [x] Příjem 40 + 5 × úroveň (÷ 5 → 8 + úroveň); osada přidává navíc
 - [x] Šance na vzácnost přesně jako v originále, od 7. úrovně beze změny
 - [x] Životy: +30 až +50 % za úroveň do 15 000, pak +850 klesající na +450; měřítko HP_SCALE 0,3 a dočasně zmírněný exponent HP_CURVE_EXP 0,65 – po převzetí čísel předmětů z originálu (bod D) dát exponent 1
+
+## Zásada od hráče
+Nedělat víc, než hráč chtěl. Žádné vlastní přídavky navíc (např. přehled počtu předmětů národů pod věží – odstraněn).
 
 ## Vyvážení (simulace, 10 archetypů AI, dny 3/6/10/14)
 Po zrušení slučování na ★★★: výhry archetypů většinou 28–78 %; Kupecká liga je slabá 6. den (13 %), což je u ekonomické strategie čekané.
