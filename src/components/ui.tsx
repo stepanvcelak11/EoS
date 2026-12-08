@@ -239,7 +239,18 @@ export function describeLines(def: ItemDef, star: Star, eff?: EffItem | null): L
       SEAL: ['flag', 'Esence: předmět se natrvalo počítá i k vašemu vůdčímu národu (Jednota národa, Bratrství) – most mezi národy'],
       LUCKY: ['luck', `Použijte: příští ${v} přehození obchodu budou zaručeně šťastná`],
       REROLLS: ['vial_cloud', `Použijte: +${v} přehození obchodu zdarma`],
-      STAR: ['crown', 'Použijte na předmět ★★: povýší ho rovnou na ★★★'],
+      STAR: ['crown', 'Použijte na předmět ★★★: povýší ho na ★★★★'],
+      STARLIGHT: ['crown', 'Použijte na obyčejný předmět ★: povýší ho na ★★'],
+      ESSENCE: ['flag', `Esence: předmět se natrvalo počítá i k národu ${def.potion.nation ? (NATION_MAP[def.potion.nation]?.name ?? '') : ''}`],
+      SHARP: ['dmg', `Použijte na útočící předmět: trvale +${v} poškození a +${def.potion.v2 ?? 0} % kritického zásahu`],
+      CHARGES: ['charge', `Použijte na předmět s náboji: trvale +${v} náboj`],
+      MORPH_ANY: ['trigger', 'Použijte na předmět: promění se v libovolný jiný předmět (hvězdy zůstanou)'],
+      SHOCKDMG: ['shock', `Použijte: šok natrvalo zraňuje o +${v} víc`],
+      CHEAP: ['vial_cloud', `Použijte: příští ${v} přehození obchodu stojí jen 1 zl.`],
+      VAULT: ['gold', 'Použijte: +20 zlata, trvale +10 zl. každý den a +8 zkušeností'],
+      ROYAL: ['grow', `Na trhu vyberte předmět a stiskněte „Zkopírovat“: ${v} další nabídky se změní na jeho kopie`],
+      CANDY: ['luck', ({ CHEAP: `Použijte: +${v}× levnější přehození (1 zl.)`, HEAL: `Použijte na předmět s časovačem: trvale +${v} léčení`, DMG: `Použijte na předmět s časovačem: trvale +${v} poškození`, SHIELD: `Použijte na předmět s časovačem: trvale +${v} štítu`, MAXHP: `Použijte: trvale +${(def.potion.flat ?? 0) + v} max. životů`, CRIT: `Použijte na předmět s časovačem: trvale +${(def.potion.flat ?? 0) + v} % krit.` } as Record<string, string>)[def.potion.candy ?? 'DMG'] + '. Každá snědená sladkost zlepší všechny další.'],
+      PRESENT: ['chest', `Použijte: ${def.flavor}`],
       BREW: ['vial_red', `Použijte na předmět s časovačem: ${v} náhodná trvalá vylepšení (poškození, krit., štít, léčení nebo rychlost – podle toho, co předmět umí)`],
       MIRROR: ['grow', `Na trhu vyberte předmět a stiskněte „Zkopírovat“: ${v} další nabídky se změní na jeho kopie (snazší slučování)`],
       BLEED: ['bleed', `Použijte na předmět s časovačem: trvale +${v} krvácení (každý další zásah nepřítele bolí víc)`],
@@ -261,7 +272,7 @@ export function describeLines(def: ItemDef, star: Star, eff?: EffItem | null): L
       LUCK: ['luck', `Použijte: trvale +${v} % štěstí`],
       VOUCHER: ['coin', 'Vyměňte za libovolné zboží na trhu: vyberte nabídku a stiskněte „Za směnku“'],
     };
-    const [icon, text] = T[def.potion.kind];
+    const [icon, text] = T[def.potion.kind] ?? ['potion', def.flavor];
     return [{ icon, text }];
   }
   out.push(...statLines(def, star, eff));

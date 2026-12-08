@@ -1217,6 +1217,11 @@ Object.assign(ARTS, {
   },
 });
 
+/** Ikona zvláštní pozice: vypůjčená kresba (vyhodnotí se až při kreslení) */
+function slotArt(k: string, c: Ctx): void {
+  const f = UI_ARTS[k] ?? ARTS[k] ?? ARTS_EXTRA[k];
+  if (f) f(c);
+}
 const UI_ARTS: Record<string, (c: Ctx) => void> = {
   gold: (c) => {
     coinStack(c, 30, 50, 3);
@@ -1352,20 +1357,27 @@ const UI_ARTS: Record<string, (c: Ctx) => void> = {
   },
   charge: (c) => UI_ARTS.haste(c),
   // pozice pevnosti
-  slot_POWDER: ARTS.keg,
-  slot_BASTION: ARTS.star_fort,
-  slot_ARSENAL: ARTS.rammer,
-  slot_CHAPEL: ARTS.bell,
-  slot_TREASURY: ARTS.chest,
-  slot_BELFRY: (c) => {
-    ARTS.bell(c);
-  },
-  slot_FURNACE: ARTS.flame,
-  slot_APOTHECARY: (c) => UI_ARTS.poison(c),
-  slot_WATCH: ARTS.spyglass,
-  slot_ROD: (c) => UI_ARTS.shock(c),
-  slot_INFIRMARY: ARTS.tent,
-  slot_BARRACKS: ARTS.house,
+  slot_DMG: (c) => slotArt('dmg', c),
+  slot_SHIELD: (c) => slotArt('shield', c),
+  slot_CRIT: (c) => slotArt('crit', c),
+  slot_MULTI: (c) => slotArt('multi', c),
+  slot_HEAL: (c) => slotArt('heal', c),
+  slot_LIFESTEAL: (c) => slotArt('vial_vampire', c),
+  slot_BURN: (c) => slotArt('burn', c),
+  slot_POISON: (c) => slotArt('poison', c),
+  slot_BLEED: (c) => slotArt('bleed', c),
+  slot_SHOCK: (c) => slotArt('shock', c),
+  slot_MELEE: (c) => slotArt('saber', c),
+  slot_ARTILLERY: (c) => slotArt('cannon', c),
+  slot_MAGIC: (c) => slotArt('book', c),
+  slot_NIGHT: (c) => slotArt('mask', c),
+  slot_VITALITY: (c) => slotArt('grow', c),
+  slot_FROG: (c) => slotArt('herbs', c),
+  slot_TIME: (c) => slotArt('clock', c),
+  slot_MIDAS: (c) => slotArt('gold', c),
+  slot_PANDORA: (c) => slotArt('mirror_drops', c),
+  slot_HEX: (c) => slotArt('cursed_crown', c),
+  slot_WILD: (c) => slotArt('vial_morph', c),
 };
 
 // ---------------------------------------------------------------------------
@@ -1619,6 +1631,37 @@ const curseAura = (c: Ctx) => {
   circle(c, 32, 32, 22, 'rgba(110,40,160,0.22)', false);
 };
 const ARTS_EXTRA: Record<string, (c: Ctx) => void> = {
+  // sladkosti: bonbon v barevném papírku
+  ...Object.fromEntries(
+    ([['candy_blue', '#4f6fe0'], ['candy_caramel', '#c98a3a'], ['candy_cherry', '#d6334a'], ['candy_liquorice', '#3a2f2f'], ['candy_mint', '#4fd1a5'], ['candy_sun', '#f5b82e']] as [string, string][]).map(([k, col]) => [
+      k,
+      (c: Ctx) => {
+        poly(c, [8, 22, 20, 30, 20, 34, 8, 42], col);
+        poly(c, [56, 22, 44, 30, 44, 34, 56, 42], col);
+        circle(c, 32, 32, 14, col);
+        circle(c, 27, 27, 4, 'rgba(255,255,255,0.55)', false);
+        line(c, 24, 38, 40, 26, 'rgba(255,255,255,0.35)', 3);
+      },
+    ]),
+  ),
+  // dárky: krabička s mašlí
+  ...Object.fromEntries(
+    ([['present_green', '#3fa34d', '#f4d35e'], ['present_blue', '#3b6fd6', '#f4f4f4'], ['present_purple', '#8b45c9', '#f4d35e'], ['present_shiny', '#e8b923', '#fff6c8'], ['present_fragile', '#b98b5a', '#d33'], ['present_special', '#d6336c', '#5fd4f0']] as [string, string, string][]).map(([k, box, rib]) => [
+      k,
+      (c: Ctx) => {
+        poly(c, [12, 28, 52, 28, 52, 56, 12, 56], box);
+        poly(c, [9, 20, 55, 20, 55, 29, 9, 29], box);
+        poly(c, [28, 20, 36, 20, 36, 56, 28, 56], rib);
+        poly(c, [32, 20, 20, 8, 16, 16, 30, 20], rib);
+        poly(c, [32, 20, 44, 8, 48, 16, 34, 20], rib);
+        if (k === 'present_shiny') {
+          star5(c, 50, 12, 6, '#fff6c8');
+          star5(c, 14, 44, 4, '#fff6c8');
+        }
+        if (k === 'present_fragile') line(c, 16, 44, 24, 36, '#3a2a1a', 2);
+      },
+    ]),
+  ),
   cursed_crown: (c) => {
     curseAura(c);
     poly(c, [12, 46, 10, 20, 22, 32, 32, 14, 42, 32, 54, 20, 52, 46], '#5b3a7a');

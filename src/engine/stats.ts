@@ -132,6 +132,12 @@ export interface EffItem {
   /** zvláštní pozice: štít a regenerace na začátku boje */
   startShield: number;
   startRegen: number;
+  /** Pozice dělostřelectva: projektily navíc (po 10 poškození) */
+  projectiles: number;
+  /** Pozice noci: kolikrát se spustí efekty začátku boje */
+  startTimes: number;
+  /** Pozice vitality: léčení zvyšuje max. životy */
+  vitality: boolean;
   bonuses: string[];
 }
 
@@ -141,13 +147,21 @@ export interface FortContext {
   nationId: string;
   perks: string[];
   gold: number;
+  /** aktuální den (plošné bonusy pozic rostou každé 3 dny) */
+  day?: number;
 }
 
 /** Národy, ke kterým se předmět počítá (vlastní sada + Pečeť spojenectví) */
+/** Druhy pro podmíněné pozice */
+export const MELEE_KINDS: string[] = ['SABRE', 'PIKE', 'AXE', 'DAGGER', 'MACE'];
+export const RANGED_KINDS: string[] = ['MUSKET', 'CANNON', 'GRENADE'];
+export const MAGIC_KINDS: string[] = ['ORDER', 'STAFF'];
+
 export function itemNations(item: OwnedItem): string[] {
   const n = ITEM_NATION[item.itemId];
   const out = n && !n.startsWith('n:') ? [n] : [];
   if (item.mods?.nation && !out.includes(item.mods.nation)) out.push(item.mods.nation);
+  for (const n of item.mods?.nations ?? []) if (!out.includes(n)) out.push(n);
   return out;
 }
 
@@ -199,7 +213,6 @@ export function computeItem(ctx: FortContext, idx: number): EffItem | null {
   let startShield = 0;
   let startRegen = 0;
   let maxHp = 0;
-  const F = starScale(star);
 
   // trvalé zisky a lektvary
   const m = item.mods;
@@ -238,20 +251,46 @@ export function computeItem(ctx: FortContext, idx: number): EffItem | null {
     if (parts.length) bonuses.push(`Trvale získáno: ${parts.join(', ')}`);
   }
 
-  // zvláštní pozice
+  // zvláštní pozice (plošné bonusy rostou každé 3 dny podle aktuálního dne)
+  const g3 = Math.floor(Math.max(1, ctx.day ?? 1) / 3);
+  const timed = !!b.cd;
+  let slotPct = 0;
+  let projectiles = 0;
+  let startTimes = 1;
+  let vitality = false;
   switch (slot.type) {
-    case 'POWDER': if (dmg > 0) { dmg += 10 * F; bonuses.push(`Prachárna +${10 * F} poškození`); } break;
-    case 'BASTION': startShield += 40 * F; bonuses.push(`Bašta +${40 * F} štítu na začátku`); break;
-    case 'ARSENAL': cdPct += 0.15; bonuses.push('Zbrojnice −15 % časovače'); break;
-    case 'CHAPEL': startRegen += 5 * F; bonuses.push(`Kaple +${5 * F} Regenerace`); break;
-    case 'BELFRY': multi += 1; bonuses.push('Zvonice +1 opakování'); break;
-    case 'FURNACE': burn += 3 * F; bonuses.push(`Výheň +${3 * F} hoření`); break;
-    case 'APOTHECARY': poison += 2 * F; bonuses.push(`Travičská dílna +${2 * F} jedu`); break;
-    case 'WATCH': if (dmg > 0) { crit += 15; bonuses.push('Hláska +15 % krit.'); } break;
-    case 'ROD': shock += F; bonuses.push(`Hromosvod +${F} šoku`); break;
-    case 'INFIRMARY': heal += 15 * F; bonuses.push(`Ošetřovna +${15 * F} léčení`); break;
-    case 'BARRACKS': maxHp += 100 * F; bonuses.push(`Kasárna +${100 * F} max. životů`); break;
+    case 'DMG': if (dmg > 0) { dmg += 8 + 3 * g3; bonuses.push(`Pozice síly +${8 + 3 * g3} poškození`); } break;
+    case 'SHIELD': if (block > 0) { block += 10 + 5 * g3; bonuses.push(`Pozice hradby +${10 + 5 * g3} štítu`); } break;
+    case 'CRIT': if (dmg > 0) { crit += 25; bonuses.push('Pozice přesnosti +25 % krit.'); } break;
+    case 'MULTI': if (timed) { multi += 1; bonuses.push('Pozice ozvěny +1 opakování'); } break;
+    case 'HEAL': if (timed) { heal += 8 + 3 * g3; bonuses.push(`Pozice léčení +${8 + 3 * g3} léčení`); } break;
+    case 'LIFESTEAL': if (dmg > 0) { lifesteal = Math.max(1, lifesteal); bonuses.push('Pozice krve: upíří léčení'); } break;
+    case 'BURN': if (timed) { burn += 2 + g3; bonuses.push(`Pozice ohně +${2 + g3} Hoření`); } break;
+    case 'POISON': if (timed) { poison += 1 + g3; bonuses.push(`Pozice jedu +${1 + g3} Jedu`); } break;
+    case 'BLEED': if (timed) { bleed += 1 + g3; bonuses.push(`Pozice ostří +${1 + g3} Krvácení`); } break;
+    case 'SHOCK': if (timed) { const v = 1 + Math.floor(g3 / 2); shock += v; bonuses.push(`Pozice blesku +${v} Šoku`); } break;
+    case 'MELEE': if (def.kind && MELEE_KINDS.includes(def.kind) && dmg > 0) { dmgPct += 0.25; bonuses.push('Chladné zbraně +25 % poškození'); } break;
+    case 'ARTILLERY': if (def.kind && RANGED_KINDS.includes(def.kind) && timed) { projectiles += 2; bonuses.push('Dělostřelectvo: +2 projektily po 10 poškození'); } break;
+    case 'MAGIC': if (def.kind && MAGIC_KINDS.includes(def.kind)) { slotPct += 0.25; bonuses.push('Pozice magie +25 % hodnot'); } break;
+    case 'NIGHT': startTimes = 2; bonuses.push('Pozice noci: efekty začátku boje 2×'); break;
+    case 'VITALITY': vitality = true; bonuses.push('Pozice vitality: léčení zvyšuje max. životy'); break;
+    case 'FROG': {
+      const kinds = new Set<string>();
+      ctx.slots.forEach((sl, i) => { const k = sl.item && i < ctx.unlocked ? ITEM_MAP[sl.item.itemId]?.kind : undefined; if (k) kinds.add(k); });
+      slotPct += 0.05 * kinds.size;
+      bonuses.push(`Žabí pozice +${kinds.size * 5} % hodnot (${kinds.size} druhů)`);
+      break;
+    }
     default: break;
+  }
+  if (slotPct) {
+    if (dmg > 0) dmgPct += slotPct;
+    block *= 1 + slotPct;
+    heal *= 1 + slotPct;
+    burn *= 1 + slotPct;
+    poison *= 1 + slotPct;
+    bleed *= 1 + slotPct;
+    shock *= 1 + slotPct;
   }
 
   // národ a výsady
@@ -297,7 +336,7 @@ export function computeItem(ctx: FortContext, idx: number): EffItem | null {
 
   dmg = Math.round(dmg * (1 + dmgPct));
   let cooldown: number | null = null;
-  if (b.cd) cooldown = Math.max(MIN_COOLDOWN, b.cd / Math.max(0.5, 1 + cdPct) - cdSec);
+  if (b.cd) cooldown = Math.max(MIN_COOLDOWN, (b.cd / Math.max(0.5, 1 + cdPct) - cdSec) * (m?.cdMult ?? 1));
 
   return {
     idx,
@@ -322,6 +361,9 @@ export function computeItem(ctx: FortContext, idx: number): EffItem | null {
     shockDmg: m?.shockDmg ?? 0,
     startShield: Math.round(startShield),
     startRegen: Math.round(startRegen),
+    projectiles,
+    startTimes,
+    vitality,
     bonuses,
   };
 }

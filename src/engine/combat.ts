@@ -143,7 +143,7 @@ export class Combat {
   private runStart(si: 0 | 1): void {
     const s = this.sides[si];
     const extra = s.items.reduce((m, it) => m + (it.eff.flags.startTimes ?? 0), 0);
-    for (let k = 0; k <= extra; k++) for (const it of s.items) for (const f of it.eff.fx) if (f.on === 'START') this.runFx(si, it, f, 0);
+    for (let k = 0; k <= extra; k++) for (const it of s.items) for (let n = 0; n < it.eff.startTimes; n++) for (const f of it.eff.fx) if (f.on === 'START') this.runFx(si, it, f, 0);
   }
 
   /** Trvalé zisky předmětů hráče z tohoto boje */
@@ -152,7 +152,7 @@ export class Combat {
   }
 
   private initSide(setup: SideSetup): SideState {
-    const ctx = { slots: setup.slots, unlocked: setup.unlocked, nationId: setup.nationId, perks: setup.perks, gold: setup.gold };
+    const ctx = { slots: setup.slots, unlocked: setup.unlocked, nationId: setup.nationId, perks: setup.perks, gold: setup.gold, day: setup.day ?? setup.player?.day };
     const effs = computeFort(ctx);
     const maxHp = setup.maxHp > 0 ? setup.maxHp : computeMaxHp(ctx, setup.level, 0);
     const items: LiveItem[] = effs.map((eff) => ({
@@ -180,7 +180,7 @@ export class Combat {
       poison: 0,
       bleed: 0,
       shock: 0,
-      shockDmg: SHOCK_BASE + effs.reduce((a, e) => a + e.shockDmg, 0),
+      shockDmg: SHOCK_BASE + (setup.shockBonus ?? 0) + effs.reduce((a, e) => a + e.shockDmg, 0),
       regen: 0,
       items,
       byIdx: new Map(items.map((i) => [i.eff.idx, i])),
@@ -263,6 +263,8 @@ export class Combat {
     const side = this.sides[si];
     if (v <= 0 || side.hp <= 0) return 0;
     const before = side.hp;
+    // Pozice vitality: léčení zároveň zvyšuje max. životy
+    if (src?.eff.vitality) side.maxHp += v;
     side.hp = Math.min(side.maxHp, side.hp + v);
     const got = side.hp - before;
     side.tot.HEAL += got;
@@ -559,6 +561,13 @@ export class Combat {
       kinds.push('DMG');
       this.on((1 - si) as 0 | 1, 'HURT', it, depth + 1, {});
       this.checkExecute(si);
+    }
+    // Pozice dělostřelectva: projektily navíc
+    for (let k = 0; k < e.projectiles; k++) {
+      const [hp, ab] = this.hurt(foe, 10 + foe.bleed);
+      dealtNow += hp + ab;
+      absorbedNow += ab;
+      if (!kinds.includes('DMG')) kinds.push('DMG');
     }
     const block = this.val(it, 'block');
     if (block > 0) {

@@ -1,5 +1,5 @@
 // Průběh výpravy: zlato, úrovně, obchod se zamykáním, batoh, pevnost, slučování 3 kopií, volby a výsledky bojů
-import { ITEMS, ITEM_MAP, ITEM_NATION, NATION_SETS, POTIONS, RARITY_COST, itemCost } from '../data/items';
+import { ITEMS, ITEM_MAP, ITEM_NATION, NATION_SETS, POTIONS, RARITY_COST, SHOP_POTIONS, itemCost } from '../data/items';
 import { CARD_IDS, FORGED_IDS } from '../data/neutral';
 import { NATION_MAP } from '../data/nations';
 import { BLESSINGS, CHOICE_MAP, ENCOUNTERS, ENCOUNTER_DAYS, PERKS, PERK_MAP, SHIPMENTS, VISITORS } from '../data/choices';
@@ -13,8 +13,9 @@ export const XP_COST = 4;
 export const XP_GAIN = 4;
 /** přehození obchodu: 3 zl., po 15 přehozeních +2 zl. za každé další (jako v originále) */
 export const REROLL_COST = 3;
-export function rerollCost(state: Pick<RunState, 'rerollCount'>): number {
-  return REROLL_COST + 2 * Math.max(0, state.rerollCount - 14);
+export function rerollCost(state: Pick<RunState, 'rerollCount' | 'boons'>): number {
+  if ((state.boons?.cheap ?? 0) > 0) return 1;
+  return Math.max(1, REROLL_COST - (state.boons?.rerollDiscount ?? 0)) + 2 * Math.max(0, state.rerollCount - 14);
 }
 export const WIN_GOAL = 10;
 export const BASE_STASH = 10;
@@ -83,7 +84,7 @@ export function unlockedSlots(state: Pick<RunState, 'level' | 'nationId'>): numb
 }
 
 export function fortContext(state: RunState) {
-  return { slots: state.slots, unlocked: unlockedSlots(state), nationId: state.nationId, perks: state.perks, gold: state.gold };
+  return { slots: state.slots, unlocked: unlockedSlots(state), nationId: state.nationId, perks: state.perks, gold: state.gold, day: state.day };
 }
 
 export function maxHpOf(state: RunState): number {
@@ -271,7 +272,7 @@ function maybeLucky(state: RunState, rng: Rng, chancePct: number): { shop: ShopO
       if (!single) break;
       out.push(offerOf(single));
     } else if (kind === 'POTIONS') {
-      const pool = POTIONS.filter((p) => (p.potion!.kind !== 'STAR' || state.level >= 6) && (p.potion!.kind !== 'LEVEL' || state.level >= 4) && (p.potion!.kind !== 'MULTI' || state.level >= 5));
+      const pool = SHOP_POTIONS.filter((p) => (p.potion!.kind !== 'STAR' || state.level >= 6) && (p.potion!.kind !== 'LEVEL' || state.level >= 4) && (p.potion!.kind !== 'MULTI' || state.level >= 5));
       const p = rng.weighted(pool, (d) => (d.potion!.kind === 'STAR' ? 0.3 : 1));
       out.push({ uid: uid('o'), itemId: p.id, price: p.potion!.price, frozen: false, sold: false });
     } else if (kind === 'TAG') {
@@ -314,9 +315,9 @@ export function rollShop(state: RunState, rng: Rng): ShopOffer[] {
 /** Občas jedna nabídka obchodu je lektvar nebo esence (od 2. dne) */
 function addPotion(state: RunState, out: ShopOffer[], rng: Rng): ShopOffer[] {
   if (state.day < 2 || out.some((o) => ITEM_MAP[o.itemId].potion) || rng.next() > 0.35) return out;
-  const pool = POTIONS.filter((p) => (p.potion!.kind !== 'STAR' || state.level >= 6) && (p.potion!.kind !== 'LEVEL' || state.level >= 4) && (p.potion!.kind !== 'MULTI' || state.level >= 5));
+  const pool = SHOP_POTIONS.filter((p) => (p.potion!.kind !== 'STAR' || state.level >= 6) && (p.potion!.kind !== 'LEVEL' || state.level >= 4) && (p.potion!.kind !== 'MULTI' || state.level >= 5));
   const RW: Record<string, number> = { BRONZE: 1, SILVER: 0.7, GOLD: 0.4, DIAMOND: 0.2 };
-  const p = rng.weighted(pool, (d) => (d.potion!.kind === 'STAR' ? 0.15 : d.potion!.kind === 'SEAL' ? 1.2 : d.potion!.kind === 'MULTI' ? 0.12 : RW[d.rarity] ?? 1));
+  const p = rng.weighted(pool, (d) => (d.potion!.kind === 'STAR' ? 0.15 : d.potion!.kind === 'ESSENCE' ? 0.5 : d.potion!.kind === 'MULTI' ? 0.12 : RW[d.rarity] ?? 1));
   const idx = out.map((o, i) => (o.frozen ? -1 : i)).filter((i) => i >= 0).pop();
   if (idx === undefined) return out;
   const next = [...out];
@@ -339,7 +340,7 @@ export interface RunOptions {
 }
 
 /** Speciální pozice (jako typy pozic v Oaken Tower) */
-export const SPECIAL_SLOTS: SlotType[] = ['POWDER', 'BASTION', 'ARSENAL', 'CHAPEL', 'BELFRY', 'FURNACE', 'APOTHECARY', 'WATCH', 'ROD', 'INFIRMARY', 'BARRACKS'];
+export const SPECIAL_SLOTS: SlotType[] = ['DMG', 'SHIELD', 'CRIT', 'MULTI', 'HEAL', 'LIFESTEAL', 'BURN', 'POISON', 'BLEED', 'SHOCK', 'MELEE', 'ARTILLERY', 'MAGIC'];
 
 export function createRun(nationId: string, seed?: number, pool?: string[], opts: RunOptions = {}): RunState {
   const s = seed ?? Math.floor(Math.random() * 2 ** 31);
@@ -652,7 +653,8 @@ export function moveItem(state: RunState, from: Loc, to: Loc): ActionResult {
 /** Lektvary, které se nepoužívají na předmět */
 export function potionNeedsTarget(def: ItemDef): boolean {
   const k = def.potion?.kind;
-  return !['LUCKY', 'REROLLS', 'VOUCHER', 'MIRROR', 'GOLD', 'XP', 'MAXHP', 'INCOME', 'LEVEL', 'LUCK'].includes(k ?? '');
+  if (k === 'CANDY') return ['HEAL', 'DMG', 'SHIELD', 'CRIT'].includes(def.potion!.candy ?? '');
+  return !['LUCKY', 'REROLLS', 'VOUCHER', 'MIRROR', 'ROYAL', 'GOLD', 'XP', 'MAXHP', 'INCOME', 'LEVEL', 'LUCK', 'SHOCKDMG', 'CHEAP', 'VAULT', 'PRESENT'].includes(k ?? '');
 }
 
 /** Ověří, zda lze lektvar použít na daný předmět (vrací důvod, proč ne) */
@@ -688,7 +690,21 @@ export function potionBlock(state: RunState, potion: ItemDef, target: OwnedItem)
       if (!NATION_MAP[state.nationId]) return 'Není vůdčí národ.';
       return ITEM_NATION[target.itemId] === state.nationId || target.mods?.nation === state.nationId ? 'Předmět už k vašemu národu patří.' : null;
     case 'STAR':
-      return target.star === 2 ? null : 'Korunní elixír vylepší jen předmět ★★ na ★★★.';
+      return target.star === 3 ? null : 'Korunní elixír vylepší jen předmět ★★★ na ★★★★.';
+    case 'STARLIGHT':
+      return target.star === 1 ? null : 'Hvězdný lektvar vylepší jen obyčejný předmět ★ na ★★.';
+    case 'ESSENCE': {
+      const n = potion.potion!.nation!;
+      return ITEM_NATION[target.itemId] === n || target.mods?.nation === n || target.mods?.nations?.includes(n) ? 'Předmět už k tomuto národu patří.' : null;
+    }
+    case 'SHARP':
+      return has('DMG') ? null : 'Tento lektvar posílí jen útočící předmět.';
+    case 'CHARGES':
+      return td.st?.charges ? null : 'Jen pro předmět s náboji.';
+    case 'MORPH_ANY':
+      return null;
+    case 'CANDY':
+      return td.cooldown ? null : 'Sladkost použijte na předmět s časovačem.';
     default:
       return null;
   }
@@ -720,6 +736,45 @@ export function usePotion(state: RunState, from: Loc, to?: Loc): ActionResult {
       applyLevel(next);
     }
     if (k === 'LUCK') next.luck = (next.luck ?? 0) + v;
+    const boons = (next.boons = { ...(next.boons ?? {}) });
+    if (k === 'SHOCKDMG') boons.shockDmg = (boons.shockDmg ?? 0) + v;
+    if (k === 'CHEAP') boons.cheap = (boons.cheap ?? 0) + v;
+    if (k === 'VAULT') {
+      next.gold += 20;
+      next.perDay = { xp: next.perDay?.xp ?? 0, rerolls: next.perDay?.rerolls ?? 0, gold: (next.perDay?.gold ?? 0) + 10 };
+      next.xp += 8;
+      applyLevel(next);
+    }
+    let extra = '';
+    if (k === 'CANDY') {
+      const eaten = boons.candy ?? 0;
+      const val = (pd.potion.flat ?? 0) + v * (eaten + 1);
+      boons.candy = eaten + 1;
+      if (pd.potion.candy === 'CHEAP') boons.cheap = (boons.cheap ?? 0) + val;
+      if (pd.potion.candy === 'MAXHP') next.bonusMaxHp += val;
+      extra = pd.potion.candy === 'CHEAP' ? `+${val} levnějších přehození.` : `+${val} max. životů.`;
+    }
+    if (k === 'PRESENT') {
+      const pr = pd.potion.present!;
+      const rng = rngFor(state, 7300 + hashUid(p.uid));
+      const got: string[] = [];
+      if (pr === 'VIALS') {
+        const vials = POTIONS.filter((x) => x.potion!.group === 'VIAL');
+        for (let i = 0; i < v; i++) {
+          const d = rng.pick(vials);
+          next.stash[firstFreeStash(next)] = newOwned(d.id, 1);
+          got.push(d.name);
+        }
+      } else {
+        const pool = pr === 'SPECIAL' ? ITEMS.filter((d) => d.special === 'SPECIAL') : ITEMS.filter((d) => d.rarity === pr && !d.special && !d.potion && !d.chest && itemAllowed(state, d));
+        if (pool.length) {
+          const d = rng.pick(pool);
+          giveItem(next, newOwned(d.id, 1));
+          got.push(d.name);
+        }
+      }
+      extra = `V dárku: ${got.join(', ')}.`;
+    }
     const msgs: Record<string, string> = {
       LUCKY: `Příští ${v} přehození budou šťastná!`,
       REROLLS: `+${v} přehození zdarma.`,
@@ -729,6 +784,11 @@ export function usePotion(state: RunState, from: Loc, to?: Loc): ActionResult {
       INCOME: `Každý den +${v} zl.`,
       LEVEL: `Úroveň ${next.level}!`,
       LUCK: `+${v} % štěstí.`,
+      SHOCKDMG: `Šok natrvalo +${v} poškození.`,
+      CHEAP: `+${v} levnější přehození.`,
+      VAULT: '+20 zl., +10 příjmu, +8 zkušeností.',
+      CANDY: extra,
+      PRESENT: extra,
     };
     return { state: next, ok: true, sound: 'levelup', message: msgs[k] };
   }
@@ -751,6 +811,31 @@ export function usePotion(state: RunState, from: Loc, to?: Loc): ActionResult {
   if (k === 'MULTI') m.multi = (m.multi ?? 0) + v;
   if (k === 'CDSEC') m.cdSec = Math.round(((m.cdSec ?? 0) + v) * 10) / 10;
   if (k === 'LIFESTEAL') m.lifesteal = true;
+  if (k === 'ESSENCE') {
+    if (!m.nation) m.nation = pd.potion.nation;
+    else m.nations = [...(m.nations ?? []), pd.potion.nation!];
+  }
+  if (k === 'SHARP') {
+    m.dmg = (m.dmg ?? 0) + v;
+    m.crit = (m.crit ?? 0) + (pd.potion.v2 ?? 0);
+  }
+  if (k === 'CHARGES') m.charges = (m.charges ?? 0) + v;
+  if (k === 'STARLIGHT') item = { ...item, star: 2 };
+  if (k === 'MORPH_ANY') {
+    const pool = ITEMS.filter((d) => d.id !== t.itemId && !d.special && !d.potion && !d.chest && itemAllowed(state, d));
+    if (pool.length) item = { ...item, itemId: pool[Math.abs(hashUid(p.uid)) % pool.length].id, mods: undefined };
+  }
+  if (k === 'CANDY') {
+    const boons = (next.boons = { ...(next.boons ?? {}) });
+    const eaten = boons.candy ?? 0;
+    const val = (pd.potion.flat ?? 0) + v * (eaten + 1);
+    boons.candy = eaten + 1;
+    const c = pd.potion.candy;
+    if (c === 'DMG') m.dmg = (m.dmg ?? 0) + val;
+    if (c === 'HEAL') m.heal = (m.heal ?? 0) + val;
+    if (c === 'SHIELD') m.shield = (m.shield ?? 0) + val;
+    if (c === 'CRIT') m.crit = (m.crit ?? 0) + val;
+  }
   if (k === 'PLATING') item = { ...item, sellBonus: item.sellBonus + sellValue(t) };
   if (k === 'MORPH') {
     const td = ITEM_MAP[t.itemId];
@@ -760,7 +845,7 @@ export function usePotion(state: RunState, from: Loc, to?: Loc): ActionResult {
   }
   if (k === 'APPEAR') next.favored = [...new Set([...(next.favored ?? []), t.itemId])];
   if (k === 'COPY') next.stash[firstFreeStash(next)] = newOwned(t.itemId, 1);
-  if (k === 'STAR') item = { ...item, star: 3 };
+  if (k === 'STAR') item = { ...item, star: 4 };
   const brewed: string[] = [];
   if (k === 'BREW') {
     const td = ITEM_MAP[t.itemId];
@@ -794,7 +879,7 @@ export function voucherIdx(state: RunState): number {
 }
 
 export function mirrorIdx(state: RunState): number {
-  return state.stash.findIndex((i) => i && ITEM_MAP[i.itemId].potion?.kind === 'MIRROR');
+  return state.stash.findIndex((i) => i && ['MIRROR', 'ROYAL'].includes(ITEM_MAP[i.itemId].potion?.kind ?? ''));
 }
 
 /** Zrcadlové kapky: další nabídky na trhu se změní na kopie vybrané */
@@ -848,7 +933,10 @@ export function reroll(state: RunState): ActionResult {
   if (!free && state.gold < cost) return fail(state, 'Nemáte dost zlata na přehození.');
   const next = cloneState(state);
   if (free) next.freeRerollsLeft--;
-  else next.gold -= cost;
+  else {
+    next.gold -= cost;
+    if ((next.boons?.cheap ?? 0) > 0) next.boons = { ...next.boons, cheap: next.boons!.cheap - 1 };
+  }
   next.rerollCount++;
   const rng = rngFor(next, 100 + next.rerollCount);
   const forced = (next.luckyRerolls ?? 0) > 0;
@@ -1277,8 +1365,8 @@ export function beginDay(state: RunState): RunState {
   const last = next.history[next.history.length - 1];
   next.xp += (last ? (last.won ? 12 : 8) : 0) + 5 * (NATION_MAP[next.nationId]?.dayXp ?? 0) + (next.perDay?.xp ?? 0);
   applyLevel(next);
-  // Pokladnice zvyšuje prodejní cenu
-  next.slots = next.slots.map((s) => (s.type === 'TREASURY' && s.item ? { ...s, item: { ...s.item, sellBonus: s.item.sellBonus + 1 } } : s));
+  // denní pozice (vyhodnotí se po boji, na začátku dalšího dne)
+  dailySlots(next);
   const income = computeIncome(next);
   next.gold += income.total;
   next.lastIncome = income.total;
@@ -1309,6 +1397,37 @@ export function beginDay(state: RunState): RunState {
   return next;
 }
 
+/** Denní efekty zvláštních pozic: Čas, Midas, Pandora, Kletba, Divoká */
+function dailySlots(state: RunState): void {
+  const rng = rngFor(state, 6100 + state.day);
+  const un = unlockedSlots(state);
+  state.slots = state.slots.map((s, i) => {
+    const it = s.item;
+    if (!it || i >= un) return s;
+    const def = ITEM_MAP[it.itemId];
+    if (!def || def.potion || def.chest) return s;
+    switch (s.type) {
+      case 'TIME':
+        return def.st?.cd ? { ...s, item: { ...it, mods: { ...(it.mods ?? {}), cdMult: Math.round((it.mods?.cdMult ?? 1) * 0.95 * 10000) / 10000 } } } : s;
+      case 'MIDAS':
+        return { ...s, item: { ...it, sellBonus: it.sellBonus + 25 } };
+      case 'PANDORA':
+        if (def.id !== 'nt_pandora') state.stash[firstFreeStash(state)] = newOwned(it.itemId, 1);
+        return s;
+      case 'HEX': {
+        const st = rng.pick(['burn', 'poison', 'bleed', 'shock'] as const);
+        return { ...s, item: { ...it, mods: { ...(it.mods ?? {}), [st]: (it.mods?.[st] ?? 0) + 1 } } };
+      }
+      case 'WILD': {
+        const pool = ITEMS.filter((d) => d.rarity === def.rarity && d.id !== def.id && !d.special && !d.potion && !d.chest && itemAllowed(state, d));
+        return pool.length ? { ...s, item: { ...it, itemId: rng.pick(pool).id } } : s;
+      }
+      default:
+        return s;
+    }
+  });
+}
+
 export function playerSetup(state: RunState): SideSetup {
   const nation = NATION_MAP[state.nationId];
   return {
@@ -1322,6 +1441,8 @@ export function playerSetup(state: RunState): SideSetup {
     gold: state.gold,
     isGhost: false,
     isBoss: false,
+    day: state.day,
+    shockBonus: state.boons?.shockDmg ?? 0,
   };
 }
 
@@ -1448,7 +1569,7 @@ function gainItems(state: RunState, id: string, n: number, src: OwnedItem, loc: 
 }
 
 function addMod(it: OwnedItem, stat: string, v: number): OwnedItem {
-  const m: Record<string, number | boolean | string> = { ...(it.mods ?? {}) };
+  const m: Record<string, unknown> = { ...(it.mods ?? {}) };
   const key = stat === 'block' ? 'shield' : stat === 'cdPct' ? 'cd' : stat;
   m[key] = Math.round((((m[key] as number) ?? 0) + v) * 10) / 10;
   return { ...it, mods: m as OwnedItem['mods'] };

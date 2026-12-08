@@ -108,7 +108,15 @@ export interface FxFlags {
   /** efekty „na začátku boje“ se spustí tolikrát navíc */
   startTimes?: number;
 }
-export type SlotType = 'NORMAL' | 'POWDER' | 'BASTION' | 'ARSENAL' | 'CHAPEL' | 'TREASURY' | 'BELFRY' | 'FURNACE' | 'APOTHECARY' | 'WATCH' | 'ROD' | 'INFIRMARY' | 'BARRACKS';
+export type SlotType = 'NORMAL'
+  // plošné bonusy (rostou každé 3 dny)
+  | 'DMG' | 'SHIELD' | 'CRIT' | 'MULTI' | 'HEAL' | 'LIFESTEAL' | 'BURN' | 'POISON' | 'BLEED' | 'SHOCK'
+  // podmíněné podle druhu předmětu
+  | 'MELEE' | 'ARTILLERY' | 'MAGIC'
+  // bojové zvláštnosti
+  | 'NIGHT' | 'VITALITY' | 'FROG'
+  // denní efekty
+  | 'TIME' | 'MIDAS' | 'PANDORA' | 'HEX' | 'WILD';
 
 /** Akce provedená při výstřelu předmětu. Hodnoty pro 1★/2★/3★ se dopočítají z `v`. */
 export type ActionKind =
@@ -269,6 +277,8 @@ export interface OwnedItem {
   vet?: number; // počet odbojovaných bitev (Veterán)
   /** trvalá vylepšení z lektvarů a esencí */
   mods?: ItemMods;
+  /** otočení směrových efektů (0–3, po 90°) – po Lekci balení */
+  rot?: number;
   /** volná pozice v inventáři (zlomky šířky a výšky plochy), bez ní se srovná do mřížky */
   pos?: [number, number];
 }
@@ -290,21 +300,40 @@ export interface ItemMods {
   maxHp?: number;
   /** trvale zvýšené poškození šoku */
   shockDmg?: number;
+  /** násobič časovače (Pozice času: každý den ×0,95) */
+  cdMult?: number;
   /** trvale získané náboje */
   charges?: number;
-  /** předmět se počítá i k tomuto národu (Pečeť spojenectví) */
+  /** předmět se počítá i k tomuto národu (esence) */
   nation?: string;
+  /** další národy (Káťino kopí: +5 náhodných národů) */
+  nations?: string[];
 }
 
 export type PotionKind = 'DMG' | 'CRIT' | 'SHIELD' | 'HEAL' | 'CD' | 'SEAL' | 'LUCKY' | 'REROLLS' | 'STAR' | 'VOUCHER' | 'BREW' | 'MIRROR'
   | 'BLEED' | 'SHOCK' | 'BURN' | 'POISON' | 'MULTI' | 'CDSEC' | 'LIFESTEAL' // vylepšení předmětu
   | 'COPY' | 'MORPH' | 'PLATING' | 'APPEAR' // práce s předmětem
-  | 'GOLD' | 'XP' | 'MAXHP' | 'INCOME' | 'LEVEL' | 'LUCK'; // okamžitý zisk
+  | 'GOLD' | 'XP' | 'MAXHP' | 'INCOME' | 'LEVEL' | 'LUCK' // okamžitý zisk
+  | 'ESSENCE' | 'SHARP' | 'CHARGES' | 'STARLIGHT' | 'MORPH_ANY' | 'SHOCKDMG' | 'CHEAP' | 'VAULT' | 'ROYAL'
+  | 'CANDY' | 'PRESENT';
+export type PotionGroup = 'ESSENCE' | 'VIAL' | 'LESSER' | 'POTION' | 'CANDY' | 'PRESENT' | 'SPECIAL';
 export interface PotionDef {
   kind: PotionKind;
   v: number;
   /** cena ve zlatě */
   price: number;
+  group?: PotionGroup;
+  /** druhá hodnota (Brusný olej: krit.) */
+  v2?: number;
+  /** esence: národ, který předmětu přidá */
+  nation?: string;
+  /** lektvar pro posílení zbraně (Lékárník, Občerstvení) */
+  weapon?: boolean;
+  /** sladkost: co zlepšuje (hodnota = flat + v × počet snědených sladkostí) */
+  candy?: 'CHEAP' | 'HEAL' | 'DMG' | 'SHIELD' | 'MAXHP' | 'CRIT';
+  flat?: number;
+  /** dárek: co obsahuje */
+  present?: Rarity | 'VIALS' | 'SPECIAL';
 }
 
 export interface FortSlot {
@@ -320,6 +349,8 @@ export interface ShopOffer {
   sold: boolean;
   /** šťastná nabídka „3 předměty zdarma“ */
   free?: boolean;
+  /** výprodej: poloviční cena */
+  sale?: boolean;
 }
 
 export interface NationDef {
@@ -452,6 +483,10 @@ export interface SideSetup {
   gold: number;
   isGhost: boolean;
   isBoss: boolean;
+  /** den výpravy (bonusy pozic) */
+  day?: number;
+  /** trvale zvýšené poškození šoku (Hromový lektvar) */
+  shockBonus?: number;
   /** soupeř jako jiný hráč: přezdívka a jeho bilance ve stejném dni */
   player?: { nick: string; wins: number; lives: number; day: number };
 }
@@ -479,6 +514,24 @@ export interface BattleSummary {
   damageDealt: number;
 }
 
+export type TargetOp = 'UPGRADE' | 'SHIELD_MASTERY' | 'ENCHANT' | 'ASCEND' | 'CLAWS' | 'FROSTY' | 'WISH';
+export interface PendingChoice {
+  kind: 'PERK' | 'ENCOUNTER' | 'SHIPMENT' | 'CHEST' | 'DISCOVER' | 'TARGET';
+  options: string[];
+  chestUid?: string;
+  visitor?: string;
+  visitors?: string[];
+  /** objev: vylepšení a hvězda nalezeného předmětu, případně den doručení */
+  mods?: ItemMods;
+  star?: Star;
+  delayDay?: number;
+  /** výběr cílového předmětu (možnosti = uid předmětů) */
+  op?: TargetOp;
+  cost?: number;
+  title?: string;
+  sub?: string;
+}
+
 export interface RunState {
   version: number;
   runId: string;
@@ -502,7 +555,13 @@ export interface RunState {
   rerollCount: number;
   freeRerollsLeft: number;
   perks: string[];
-  pendingChoice: { kind: 'PERK' | 'ENCOUNTER' | 'SHIPMENT' | 'CHEST'; options: string[]; chestUid?: string; visitor?: string; visitors?: string[] } | null;
+  pendingChoice: PendingChoice | null;
+  /** další volby čekající na řadu (dvojitá setkání ve dny 4, 6 a 9) */
+  choiceQueue?: PendingChoice[];
+  /** trvalé výhody ze setkání a požehnání (klíč → hodnota) */
+  boons?: Record<string, number>;
+  /** počitadla pro odemykání výsad (za tuto výpravu) */
+  track?: Record<string, number>;
   queuedShipments: number;
   history: BattleSummary[];
   /** zvolené možnosti návštěv podle dne (den → id možnosti) */
@@ -571,4 +630,8 @@ export interface GlobalStats {
   achievements?: Record<string, number>;
   /** celkem vyhraných bitev */
   battlesWon?: number;
+  /** počitadla pro odemykání výsad: ukončené výpravy */
+  prog?: Record<string, number>;
+  /** počitadla aktuální (poslední) výpravy */
+  progLive?: { runId: string; track: Record<string, number> };
 }

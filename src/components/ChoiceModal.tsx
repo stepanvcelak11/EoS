@@ -9,6 +9,8 @@ const TITLES = {
   ENCOUNTER: { title: 'Událost na cestě', sub: 'Zvolte jednu z možností.' },
   SHIPMENT: { title: 'Zásilka z metropole', sub: 'Metropole posílá posily. Vyberte jednu.' },
   CHEST: { title: 'Otevřená truhla', sub: 'Vyberte si 1 ze 3 předmětů. Půjde na místo truhly.' },
+  DISCOVER: { title: 'Objev', sub: 'Vyberte si jeden předmět.' },
+  TARGET: { title: 'Vyberte předmět', sub: 'Na který předmět se účinek použije?' },
 } as const;
 
 export default function ChoiceModal({ run, onChoose, onCancel }: { run: RunState; onChoose: (id: string) => void; onCancel?: () => void }) {
