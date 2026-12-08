@@ -86,12 +86,29 @@ function roundRect(c: Ctx, x: number, y: number, w: number, h: number, r: number
   c.closePath();
 }
 
-function crenels(c: Ctx, x0: number, x1: number, y: number, col: string): void {
+function crenelTex(c: Ctx, x0: number, x1: number, y: number, col: string): void {
   c.fillStyle = col;
   for (let x = x0; x < x1 - 4; x += 9) c.fillRect(x, y - 6, 5, 6);
 }
 
-function bricks(c: Ctx, x0: number, y0: number, x1: number, y1: number, col: string): void {
+function planks(c: Ctx, x0: number, y0: number, x1: number, y1: number): void {
+  c.strokeStyle = 'rgba(40,25,10,0.35)';
+  c.lineWidth = 0.8;
+  c.beginPath();
+  for (let x = x0 + 7; x < x1; x += 7) {
+    c.moveTo(x, y0);
+    c.lineTo(x, y1);
+  }
+  c.stroke();
+  c.fillStyle = 'rgba(40,25,10,0.3)';
+  for (let y = y0 + 14; y < y1; y += 30) c.fillRect(x0, y, x1 - x0, 2);
+}
+
+function stakes(c: Ctx, x0: number, x1: number, y: number, col: string): void {
+  for (let x = x0; x < x1 - 3; x += 7) poly(c, [x, y, x + 3.5, y - 8, x + 7, y], col);
+}
+
+function brickTex(c: Ctx, x0: number, y0: number, x1: number, y1: number, col: string): void {
   c.strokeStyle = col;
   c.lineWidth = 0.6;
   c.beginPath();
@@ -107,10 +124,14 @@ function bricks(c: Ctx, x0: number, y0: number, x1: number, y1: number, col: str
 }
 
 /** Pevnost z boku, otočená doprava (nepřítel se zrcadlí) */
-function drawSideFort(c: Ctx, color: string, t: number, hpFrac: number, dead: number): void {
-  const stone = '#d8cfbd';
-  const stoneD = '#b9ae98';
-  const stoneB = '#a3977f';
+function drawSideFort(c: Ctx, color: string, t: number, hpFrac: number, dead: number, age: number): void {
+  // věk 0 = dřevěná pevnost, 1 = kamenný hrad, 2 = císařská citadela
+  const wood = age === 0;
+  const stone = wood ? '#a87a4f' : age === 2 ? '#ece5d4' : '#d8cfbd';
+  const stoneD = wood ? '#8f6540' : age === 2 ? '#d3c9b2' : '#b9ae98';
+  const stoneB = wood ? '#7a5434' : age === 2 ? '#bdb197' : '#a3977f';
+  const bricks = (cc: Ctx, x0: number, y0: number, x1: number, y1: number, col: string) => (wood ? planks(cc, x0, y0, x1, y1) : brickTex(cc, x0, y0, x1, y1, col));
+  const crenels = (cc: Ctx, x0: number, x1: number, y: number, col: string) => (wood ? stakes(cc, x0, x1, y, col) : crenelTex(cc, x0, x1, y, col));
   const roof = color;
   c.save();
   if (dead > 0) {
@@ -200,6 +221,20 @@ function drawSideFort(c: Ctx, color: string, t: number, hpFrac: number, dead: nu
     c.ellipse(150, 190, 10, 14, 0.3, 0, Math.PI * 2);
     c.ellipse(40, 66, 9, 10, 0, 0, Math.PI * 2);
     c.fill();
+  }
+  if (age === 2) {
+    // zlaté lemování a praporce
+    c.fillStyle = '#e0b43a';
+    c.fillRect(4, 106, 140, 2);
+    c.fillRect(140, 84, 28, 2);
+    poly(c, [44, 30, 46, 22, 48, 30], '#f6d365');
+    poly(c, [152, 54, 154, 46, 156, 54], '#f6d365');
+    for (const [x, y] of [[20, 104], [124, 104]] as const) {
+      c.fillStyle = '#4a3a2a';
+      c.fillRect(x, y - 22, 1.6, 22);
+      const ww = Math.sin(t * 4 + x) * 1.5;
+      poly(c, [x + 1.6, y - 22, x + 12, y - 19 + ww, x + 1.6, y - 15], color);
+    }
   }
   c.restore();
 }
@@ -520,7 +555,7 @@ export class SideBattleScene {
         c.translate(WW(), 0);
         c.scale(-1, 1);
       }
-      drawSideFort(c, this.colors[si], realTime, Math.max(0, s.hp / s.maxHp), dead);
+      drawSideFort(c, this.colors[si], realTime, Math.max(0, s.hp / s.maxHp), dead, s.setup.level >= 7 ? 2 : s.setup.level >= 4 ? 1 : 0);
       c.restore();
       if (!dead) this.drawGarrison(c, si, cb);
     }
