@@ -27,7 +27,7 @@ export const TAG_COLOR: Record<Tag, string> = {
 
 export const SLOT_INFO: Record<SlotType, { name: string; desc: string; color: string }> = {
   NORMAL: { name: 'Obyčejná pozice', desc: 'Bez zvláštních vlastností.', color: '#8b7355' },
-  POWDER: { name: 'Prachárna', desc: 'Předmět zde: +6 poškození (×hvězdy).', color: '#c2410c' },
+  POWDER: { name: 'Prachárna', desc: 'Předmět zde: +6 poškození (×hvězdy) – jen u předmětů, které útočí.', color: '#c2410c' },
   BASTION: { name: 'Bašta', desc: 'Předmět zde: +20 štítu na začátku boje (×hvězdy).', color: '#64748b' },
   ARSENAL: { name: 'Zbrojnice', desc: 'Předmět zde: časovač o 15 % rychlejší.', color: '#0f766e' },
   CHAPEL: { name: 'Kaple', desc: 'Předmět zde: +3 Regenerace na začátku boje (×hvězdy).', color: '#16a34a' },

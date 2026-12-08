@@ -1,5 +1,6 @@
 import { CHOICE_MAP, PERK_MAP } from '../data/choices';
-import { ITEM_MAP, RARITY_COLOR } from '../data/items';
+import { useState } from 'react';
+import { ITEM_MAP, RARITY_COLOR, RARITY_LABEL } from '../data/items';
 import type { RunState } from '../types/game';
 import { Art, ItemDetail, ItemTile } from './ui';
 
@@ -23,24 +24,7 @@ export default function ChoiceModal({ run, onChoose, onCancel }: { run: RunState
           {pc.kind === 'SHIPMENT' && run.queuedShipments > 0 && ` (čeká dalších ${run.queuedShipments})`}
         </p>
         {pc.kind === 'CHEST' ? (
-          <div className="grid gap-2 sm:grid-cols-3">
-            {pc.options.map((id) => {
-              const def = ITEM_MAP[id];
-              return (
-                <button
-                  key={id}
-                  className="flex flex-col items-stretch rounded-lg bg-amber-50/70 p-2 text-left transition hover:-translate-y-0.5 hover:bg-amber-100"
-                  style={{ border: `2.5px solid ${RARITY_COLOR[def.rarity]}`, boxShadow: '0 3px 0 #1c1917' }}
-                  onClick={() => onChoose(id)}
-                >
-                  <div className="flex justify-center">
-                    <ItemTile def={def} size={64} />
-                  </div>
-                  <ItemDetail def={def} star={1} />
-                </button>
-              );
-            })}
-          </div>
+          <ChestPicker options={pc.options} onChoose={onChoose} />
         ) : (
           <div className={`grid gap-2 ${pc.options.length > 3 ? 'sm:grid-cols-2' : 'sm:grid-cols-3'}`}>
             {pc.options.map((id) => {
@@ -71,6 +55,41 @@ export default function ChoiceModal({ run, onChoose, onCancel }: { run: RunState
           </div>
         )}
       </div>
+    </div>
+  );
+}
+
+function ChestPicker({ options, onChoose }: { options: string[]; onChoose: (id: string) => void }) {
+  const [pick, setPick] = useState(options[0]);
+  const def = ITEM_MAP[pick];
+  return (
+    <div>
+      <div className="grid grid-cols-3 gap-2">
+        {options.map((id) => {
+          const d = ITEM_MAP[id];
+          const on = id === pick;
+          return (
+            <button
+              key={id}
+              className={`flex flex-col items-center gap-1 rounded-lg p-1.5 transition ${on ? '-translate-y-1 bg-amber-100' : 'bg-amber-50/50'}`}
+              style={{ border: `3px solid ${on ? RARITY_COLOR[d.rarity] : 'rgba(28,25,23,0.3)'}`, boxShadow: on ? `0 0 0 2px #1c1917, 0 4px 12px ${RARITY_COLOR[d.rarity]}` : '0 2px 0 rgba(28,25,23,0.4)' }}
+              onClick={() => setPick(id)}
+            >
+              <ItemTile def={d} size={56} selected={on} />
+              <div className="title-font text-center text-xs font-bold leading-tight text-stone-900">{d.name}</div>
+              <div className="text-[10px] font-bold" style={{ color: '#57534e' }}>
+                {RARITY_LABEL[d.rarity]}
+              </div>
+            </button>
+          );
+        })}
+      </div>
+      <div key={pick} className="anim-in mt-3 rounded-lg bg-amber-50/60 p-2" style={{ border: '2px solid rgba(28,25,23,0.35)' }}>
+        <ItemDetail def={def} star={1} />
+      </div>
+      <button className="btn-gold mt-3 w-full text-lg" onClick={() => onChoose(pick)}>
+        <Art k="chest" size={20} /> Vzít: {def.name}
+      </button>
     </div>
   );
 }

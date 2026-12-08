@@ -34,6 +34,42 @@ function upsertHof(stats: GlobalStats, e: HallOfFameEntry): GlobalStats {
   return { ...stats, hallOfFame: list.slice(0, 50) };
 }
 
+/** Na dotykových zařízeních na výšku vyzve k otočení – hra je navržena na šířku */
+function RotateHint() {
+  const [show, setShow] = useState(false);
+  useEffect(() => {
+    const touch = window.matchMedia('(pointer: coarse)').matches;
+    const on = () => setShow(touch && window.innerHeight > window.innerWidth);
+    on();
+    window.addEventListener('resize', on);
+    window.addEventListener('orientationchange', on);
+    try {
+      (screen.orientation as unknown as { lock?: (o: string) => Promise<void> })?.lock?.('landscape').catch(() => {});
+    } catch {
+      /* zámek orientace nemusí být podporován */
+    }
+    return () => {
+      window.removeEventListener('resize', on);
+      window.removeEventListener('orientationchange', on);
+    };
+  }, []);
+  if (!show) return null;
+  return (
+    <div className="fixed inset-0 z-[100] flex flex-col items-center justify-center gap-4 bg-stone-950 p-6 text-center text-amber-50">
+      <div className="rotate-hint">
+        <svg width="90" height="90" viewBox="0 0 90 90" fill="none" stroke="#fbbf24" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round">
+          <rect x="28" y="10" width="34" height="62" rx="6" />
+          <line x1="40" y1="64" x2="50" y2="64" />
+          <path d="M14 58 A34 34 0 0 1 20 26" />
+          <path d="M14 26 L20 26 L21 32" />
+        </svg>
+      </div>
+      <div className="title-font text-2xl font-bold">Otočte zařízení na šířku</div>
+      <div className="max-w-xs text-sm text-amber-100/80">Empires of Synergy se hraje na šířku – uvidíte celé bojiště i pevnost najednou.</div>
+    </div>
+  );
+}
+
 export default function App() {
   const [screen, setScreen] = useState<Screen>('LOADING');
   const [run, setRun] = useState<RunState | null>(null);
@@ -161,6 +197,7 @@ export default function App() {
 
   return (
     <div className="h-full" onPointerDown={() => sound.unlock()}>
+      <RotateHint />
       {screen === 'START' && <StartScreen savedRun={run} stats={stats} muted={muted} onToggleMute={() => setMuted((m) => !m)} onStart={startRun} onContinue={continueRun} />}
       {screen === 'SHOP' && run && (
         <ShopScreen run={run} muted={muted} onToggleMute={() => setMuted((m) => !m)} onRunChange={setRun} onStartBattle={startBattle} onAbandon={abandon} />

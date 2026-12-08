@@ -70,3 +70,5 @@ canvas { touch-action: none; display: block; }
 .scrollbar-thin::-webkit-scrollbar-thumb { background: #78716c; border-radius: 3px; }
 .safe-fixed { padding-top: max(0.75rem, env(safe-area-inset-top)) !important; padding-bottom: max(0.75rem, env(safe-area-inset-bottom)) !important; }
 .pb-safe { padding-bottom: max(0.5rem, env(safe-area-inset-bottom)) !important; }
+@keyframes rotateHint { 0%, 20% { transform: rotate(0deg); } 50%, 80% { transform: rotate(-90deg); } 100% { transform: rotate(0deg); } }
+.rotate-hint { animation: rotateHint 2.6s ease-in-out infinite; }

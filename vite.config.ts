@@ -16,7 +16,7 @@ export default defineConfig({
         description: 'Taktická 2D strategie s budováním synergií a automatickými bitvami.',
         lang: 'cs',
         display: 'standalone',
-        orientation: 'any',
+        orientation: 'landscape',
         theme_color: '#1c1917',
         background_color: '#1c1917',
         start_url: './',

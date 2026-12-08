@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { BattleScene, battleFocus } from '../canvas/battleScene';
+import { SideBattleScene, sideFocus } from '../canvas/sideScene';
 import { ITEM_MAP } from '../data/items';
 import { NATION_MAP } from '../data/nations';
 import { COMBAT_DT, Combat, OVERTIME_AT, type SideState } from '../engine/combat';
 import { lifeLoss, playerSetup, type BattleOutcome } from '../engine/run';
 import { sound, type SfxName } from '../engine/soundEngine';
-import { FORT_COLS } from '../engine/stats';
+import { fortPower } from '../engine/stats';
 import type { RunState } from '../types/game';
 import { hashString } from '../utils/rng';
 import { Art, ItemDetail, ItemTile, Modal, UiIcon } from './ui';
@@ -26,10 +26,13 @@ export default function BattleScreen({ run, onFinish }: Props) {
   const [, setTick] = useState(0);
   const [done, setDone] = useState(false);
   const [info, setInfo] = useState<LiveItem | null>(null);
+  const [intro, setIntro] = useState(true);
+  const sceneRef = useRef<SideBattleScene | null>(null);
+  const viewRef = useRef({ scale: 1, ox: 0, oy: 0 });
   const speedRef = useRef(speed);
   const pausedRef = useRef(paused);
   speedRef.current = speed;
-  pausedRef.current = paused;
+  pausedRef.current = paused || intro;
 
   const pColor = NATION_MAP[run.nationId]?.color ?? '#2563eb';
   const oNation = NATION_MAP[opp.nationId];
@@ -39,7 +42,8 @@ export default function BattleScreen({ run, onFinish }: Props) {
     const cv = canvasRef.current;
     if (!cv) return;
     const r0 = cv.getBoundingClientRect();
-    const scene = new BattleScene(seed, [pColor, eColor], r0.height > r0.width * 1.1 ? 'portrait' : 'landscape');
+    const scene = new SideBattleScene(seed, [pColor, eColor], r0.height > r0.width * 1.15);
+    sceneRef.current = scene;
     const ctx = cv.getContext('2d')!;
     let raf = 0;
     let last = performance.now();
@@ -83,11 +87,13 @@ export default function BattleScreen({ run, onFinish }: Props) {
         cv.width = Math.max(1, Math.round(r.width * dpr));
         cv.height = Math.max(1, Math.round(r.height * dpr));
       }
-      const f = battleFocus();
-      const scale = Math.min(r.width / f.w, r.height / f.h, 1.25 * Math.max(1, r.width / 420));
+      const f = sideFocus();
+      const scale = Math.min(r.width / f.w, r.height / f.h);
       const ox = (r.width - f.w * scale) / 2 - f.x * scale;
-      const oy = (r.height - f.h * scale) / 2 - f.y * scale;
+      // na výšku posuneme scénu níž (nad ní je volné nebe pro hlášení)
+      const oy = Math.max(0, (r.height - f.h * scale) * 0.5) - f.y * scale;
       ctx.setTransform(dpr * scale, 0, 0, dpr * scale, dpr * ox, dpr * oy);
+      viewRef.current = { scale, ox, oy };
       scene.render(ctx, combat, (now - t0) / 1000, scale * dpr);
       ui += dt;
       if (ui > 0.1) {
@@ -137,8 +143,25 @@ export default function BattleScreen({ run, onFinish }: Props) {
 
       {/* scéna */}
       <div className="relative min-h-0 flex-1">
-        <canvas ref={canvasRef} className="absolute inset-0 h-full w-full" />
-        <div className="absolute bottom-2 right-2 z-10 flex gap-1">
+        <canvas
+          ref={canvasRef}
+          className="absolute inset-0 h-full w-full"
+          onClick={(e) => {
+            const sc = sceneRef.current;
+            if (!sc) return;
+            const r = e.currentTarget.getBoundingClientRect();
+            const v = viewRef.current;
+            const hit = sc.hitTest(combat, (e.clientX - r.left - v.ox) / v.scale, (e.clientY - r.top - v.oy) / v.scale);
+            if (!hit) return;
+            const it = combat.sides[hit.side].byIdx.get(hit.idx);
+            if (it) {
+              setInfo(it);
+              setPaused(true);
+            }
+          }}
+        />
+        <div className="pointer-events-none absolute bottom-2 left-2 rounded bg-stone-900/60 px-2 py-0.5 text-[10px] font-bold text-amber-50">Klepněte na předmět v hradu</div>
+        <div className="absolute bottom-2 right-2 z-10 flex gap-1" style={{ marginBottom: "env(safe-area-inset-bottom)" }}>
           {[1, 2, 4].map((s) => (
             <button key={s} className={`rounded-md px-2 py-1 text-xs font-bold ${speed === s ? 'bg-amber-400 text-stone-900' : 'bg-stone-900/70 text-amber-50'}`} style={{ border: '2px solid #1c1917' }} onClick={() => setSpeed(s)}>
               {s}×
@@ -159,18 +182,15 @@ export default function BattleScreen({ run, onFinish }: Props) {
           </button>
         </div>
         <BattleLog combat={combat} />
-        {opp.isGhost && <div className="absolute bottom-2 left-2 rounded bg-violet-900/80 px-2 py-0.5 text-[10px] font-bold text-violet-100">Duch jiné výpravy</div>}
-        {opp.isBoss && <div className="absolute bottom-2 left-2 rounded bg-red-900/80 px-2 py-0.5 text-xs font-bold text-amber-100">BOSS</div>}
+        {opp.isGhost && <div className="absolute bottom-8 left-2 rounded bg-violet-900/80 px-2 py-0.5 text-[10px] font-bold text-violet-100">Duch jiné výpravy</div>}
+        {opp.isBoss && <div className="absolute bottom-8 left-2 rounded bg-red-900/80 px-2 py-0.5 text-xs font-bold text-amber-100">BOSS</div>}
       </div>
 
-      {/* desky předmětů */}
-      <div className="parchment-dark pb-safe grid grid-cols-2 gap-2 px-2 py-2">
-        <Board side={me} unlocked={me.setup.unlocked} label="Vaše pevnost" onInfo={(it) => { setInfo(it); setPaused(true); }} />
-        <Board side={foe} unlocked={foe.setup.unlocked} label="Nepřítel" onInfo={(it) => { setInfo(it); setPaused(true); }} />
-        <div className="col-span-2 text-center text-[10px] text-amber-100/60">Klepněte na předmět pro podrobnosti</div>
-      </div>
+
+      {intro && <ScoutModal run={run} combat={combat} onInfo={setInfo} onStart={() => { setIntro(false); sound.play('fanfare'); }} />}
+
       {info && (
-        <Modal onClose={() => { setInfo(null); setPaused(false); }}>
+        <Modal onClose={() => { setInfo(null); if (!intro) setPaused(false); }}>
           <ItemDetail def={info.eff.def} star={info.eff.item.star} eff={info.eff} footer={<div className="mt-2 text-xs text-stone-600">V tomto boji: {Math.round(info.dealt)} poškození, {info.fires}× výstřel.</div>} />
         </Modal>
       )}
@@ -250,33 +270,6 @@ function StatusPip({ icon, v }: { icon: string; v: number }) {
   );
 }
 
-function Board({ side, unlocked, label, onInfo }: { side: SideState; unlocked: number; label: string; onInfo: (it: LiveItem) => void }) {
-  const tile = Math.max(30, Math.min(48, Math.floor((window.innerWidth / 2 - 30) / 4)));
-  return (
-    <div className="min-w-0">
-      <div className="mb-0.5 text-[10px] font-bold text-amber-100/80">{label}</div>
-      <div className="flex flex-col gap-0.5">
-        {[2, 1, 0].filter((f) => f * FORT_COLS < Math.max(4, unlocked)).map((floor) => (
-          <div key={floor} className="flex gap-0.5">
-            {[0, 1, 2, 3].map((col) => {
-              const idx = floor * FORT_COLS + col;
-              const it = side.byIdx.get(idx);
-              if (idx >= unlocked) return <div key={col} style={{ width: tile, height: tile }} className="rounded bg-stone-800/40" />;
-              if (!it) return <div key={col} style={{ width: tile, height: tile, border: '1px dashed rgba(255,240,210,0.15)' }} className="rounded" />;
-              const frac = it.eff.cooldown ? Math.min(1, it.timer / it.eff.cooldown) : undefined;
-              return (
-                <div key={col} onClick={() => onInfo(it)} style={{ cursor: 'pointer', transform: it.flash > 0 ? `scale(${1 + it.flash * 0.12})` : undefined }}>
-                  <ItemTile item={it.eff.item} size={tile} cooldownFrac={frac} />
-                </div>
-              );
-            })}
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 function BattleLog({ combat }: { combat: Combat }) {
   const evs = combat.events.filter((e) => e.dmg > 0 || e.kinds.includes('SHIELD') || e.kinds.includes('HEAL')).slice(-3);
   return (
@@ -298,6 +291,57 @@ function BattleLog({ combat }: { combat: Combat }) {
           </div>
         );
       })}
+    </div>
+  );
+}
+
+function ScoutModal({ run, combat, onStart, onInfo }: { run: RunState; combat: Combat; onStart: () => void; onInfo: (it: LiveItem) => void }) {
+  const opp = run.opponent!;
+  const n = NATION_MAP[opp.nationId];
+  const pw = (s: SideState) => fortPower({ slots: s.setup.slots, unlocked: s.setup.unlocked, nationId: s.setup.nationId, perks: s.setup.perks, gold: s.setup.gold });
+  const mine = pw(combat.sides[0]) + combat.sides[0].maxHp * 0.02;
+  const theirs = pw(combat.sides[1]) + combat.sides[1].maxHp * 0.02;
+  const ratio = mine / Math.max(1, mine + theirs);
+  const verdict = ratio > 0.6 ? ['Slabý soupeř', '#16a34a'] : ratio > 0.45 ? ['Vyrovnaný boj', '#ca8a04'] : ratio > 0.33 ? ['Silný soupeř', '#ea580c'] : ['Smrtelné nebezpečí', '#dc2626'];
+  const items = combat.sides[1].items;
+  return (
+    <div className="fixed inset-0 safe-fixed z-50 flex items-center justify-center bg-black/70 p-3">
+      <div className="parchment anim-in w-full max-w-md rounded-xl p-3">
+        <div className="text-center text-[11px] font-bold uppercase tracking-wider text-stone-600">Hlášení zvědů · Den {run.day}</div>
+        <div className="mt-1 flex items-center justify-center gap-2">
+          {n && <Art k={`flag:${n.flag}`} size={34} />}
+          <div>
+            <div className="title-font text-xl font-bold leading-tight text-stone-900">{opp.name}</div>
+            <div className="text-xs text-stone-700">
+              {n?.name ?? ''} · úroveň {opp.level} · {combat.sides[1].maxHp} životů {opp.isGhost ? '· duch jiné výpravy' : ''} {opp.isBoss ? '· BOSS' : ''}
+            </div>
+          </div>
+        </div>
+        <div className="mt-2">
+          <div className="flex justify-between text-[11px] font-bold text-stone-700">
+            <span>Vaše síla</span>
+            <span style={{ color: verdict[1] }}>{verdict[0]}</span>
+            <span>Nepřítel</span>
+          </div>
+          <div className="mt-0.5 flex h-3 overflow-hidden rounded" style={{ border: '1.5px solid #1c1917' }}>
+            <div style={{ width: `${ratio * 100}%`, background: 'linear-gradient(180deg,#4ade80,#15803d)' }} />
+            <div className="flex-1" style={{ background: 'linear-gradient(180deg,#f87171,#991b1b)' }} />
+          </div>
+        </div>
+        <div className="mt-2 text-xs font-bold text-stone-700">Nepřátelská pevnost ({items.length} předmětů)</div>
+        <div className="mt-1 flex flex-wrap gap-1">
+          {items.map((it) => (
+            <button key={it.eff.idx} onClick={() => onInfo(it)}>
+              <ItemTile item={it.eff.item} size={44} />
+            </button>
+          ))}
+          {items.length === 0 && <div className="text-xs italic text-stone-600">Pevnost je prázdná.</div>}
+        </div>
+        <div className="mt-1 text-[10px] text-stone-600">Klepněte na předmět pro podrobnosti.</div>
+        <button className="btn-gold mt-3 w-full text-lg" onClick={onStart}>
+          <Art k="swords" size={20} /> Do boje!
+        </button>
+      </div>
     </div>
   );
 }
