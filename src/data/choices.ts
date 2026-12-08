@@ -18,7 +18,7 @@ export const PERKS: PerkDef[] = [
   { id: 'curare', name: 'Kurare', art: 'arrows', description: 'Jed +30 %.', poisonPct: 0.3 },
   { id: 'clover', name: 'Čtyřlístek', art: 'clover', description: '+10 % štěstí: častější šťastné nabídky v obchodě (kopie, vzácnější zboží, předměty vašeho národa).', luck: 10 },
   { id: 'merge', name: 'Mistr slučování', art: 'anvil', description: 'Od 7. dne: jakmile máte dva stejné předměty ★★, jednou se sloučí rovnou na ★★★.', mergeOnce: true },
-  { id: 'gathering', name: 'Hostinec u cesty', art: 'villager', description: 'Návštěvníci nabízejí 3 možnosti místo 2. +4 zlaté na začátku.', extraVisitorOption: true, startGold: 4 },
+  { id: 'gathering', name: 'Hostinec u cesty', art: 'villager', description: 'Ve dnech 4, 6 a 9 přijdou 3 návštěvníci místo 2. +4 zlaté na začátku.', extraVisitorOption: true, startGold: 4 },
   { id: 'treasure', name: 'Pokladník', art: 'chest', description: 'Truhly nabízejí 4 předměty místo 3 a +4 zlaté na začátku.', startGold: 4, chest4: true },
   { id: 'edge', name: 'Broušená ocel', art: 'vial_yellow', description: 'Všechny poškozující předměty +8 % kritického zásahu.', critPct: 0.08 },
   { id: 'warden', name: 'Ochranitel', art: 'shield', description: 'Štíty mají 25% šanci na kritický zásah (dvojnásobný štít). +15 štítu na začátku boje.', shieldCrit: 0.25, startShield: 15 },
@@ -149,6 +149,8 @@ export interface VisitorDef {
   options: [string, string];
   /** návštěvník přichází vždy v tento den (jako v Oaken Tower) */
   fixedDay?: number;
+  /** den, kdy se návštěvník může objevit (4, 6 nebo 9 – jako v Oaken Tower) */
+  day?: number;
 }
 export const VISITORS: VisitorDef[] = [
   { id: 'v_scout', name: 'Průzkumník', art: 'chest', text: 'Vrátil se z výzvědy a nese, co našel.', options: ['e_gold', 'e_silver'] },
@@ -184,8 +186,15 @@ export const VISITORS: VisitorDef[] = [
   { id: 'v_shady', name: 'Podezřelý kupec', art: 'coins_sword', text: 'Přichází 18. den s nabídkou, která se nedá odmítnout… nebo ano?', options: ['e_shady_no', 'e_shady_deal'], fixedDay: 18 },
   { id: 'v_monarch', name: 'Panovník', art: 'crown_brew', text: 'Vzácný dar, nebo krvavá smlouva.', options: ['e_wish', 'e_pact'] },
 ];
+/** Kdo chodí který den (jako v originále: 4. den drobné služby, 6. den stavby a vědění, 9. den vzácné nabídky) */
+const VISITOR_DAY: Record<string, number> = {
+  v_scout: 4, v_pilgrim: 4, v_smith: 4, v_chief: 4, v_captain: 4, v_steward: 4, v_refugees: 4, v_innkeeper: 4, v_traveller: 4, v_apothecary: 4, v_merchant: 4, v_seer: 4,
+  v_scholar: 6, v_engineer: 6, v_quartermaster: 6, v_architect: 6, v_mason: 6, v_forge: 6, v_jeweler: 6, v_alchemist: 6, v_mastersmith: 6,
+  v_herald: 9, v_court: 9, v_count: 9, v_hunter: 9, v_stargazer: 9, v_monarch: 9, v_cardreader: 9,
+};
+for (const v of VISITORS) if (!v.fixedDay) v.day = VISITOR_DAY[v.id] ?? 6;
 export const VISITOR_MAP: Record<string, VisitorDef> = Object.fromEntries(VISITORS.map((v) => [v.id, v]));
 
 export const CHOICE_MAP: Record<string, ChoiceDef> = Object.fromEntries([...ENCOUNTERS, ...SHIPMENTS].map((c) => [c.id, c]));
-/** Dny návštěv jako v Oaken Tower: 3 (Farář), 4, 6, 8 (Kaplan), 9, 11 (Biskup) */
-export const ENCOUNTER_DAYS = [3, 4, 6, 8, 9, 11];
+/** Dny návštěv jako v Oaken Tower: 3 (Farář), 4, 6, 8 (Kaplan), 9, 11 (Biskup), 18 (Podezřelý kupec) */
+export const ENCOUNTER_DAYS = [3, 4, 6, 8, 9, 11, 18];

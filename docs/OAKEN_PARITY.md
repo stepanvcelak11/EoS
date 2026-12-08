@@ -81,7 +81,7 @@ B. Boj
  - [x] B2 pryč sestava soupeře vlevo dole
  - [x] B3 přehledné životy, štít a stavy (hoření, jed…) – hezčí lišty
  - [x] B4 statistiky po boji přehledně jako v originále (poškození podle zdroje a typu)
-C. Návštěvníci podle dnů přesně jako v originále
+C. [x] Návštěvníci podle dnů přesně jako v originále: dny 3, 4, 6, 8, 9, 11, 18; 3/8/11/18 pevný návštěvník (Farář, Kaplan, Biskup, Podezřelý kupec); 4/6/9 výběr ze 2 návštěvníků (s výsadou Hostinec ze 3), každý chodí jen ve „svůj“ den
 D. Efekty předmětů: každý předmět jiný, efekty podle originálu (rodiny → národy), ne „kopie s lepšími čísly“
 E. Celkový vzhled blíž screenshotům (bohatší kresba)
 

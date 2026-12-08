@@ -1308,22 +1308,31 @@ export function isEncounterDay(state: RunState): boolean {
   return ENCOUNTER_DAYS.includes(state.day);
 }
 
-/** Den události: přijde jeden návštěvník se dvěma možnostmi (dilema) */
-export function rollVisitor(state: RunState): { visitor?: string; options: string[] } {
+/** Den události jako v Oaken Tower: ve dny 3, 8, 11, 18 přijde vždy stejný návštěvník,
+ *  ve dny 4, 6 a 9 si vybíráte ze 2 návštěvníků (s výsadou Hostinec ze 3), každý nabízí 2 možnosti */
+export function rollVisitor(state: RunState): { visitor?: string; visitors?: string[]; options: string[] } {
   const fixed = VISITORS.find((v) => v.fixedDay === state.day && (!state.endless || v.fixedDay >= 18));
   if (fixed) return { visitor: fixed.id, options: [...fixed.options] };
   const valid = new Set(encounterPool(state).map((e) => e.id));
-  const vis = VISITORS.filter((v) => !v.fixedDay && v.options.every((o) => valid.has(o)));
-  if (!vis.length) return { options: rollEncounter(state) };
+  const ok = VISITORS.filter((v) => !v.fixedDay && v.options.every((o) => valid.has(o)));
+  if (!ok.length) return { options: rollEncounter(state) };
   const rng = rngFor(state, 778);
   const w = (id: string) => CHOICE_MAP[id].weight ?? 1;
-  const v = rng.weighted(vis, (x) => Math.min(w(x.options[0]), w(x.options[1])));
-  const options: string[] = [...v.options];
-  if (state.perks.some((p) => PERK_MAP[p]?.extraVisitorOption)) {
-    const extra = encounterPool(state).filter((e) => !options.includes(e.id));
-    if (extra.length) options.push(rng.weighted(extra, (x) => x.weight ?? 1).id);
-  }
-  return { visitor: v.id, options };
+  const n = state.perks.some((p) => PERK_MAP[p]?.extraVisitorOption) ? 3 : 2;
+  const pick = (from: typeof ok, picked: typeof ok) => {
+    const clash = (v: (typeof ok)[number]) => picked.some((p) => p === v || p.options.some((o) => v.options.includes(o)));
+    let left = from.filter((v) => !clash(v));
+    while (picked.length < n && left.length) {
+      const v = rng.weighted(left, (x) => Math.min(w(x.options[0]), w(x.options[1])));
+      picked.push(v);
+      left = left.filter((x) => !clash(x));
+    }
+    return picked;
+  };
+  // nejdřív návštěvníci, kteří chodí právě dnes; když jich je málo (nekonečný režim), doplní je ostatní
+  const picked = pick(ok, pick(ok.filter((v) => v.day === state.day), []));
+  const options = [...new Set(picked.flatMap((v) => v.options))];
+  return picked.length === 1 ? { visitor: picked[0].id, options } : { visitors: picked.map((v) => v.id), options };
 }
 
 function encounterPool(state: RunState) {

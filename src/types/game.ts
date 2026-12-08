@@ -392,7 +392,7 @@ export interface RunState {
   rerollCount: number;
   freeRerollsLeft: number;
   perks: string[];
-  pendingChoice: { kind: 'PERK' | 'ENCOUNTER' | 'SHIPMENT' | 'CHEST'; options: string[]; chestUid?: string; visitor?: string } | null;
+  pendingChoice: { kind: 'PERK' | 'ENCOUNTER' | 'SHIPMENT' | 'CHEST'; options: string[]; chestUid?: string; visitor?: string; visitors?: string[] } | null;
   queuedShipments: number;
   history: BattleSummary[];
   /** zvolené možnosti návštěv podle dne (den → id možnosti) */

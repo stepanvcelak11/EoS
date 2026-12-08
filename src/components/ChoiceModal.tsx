@@ -16,14 +16,17 @@ export default function ChoiceModal({ run, onChoose, onCancel }: { run: RunState
   if (!pc) return null;
   const vis = pc.kind === 'ENCOUNTER' && pc.visitor ? VISITOR_MAP[pc.visitor] : undefined;
   const bless = pc.kind === 'PERK' && pc.options.every((o) => PERK_MAP[o]?.blessing);
-  const t = vis
+  const many = pc.kind === 'ENCOUNTER' && pc.visitors && pc.visitors.length > 1 ? pc.visitors.map((v) => VISITOR_MAP[v]).filter(Boolean) : null;
+  const t = many
+    ? { title: 'Návštěva', sub: `Přišli ${many.length} návštěvníci. Vyberte jednu nabídku od jednoho z nich.` }
+    : vis
     ? { title: `Návštěva: ${vis.name}`, sub: `${vis.text} Vyberte jednu z možností.` }
     : bless
       ? { title: 'Královské požehnání', sub: 'Vyberte jedno trvalé požehnání na zbytek výpravy.' }
       : TITLES[pc.kind];
   return (
     <div className="fixed inset-0 safe-fixed z-50 flex items-center justify-center bg-black/75 p-3">
-      <div className="parchment anim-in max-h-full w-full max-w-3xl overflow-y-auto rounded-xl p-4">
+      <div className="parchment anim-in max-h-full w-full max-w-4xl overflow-y-auto rounded-xl p-4">
         {vis && (
           <div className="mb-1 flex justify-center">
             <Art k={vis.art} size={64} />
@@ -36,6 +39,40 @@ export default function ChoiceModal({ run, onChoose, onCancel }: { run: RunState
         </p>
         {pc.kind === 'CHEST' ? (
           <ChestPicker options={pc.options} onChoose={onChoose} />
+        ) : many ? (
+          <div className={`grid gap-3 ${many.length === 3 ? 'md:grid-cols-3' : 'sm:grid-cols-2'}`}>
+            {many.map((v) => (
+              <div key={v.id} className="flex flex-col gap-2 rounded-lg bg-stone-900/10 p-2" style={{ border: '2px solid rgba(28,25,23,0.35)' }}>
+                <div className="flex items-center gap-2">
+                  <Art k={v.art} size={44} />
+                  <div>
+                    <div className="title-font text-lg font-bold leading-tight text-stone-900">{v.name}</div>
+                    <div className="text-xs leading-snug text-stone-700">{v.text}</div>
+                  </div>
+                </div>
+                {v.options
+                  .filter((id) => pc.options.includes(id))
+                  .map((id) => {
+                    const d = CHOICE_MAP[id];
+                    if (!d) return null;
+                    return (
+                      <button
+                        key={id}
+                        className="flex items-center gap-3 rounded-lg bg-amber-50/70 p-2 text-left transition hover:-translate-y-0.5 hover:bg-amber-100"
+                        style={{ border: '2.5px solid #1c1917', boxShadow: '0 3px 0 #1c1917' }}
+                        onClick={() => onChoose(id)}
+                      >
+                        <Art k={d.art} size={40} />
+                        <div>
+                          <div className="title-font text-sm font-bold text-stone-900">{d.name}</div>
+                          <div className="text-xs text-stone-700">{d.description}</div>
+                        </div>
+                      </button>
+                    );
+                  })}
+              </div>
+            ))}
+          </div>
         ) : (
           <div className={`grid gap-2 ${pc.options.length > 3 || pc.options.length === 2 ? 'sm:grid-cols-2' : 'sm:grid-cols-3'}`}>
             {pc.options.map((id) => {
