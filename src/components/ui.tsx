@@ -639,8 +639,15 @@ export function MergeHint({ star, owned }: { star: Star; owned: number }) {
   const next = (star + 1) as Star;
   return (
     <div className="mt-1.5 rounded-md bg-amber-100/80 px-1.5 py-1 text-[11px] leading-snug text-stone-800" style={{ border: '1px solid rgba(28,25,23,0.25)' }}>
-      <b>Vylepšení:</b> 3 stejné předměty {'★'.repeat(star)} se samy sloučí na {'★'.repeat(next)}
-      {star === 1 ? ' a 3 předměty ★★ na ★★★ (celkem 9 kusů)' : ''}. Máte <b>{owned}/3</b> {'★'.repeat(star)} – kupte další kus v obchodě.
+      {star === 1 ? (
+        <>
+          <b>Vylepšení:</b> 3 stejné předměty ★ se samy sloučí na {'★'.repeat(next)}. Máte <b>{owned}/3</b> ★ – kupte další kus v obchodě.
+        </>
+      ) : (
+        <>
+          <b>Vylepšení:</b> ★★★ jen vzácným <b>Korunním elixírem</b> (sloučením nejde).
+        </>
+      )}
     </div>
   );
 }

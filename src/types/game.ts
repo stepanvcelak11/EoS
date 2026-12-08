@@ -277,13 +277,19 @@ export interface PerkDef {
   burnPct?: number;
   poisonPct?: number;
   cdPct?: number;
+  /** předmět do batohu při výběru výsady */
+  startItem?: string;
+  /** speciální pozice hned při výběru */
+  startSlots?: SlotType[];
+  /** efekty v konkrétní dny (jako výsady Oaken Tower: „3. den získej pozici…“) */
+  dayEffects?: { day: number; effects: EncounterEffect[] }[];
 }
 
 export type EncounterEffect =
   | { kind: 'GOLD'; amount: number }
   | { kind: 'XP'; amount: number }
   | { kind: 'LIFE'; amount: number }
-  | { kind: 'FREE_ITEM'; rarity: Rarity | 'ANY'; star: Star; tag?: Tag }
+  | { kind: 'FREE_ITEM'; rarity: Rarity | 'ANY'; star: Star; tag?: Tag | 'MAIN'; mods?: ItemMods }
   | { kind: 'ADD_SLOT_TYPE'; slotType: SlotType }
   | { kind: 'UPGRADE_RANDOM' }
   | { kind: 'MAXHP'; amount: number }
@@ -303,6 +309,8 @@ export type EncounterEffect =
   | { kind: 'RANDOM_SLOTS'; n: number }
   /** náhodný zvláštní předmět (prokletý / kovaný) do batohu */
   | { kind: 'SPECIAL_ITEM'; special: 'CURSED' | 'FORGED' }
+  /** efekt se uplatní až za `days` dní (jako „Zítra: najdi dračí poklad“ v Oaken Tower) */
+  | { kind: 'DELAYED'; days: number; label: string; effects: EncounterEffect[] }
   /** trvalé vylepšení předmětů v pevnosti (jako lektvar); one = jen jeden náhodný vhodný předmět */
   | { kind: 'BUFF'; need: 'DMG' | 'SHIELD' | 'HEAL' | 'ANY'; mods: { dmg?: number; crit?: number; shield?: number; heal?: number; cd?: number }; one?: boolean };
 
@@ -413,6 +421,8 @@ export interface RunState {
   totalDamage: number;
   ended?: 'VICTORY' | 'DEFEAT';
   lastIncome: number;
+  /** odložené efekty od návštěvníků */
+  delayed?: { day: number; label: string; effects: EncounterEffect[] }[];
 }
 
 export interface HallOfFameEntry {

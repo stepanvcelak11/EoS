@@ -264,7 +264,7 @@ function biasWeight(state: RunState, def: ItemDef): number {
   const dn = ITEM_NATION[def.id];
   if (dn) for (const s of state.slots) if (s.item && ITEM_NATION[s.item.itemId] === dn) w += 0.1;
   // kopie vlastněných předmětů (usnadňuje slučování)
-  const owned = [...state.slots.map((s) => s.item), ...state.stash].some((x) => x?.itemId === def.id && x.star < 3);
+  const owned = [...state.slots.map((s) => s.item), ...state.stash].some((x) => x?.itemId === def.id && x.star < 2);
   if (owned) w += 0.4;
   if (state.favored?.includes(def.id)) w += 3;
   return w;
@@ -334,7 +334,7 @@ function offerOf(def: ItemDef): ShopOffer {
 /** Rozhodne o šťastné nabídce a případně ji vytvoří */
 function maybeLucky(state: RunState, rng: Rng, chancePct: number): { shop: ShopOffer[]; lucky: LuckyKind } | null {
   if (chancePct <= 0 || rng.next() * 100 >= chancePct) return null;
-  const owned = ownedAll(state).filter((o) => o.star < 3 && !ITEM_MAP[o.itemId].chest && itemAllowed(state, ITEM_MAP[o.itemId]));
+  const owned = ownedAll(state).filter((o) => o.star < 2 && !ITEM_MAP[o.itemId].chest && itemAllowed(state, ITEM_MAP[o.itemId]));
   const kinds: LuckyKind[] = ['RARE', 'NATION', 'SINGLE', 'SALE', 'TAG'];
   if (owned.length) kinds.push('COPIES');
   if (state.day >= 2) kinds.push('POTIONS');
@@ -407,7 +407,7 @@ function addPotion(state: RunState, out: ShopOffer[], rng: Rng): ShopOffer[] {
   if (state.day < 2 || out.some((o) => ITEM_MAP[o.itemId].potion) || rng.next() > 0.35) return out;
   const pool = POTIONS.filter((p) => (p.potion!.kind !== 'STAR' || state.level >= 6) && (p.potion!.kind !== 'LEVEL' || state.level >= 4) && (p.potion!.kind !== 'MULTI' || state.level >= 5));
   const RW: Record<string, number> = { BRONZE: 1, SILVER: 0.7, GOLD: 0.4, DIAMOND: 0.2 };
-  const p = rng.weighted(pool, (d) => (d.potion!.kind === 'STAR' ? 0.4 : d.potion!.kind === 'SEAL' ? 1.2 : d.potion!.kind === 'MULTI' ? 0.12 : RW[d.rarity] ?? 1));
+  const p = rng.weighted(pool, (d) => (d.potion!.kind === 'STAR' ? 0.15 : d.potion!.kind === 'SEAL' ? 1.2 : d.potion!.kind === 'MULTI' ? 0.12 : RW[d.rarity] ?? 1));
   const idx = out.map((o, i) => (o.frozen ? -1 : i)).filter((i) => i >= 0).pop();
   if (idx === undefined) return out;
   const next = [...out];
@@ -563,8 +563,9 @@ function resolveFusions(state: RunState): Star | undefined {
       g.push(loc);
       groups.set(k, g);
     }
-    for (const [, locs] of groups) {
-      if (locs.length < 3) continue;
+    for (const [k, locs] of groups) {
+      // sloučením jen ★ → ★★; ★★★ jen Korunním elixírem (jako v Oaken Tower)
+      if (locs.length < 3 || !k.endsWith('|1')) continue;
       const trio = [...locs.filter((l) => l.area === 'fort'), ...locs.filter((l) => l.area === 'stash')].slice(0, 3);
       const items = trio.map((l) => getAt(state, l)!);
       const star = (items[0].star + 1) as Star;
@@ -1096,11 +1097,16 @@ function applyEffects(state: RunState, effects: EncounterEffect[], rng: Rng): st
         if (!state.perks.includes(ef.perkId)) state.perks.push(ef.perkId);
         break;
       case 'FREE_ITEM': {
-        const def = randomItemOf(rng, state, ef.rarity, ef.tag);
+        const def = randomItemOf(rng, state, ef.rarity, ef.tag === 'MAIN' ? mainTag(state) : ef.tag);
         if (def) {
-          const ok = giveItem(state, newOwned(def.id, ef.star));
+          const ok = giveItem(state, { ...newOwned(def.id, ef.star), ...(ef.mods ? { mods: { ...ef.mods } } : {}) });
           msgs.push(ok ? `${def.name} ${'★'.repeat(ef.star)} získán.` : `${def.name} prodán (plno).`);
         }
+        break;
+      }
+      case 'DELAYED': {
+        state.delayed = [...(state.delayed ?? []), { day: state.day + ef.days, label: ef.label, effects: ef.effects }];
+        msgs.push(`${ef.label} – za ${ef.days} ${ef.days === 1 ? 'den' : ef.days < 5 ? 'dny' : 'dní'}.`);
         break;
       }
       case 'SPECIAL_ITEM': {
@@ -1185,7 +1191,7 @@ function applyEffects(state: RunState, effects: EncounterEffect[], rng: Rng): st
         break;
       }
       case 'UPGRADE_RANDOM': {
-        const cands = state.slots.map((s, i) => ({ s, i })).filter((x) => x.s.item && x.s.item.star < 3);
+        const cands = state.slots.map((s, i) => ({ s, i })).filter((x) => x.s.item && x.s.item.star < 2 && !ITEM_MAP[x.s.item.itemId].special);
         if (cands.length) {
           const pick = rng.pick(cands);
           const it = pick.s.item!;
@@ -1232,6 +1238,9 @@ export function chooseOption(state: RunState, optionId: string): ActionResult {
     if (p.shopBonus) next.shop = rollShop(next, rngFor(next, 3));
     if (p.grantLucky) next.luckyRerolls = (next.luckyRerolls ?? 0) + p.grantLucky;
     if (p.grantSlots) for (let i = 0; i < p.grantSlots.n; i++) applyEffects(next, [{ kind: 'ADD_SLOT_TYPE', slotType: p.grantSlots.type }], rng);
+    for (const st of p.startSlots ?? []) applyEffects(next, [{ kind: 'ADD_SLOT_TYPE', slotType: st }], rng);
+    if (p.startItem && ITEM_MAP[p.startItem]) giveItem(next, newOwned(p.startItem, 1));
+    next.gold = Math.max(0, next.gold);
     applyLevel(next);
     msg = `${p.blessing ? 'Požehnání' : 'Výsada'}: ${p.name}.`;
   } else {
@@ -1247,13 +1256,13 @@ export function chooseOption(state: RunState, optionId: string): ActionResult {
 // ---------------------------------------------------------------------------
 
 export function isEncounterDay(state: RunState): boolean {
-  if (state.endless) return state.day % 3 === 0;
+  if (state.endless) return state.day % 3 === 0 || state.day === 18;
   return ENCOUNTER_DAYS.includes(state.day);
 }
 
 /** Den události: přijde jeden návštěvník se dvěma možnostmi (dilema) */
 export function rollVisitor(state: RunState): { visitor?: string; options: string[] } {
-  const fixed = !state.endless ? VISITORS.find((v) => v.fixedDay === state.day) : undefined;
+  const fixed = VISITORS.find((v) => v.fixedDay === state.day && (!state.endless || v.fixedDay >= 18));
   if (fixed) return { visitor: fixed.id, options: [...fixed.options] };
   const valid = new Set(encounterPool(state).map((e) => e.id));
   const vis = VISITORS.filter((v) => !v.fixedDay && v.options.every((o) => valid.has(o)));
@@ -1278,7 +1287,7 @@ function encounterPool(state: RunState) {
       if (ef.kind === 'RES' && ef.amount < 0 && state.res[ef.res as 'FOOD'] < -ef.amount) return false;
       if (ef.kind === 'LIFE' && ef.amount < 0 && state.lives <= -ef.amount + 2) return false;
       if (ef.kind === 'VILLAGER' && ef.amount < 0 && state.villagers <= -ef.amount + 2) return false;
-      if (ef.kind === 'UPGRADE_RANDOM' && !state.slots.some((s) => s.item && s.item.star < 3)) return false;
+      if (ef.kind === 'UPGRADE_RANDOM' && !state.slots.some((s) => s.item && s.item.star < 2)) return false;
       if (ef.kind === 'POTION' && ef.potionId === 'crown_brew' && ![...state.slots.map((s) => s.item), ...state.stash].some((i) => i?.star === 2)) return false;
       if (ef.kind === 'BUFF' && state.slots.filter((s) => s.item).length < 2) return false;
     }
@@ -1317,8 +1326,14 @@ export function beginDay(state: RunState): RunState {
   const carried = next.perDay?.rerolls ? Math.max(0, state.freeRerollsLeft - perkSum(next, 'freeRerollsPerDay') - runMods(next).dailyRerolls) : 0;
   next.freeRerollsLeft = perkSum(next, 'freeRerollsPerDay') + runMods(next).dailyRerolls + (next.perDay?.rerolls ?? 0) + carried;
   next.gold += next.perDay?.gold ?? 0;
+  if (next.delayed?.length) {
+    const due = next.delayed.filter((d) => d.day <= next.day);
+    next.delayed = next.delayed.filter((d) => d.day > next.day);
+    for (const d of due) applyEffects(next, d.effects, rngFor(next, 56));
+  }
   for (const pid of next.perks) {
     const pk = PERK_MAP[pid];
+    for (const de of pk?.dayEffects ?? []) if (de.day === next.day) applyEffects(next, de.effects, rngFor(next, 55));
     if (pk?.dailyMaxHp) next.bonusMaxHp += pk.dailyMaxHp;
     if (pk?.voucherEvery && next.day % pk.voucherEvery === 0) next.stash[firstFreeStash(next)] = newOwned('voucher', 1);
   }
@@ -1408,12 +1423,20 @@ export function applyBattleResult(state: RunState, res: BattleOutcome): { state:
     next.phase = 'ENDED';
     next.ended = next.wins >= WIN_GOAL ? 'VICTORY' : 'DEFEAT';
     defeated = true;
+  } else if (next.endless && next.day >= ENDLESS_CAP) {
+    // nekonečný režim končí 100. dnem (jako Oaken Tower)
+    next.phase = 'ENDED';
+    next.ended = 'VICTORY';
+    defeated = true;
   } else if (next.wins >= WIN_GOAL && !next.victoryShown) {
     next.victoryShown = true;
     showVictory = true;
   }
   return { state: next, showVictory, defeated, livesLost };
 }
+
+/** Nekonečný režim končí 100. dnem */
+export const ENDLESS_CAP = 100;
 
 export function enterEndless(state: RunState): RunState {
   return { ...state, endless: true };

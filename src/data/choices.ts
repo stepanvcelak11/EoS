@@ -23,6 +23,18 @@ export const PERKS: PerkDef[] = [
   { id: 'edge', name: 'Broušená ocel', art: 'vial_yellow', description: 'Všechny poškozující předměty +8 % kritického zásahu.', critPct: 0.08 },
   { id: 'warden', name: 'Ochranitel', art: 'shield', description: 'Štíty mají 25% šanci na kritický zásah (dvojnásobný štít). +15 štítu na začátku boje.', shieldCrit: 0.25, startShield: 15 },
   { id: 'chosen', name: 'Vyvolený', art: 'chaplain', description: 'Léčení má 30% šanci na kritický zásah (dvojnásobné léčení). +2 Regenerace na začátku boje.', healCrit: 0.3, startRegen: 2 },
+  // výsady podle Oaken Tower: začátek s předmětem/pozicí a další pozice v určitý den
+  { id: 'scorch', name: 'Spálená země', art: 'flame', description: 'Začnete s Raketometem. 3. den: získáte Výheň (výstřely přidávají Hoření).', startItem: 'rocket_cart', dayEffects: [{ day: 3, effects: [{ kind: 'ADD_SLOT_TYPE', slotType: 'FURNACE' }] }] },
+  { id: 'toxic', name: 'Travič', art: 'skulls', description: 'Začnete s Otrávenými šípy. 4. den: získáte Travičskou dílnu (výstřely přidávají Jed).', startItem: 'poison_arrows', dayEffects: [{ day: 4, effects: [{ kind: 'ADD_SLOT_TYPE', slotType: 'APOTHECARY' }] }] },
+  { id: 'electric', name: 'Bouřlivák', art: 'thunderbird', description: '+5 zlatých. 3. den: získáte Hromosvod (výstřely přidávají Šok).', startGold: 5, dayEffects: [{ day: 3, effects: [{ kind: 'ADD_SLOT_TYPE', slotType: 'ROD' }] }] },
+  { id: 'strike', name: 'Úder kopím', art: 'lance', description: 'Začnete s Kopiníkem. 8. den: získáte Zvonici (+25 % opakování).', startItem: 'lancer', dayEffects: [{ day: 8, effects: [{ kind: 'ADD_SLOT_TYPE', slotType: 'BELFRY' }] }] },
+  { id: 'power', name: 'Síla', art: 'keg', description: 'Začnete s Prachárnou (+6 poškození) a Hláskou (+15 % krit.).', startSlots: ['POWDER', 'WATCH'] },
+  { id: 'growth', name: 'Růst', art: 'rammer', description: 'Začnete se Zbrojnicí (−15 % časovače) a Kasárnami (+40 max. životů).', startSlots: ['ARSENAL', 'BARRACKS'] },
+  { id: 'midas', name: 'Midasova přízeň', art: 'bank', description: '+5 zlatých. 4. den: získáte Pokladnici (předmět na ní každý den zdražuje).', startGold: 5, dayEffects: [{ day: 4, effects: [{ kind: 'ADD_SLOT_TYPE', slotType: 'TREASURY' }] }] },
+  { id: 'gambit', name: 'Hazard', art: 'clover', description: '2. den: náhodný zlatý předmět. Ale začnete s −20 % max. životů a bez startovního zlata.', maxHpPct: -0.2, startGold: -15, dayEffects: [{ day: 2, effects: [{ kind: 'FREE_ITEM', rarity: 'GOLD', star: 1 }] }] },
+  { id: 'rare_find', name: 'Vzácný nález', art: 'chest', description: '3. den: náhodný stříbrný předmět, který vždy vystřelí dvakrát (+1 opakování).', dayEffects: [{ day: 3, effects: [{ kind: 'FREE_ITEM', rarity: 'SILVER', star: 1, mods: { multi: 1 } }] }] },
+  { id: 'refreshments', name: 'Občerstvení', art: 'vial_red', description: '+10 zlatých. 5. a 8. den: náhodná lahvička vylepšení.', startGold: 10, dayEffects: [{ day: 5, effects: [{ kind: 'POTION', potionId: 'RANDOM', count: 1 }] }, { day: 8, effects: [{ kind: 'POTION', potionId: 'RANDOM', count: 1 }] }] },
+  { id: 'one_trick', name: 'Specialista', art: 'scroll', description: '6. a 9. den: náhodný předmět vašeho nejčastějšího typu jednotek.', dayEffects: [{ day: 6, effects: [{ kind: 'FREE_ITEM', rarity: 'ANY', star: 1, tag: 'MAIN' }] }, { day: 9, effects: [{ kind: 'FREE_ITEM', rarity: 'ANY', star: 1, tag: 'MAIN' }] }] },
   { id: 'drill', name: 'Pruský dril', art: 'whistle', description: 'Všechny předměty o 6 % rychlejší.', cdPct: 0.06 },
 ];
 /** Požehnání – vybírají se od návštěvníka Královský dvůr (1 ze 2) */
@@ -42,7 +54,7 @@ export const ENCOUNTERS: ChoiceDef[] = [
   { id: 'e_life', name: 'Svatý poutník', art: 'heart', description: 'Morálka stoupá: +2 srdce.', effects: [{ kind: 'LIFE', amount: 2 }] },
   { id: 'e_silver', name: 'Zbrojní sklad', art: 'scroll', description: 'Náhodný stříbrný předmět do batohu.', effects: [{ kind: 'FREE_ITEM', rarity: 'SILVER', star: 1 }] },
   { id: 'e_gold_item', name: 'Královský dar', art: 'crown', description: 'Náhodný zlatý předmět do batohu.', minLevel: 3, effects: [{ kind: 'FREE_ITEM', rarity: 'GOLD', star: 1 }] },
-  { id: 'e_upgrade', name: 'Mistr zbrojíř', art: 'hammer', description: 'Náhodný předmět v pevnosti získá hvězdu.', minLevel: 2, effects: [{ kind: 'UPGRADE_RANDOM' }] },
+  { id: 'e_upgrade', name: 'Mistr zbrojíř', art: 'hammer', description: 'Náhodný předmět ★ v pevnosti se povýší na ★★.', minLevel: 2, effects: [{ kind: 'UPGRADE_RANDOM' }] },
   { id: 'e_powder', name: 'Stavba prachárny', art: 'keg', description: 'Náhodná obyčejná pozice se změní na Prachárnu (+6 poškození).', effects: [{ kind: 'ADD_SLOT_TYPE', slotType: 'POWDER' }] },
   { id: 'e_bastion', name: 'Stavba bašty', art: 'star_fort', description: 'Náhodná obyčejná pozice se změní na Baštu (+20 štítu).', effects: [{ kind: 'ADD_SLOT_TYPE', slotType: 'BASTION' }] },
   { id: 'e_arsenal', name: 'Zbrojnice', art: 'rammer', description: 'Náhodná obyčejná pozice se změní na Zbrojnici (−15 % časovače).', effects: [{ kind: 'ADD_SLOT_TYPE', slotType: 'ARSENAL' }] },
@@ -65,6 +77,10 @@ export const ENCOUNTERS: ChoiceDef[] = [
   { id: 'e_cursed', name: 'Prokletý dar', art: 'cursed_crown', description: 'Náhodný prokletý předmět: velmi silný, ale s kletbou a nelze ho prodat.', minLevel: 5, weight: 0.7, effects: [{ kind: 'SPECIAL_ITEM', special: 'CURSED' }] },
   { id: 'e_sharp_claws', name: 'Ostré drápy', art: 'crit', description: 'Náhodný útočící předmět v pevnosti trvale +40 % kritického zásahu.', minLevel: 5, weight: 0.7, effects: [{ kind: 'BUFF', need: 'DMG', mods: { crit: 40 }, one: true }] },
   { id: 'e_forged', name: 'Mistrovské dílo', art: 'forged_cuts', description: 'Náhodný kovaný předmět – mistrovská zbraň, která se v obchodě neprodává.', minLevel: 4, weight: 0.8, effects: [{ kind: 'SPECIAL_ITEM', special: 'FORGED' }] },
+  { id: 'e_hoard', name: 'Dračí poklad', art: 'chest', description: 'Zítra najdete poklad: +30 zlatých a náhodný zlatý předmět.', minLevel: 5, weight: 0.8, effects: [{ kind: 'DELAYED', days: 1, label: 'Dračí poklad', effects: [{ kind: 'GOLD', amount: 30 }, { kind: 'FREE_ITEM', rarity: 'GOLD', star: 1 }] }] },
+  { id: 'e_star_wish', name: 'Přání ke hvězdám', art: 'crown_brew', description: 'Za 2 dny: Korunní elixír – povýší předmět ★★ na ★★★.', minLevel: 6, weight: 0.8, effects: [{ kind: 'DELAYED', days: 2, label: 'Přání ke hvězdám', effects: [{ kind: 'POTION', potionId: 'crown_brew', count: 1 }] }] },
+  { id: 'e_shady_no', name: 'Díky, nechci', art: 'coin', description: 'Odmítnete – a při odchodu mu vyberete kapsu: +5 zlatých.', fixed: true, effects: [{ kind: 'GOLD', amount: 5 }] },
+  { id: 'e_shady_deal', name: 'Poslouchej, hochu…', art: 'coins_sword', description: 'Teď −1 srdce. 23. den: +2 srdce a +60 zlatých.', fixed: true, effects: [{ kind: 'LIFE', amount: -1 }, { kind: 'DELAYED', days: 5, label: 'Úplata od podezřelého kupce', effects: [{ kind: 'LIFE', amount: 2 }, { kind: 'GOLD', amount: 60 }] }] },
   { id: 'e_hp', name: 'Zpevnění zdí', art: 'wall', description: '+80 max. životů pevnosti natrvalo.', effects: [{ kind: 'MAXHP', amount: 80 }] },
   { id: 'e_stash', name: 'Nový povoz', art: 'wagon', description: '6 zlatých a 10 dřeva.', effects: [{ kind: 'GOLD', amount: 6 }, { kind: 'RES', res: 'WOOD', amount: 10 }] },
   { id: 'e_natives', name: 'Spojenectví s kmenem', art: 'feather', description: 'Stříbrný předmět domorodých spojenců ★★ do batohu.', minLevel: 4, effects: [{ kind: 'FREE_ITEM', rarity: 'SILVER', star: 2, tag: 'MYSTIC' }] },
@@ -163,6 +179,9 @@ export const VISITORS: VisitorDef[] = [
   { id: 'v_bishop', name: 'Biskup', art: 'crown', text: 'Přichází vždy 11. den s velkým požehnáním.', options: ['e_bishop_dmg', 'e_bishop_luck'], fixedDay: 11 },
   { id: 'v_count', name: 'Temný hrabě', art: 'cursed_crown', text: 'Nabízí moc, která má svou cenu.', options: ['e_cursed', 'e_sharp_claws'] },
   { id: 'v_mastersmith', name: 'Mistr kovář', art: 'forged_cuts', text: 'Ukoval mistrovskou zbraň – nebo nabrousí vaše.', options: ['e_forged', 'e_armorer'] },
+  { id: 'v_hunter', name: 'Lovec pokladů', art: 'chest', text: 'Ví o dračím pokladu – vydá se tam zítra.', options: ['e_hoard', 'e_gold'] },
+  { id: 'v_stargazer', name: 'Hvězdopravkyně', art: 'crown_brew', text: 'Hvězdy splní přání – ale až za dva dny.', options: ['e_star_wish', 'e_mirror'] },
+  { id: 'v_shady', name: 'Podezřelý kupec', art: 'coins_sword', text: 'Přichází 18. den s nabídkou, která se nedá odmítnout… nebo ano?', options: ['e_shady_no', 'e_shady_deal'], fixedDay: 18 },
   { id: 'v_monarch', name: 'Panovník', art: 'crown_brew', text: 'Vzácný dar, nebo krvavá smlouva.', options: ['e_wish', 'e_pact'] },
 ];
 export const VISITOR_MAP: Record<string, VisitorDef> = Object.fromEntries(VISITORS.map((v) => [v.id, v]));
