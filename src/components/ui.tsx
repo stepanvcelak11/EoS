@@ -161,6 +161,12 @@ export function ItemTile({
           <Stars star={item.star} />
         </span>
       )}
+      {d.rarity === 'DIAMOND' && <div className="shine pointer-events-none absolute inset-[3px] rounded-md opacity-60" />}
+      {d.passives.some((p) => p.k === 'VETERAN') && (
+        <span className="absolute bottom-0 left-0.5 flex items-center rounded px-0.5 text-[9px] font-bold leading-3 text-lime-100" style={{ background: 'rgba(20,83,45,0.85)' }} title="Veterán – sílí s každou bitvou">
+          ▲{Math.min(12, item?.vet ?? 0)}
+        </span>
+      )}
       {d.cooldown && (
         <span className="absolute bottom-0 right-0.5 rounded px-0.5 text-[9px] font-bold leading-3 text-amber-50" style={{ background: 'rgba(28,25,23,0.75)' }}>
           {cooldownFrac === undefined ? `${d.cooldown}s` : ''}
@@ -303,6 +309,9 @@ export function describeLines(def: ItemDef, star: Star, eff?: EffItem | null): {
         break;
       case 'SHIELD_PER_GOLD':
         out.push({ icon: 'shield', text: `Na začátku boje: štít ${fmt(p.v * F)} za každé nevyužité zlato (max. 40)` });
+        break;
+      case 'VETERAN':
+        out.push({ icon: 'grow', text: `Veterán: po každé bitvě v pevnosti trvale +${fmt(p.v * P)} % ke všem hodnotám (max. 12 bitev)` });
         break;
       case 'DAY_GOLD':
         out.push({ icon: 'gold', text: `Na začátku dne: +${fmt(p.v * F)} zlata (i z batohu)` });

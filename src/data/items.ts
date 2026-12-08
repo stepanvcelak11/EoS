@@ -38,7 +38,7 @@ export const SLOT_INFO: Record<SlotType, { name: string; desc: string; color: st
 
 const I = (d: ItemDef) => d;
 
-export const ITEMS: ItemDef[] = [
+const RAW_ITEMS: ItemDef[] = [
   // ---------------- Pěchota ----------------
   I({ id: 'militia', name: 'Domobrana', rarity: 'BRONZE', tags: ['INFANTRY'], cooldown: 2, actions: [{ k: 'DMG', v: 6 }], passives: [], art: 'pitchfork', flavor: 'Sedláci s vidlemi a odhodláním.' }),
   I({ id: 'musketeer', name: 'Mušketýr', rarity: 'BRONZE', tags: ['INFANTRY'], cooldown: 3, actions: [{ k: 'DMG', v: 12 }], passives: [], art: 'musket', flavor: 'Nabít, zamířit, pal!' }),
@@ -123,7 +123,31 @@ export const ITEMS: ItemDef[] = [
   I({ id: 'powder_magazine', name: 'Prachový sklad', rarity: 'GOLD', tags: ['ARTILLERY'], actions: [], passives: [{ k: 'ADJ_DMG', v: 10 }], art: 'barrels', flavor: 'Zásoby na celé tažení.' }),
   I({ id: 'church_bell', name: 'Kostelní zvon', rarity: 'GOLD', tags: [], cooldown: 6, actions: [{ k: 'TRIGGER_ADJ', v: 1 }], passives: [], art: 'bell', flavor: 'Na poplach!' }),
   I({ id: 'home_city_banner', name: 'Korouhev metropole', rarity: 'DIAMOND', tags: [], actions: [], passives: [{ k: 'GLOBAL_DMG_PCT', v: 12 }, { k: 'MAXHP', v: 100 }], art: 'crown', flavor: 'Celá říše stojí za vámi.' }),
+  // ---------------- Veteráni (sílí s každou bitvou) ----------------
+  I({ id: 'recruit', name: 'Rekrut', rarity: 'BRONZE', tags: ['INFANTRY'], cooldown: 3, actions: [{ k: 'DMG', v: 5 }], passives: [{ k: 'VETERAN', v: 12 }], art: 'tricorn', flavor: 'Dnes zelenáč, zítra legenda.' }),
+  I({ id: 'frontier_fort', name: 'Pohraniční srub', rarity: 'BRONZE', tags: ['FORT'], cooldown: 5, actions: [{ k: 'SHIELD', v: 12 }], passives: [{ k: 'VETERAN', v: 12 }], art: 'palisade', flavor: 'Každá zima přidá další kládu.' }),
+  I({ id: 'veteran_company', name: 'Veteránská rota', rarity: 'SILVER', tags: ['INFANTRY'], cooldown: 3.5, actions: [{ k: 'DMG', v: 11 }], passives: [{ k: 'VETERAN', v: 11 }], art: 'bearskin', flavor: 'Jizvy jsou jejich medaile.' }),
+  I({ id: 'sacred_grove', name: 'Posvátný háj', rarity: 'SILVER', tags: ['MYSTIC'], cooldown: 5, actions: [{ k: 'POISON', v: 3 }, { k: 'REGEN', v: 1 }], passives: [{ k: 'VETERAN', v: 12 }], art: 'herbs', flavor: 'Stromy pamatují každou bitvu.' }),
+  I({ id: 'old_guard', name: 'Stará garda', rarity: 'GOLD', tags: ['INFANTRY'], cooldown: 4, actions: [{ k: 'DMG', v: 26 }], passives: [{ k: 'VETERAN', v: 10 }, { k: 'CRIT', v: 10 }], art: 'swords', flavor: 'Garda umírá, ale nevzdává se.' }),
+  I({ id: 'privateer', name: 'Korzár', rarity: 'GOLD', tags: ['NAVAL', 'TRADE'], cooldown: 4.5, actions: [{ k: 'DMG', v: 22 }], passives: [{ k: 'VETERAN', v: 9 }, { k: 'DAY_GOLD', v: 1 }], art: 'anchor', flavor: 'Kořist roste s každou plavbou.' }),
+  I({ id: 'legend_general', name: 'Legendární generál', rarity: 'DIAMOND', tags: ['INFANTRY', 'CAVALRY'], cooldown: 4, actions: [{ k: 'DMG', v: 42 }, { k: 'GROW', v: 2 }], passives: [{ k: 'VETERAN', v: 10 }, { k: 'ADJ_DMG', v: 6 }], art: 'crown', flavor: 'Jeho jméno vyhrává bitvy dřív, než začnou.' }),
 ];
+
+/** Vzácnější předměty jsou za svou cenu silnější */
+export const RARITY_POWER: Record<Rarity, number> = { BRONZE: 1, SILVER: 1.35, GOLD: 1.65, DIAMOND: 1.8 };
+const SCALE_ACT = new Set(['DMG', 'SHIELD', 'HEAL', 'BURN', 'POISON', 'REGEN', 'GROW', 'GROW_ADJ']);
+const SCALE_PAS = new Set(['ADJ_DMG', 'ADJ_TAG_DMG', 'ADJ_SHIELD', 'ABOVE_DMG', 'BELOW_SHIELD', 'TAG_COUNT_DMG', 'MAXHP', 'START_SHIELD', 'START_REGEN']);
+function scaleRarity(d: ItemDef): ItemDef {
+  const m = RARITY_POWER[d.rarity];
+  if (m === 1) return d;
+  const r = (v: number) => (v < 10 ? Math.round(v * m * 2) / 2 : Math.round(v * m));
+  return {
+    ...d,
+    actions: d.actions.map((a) => (SCALE_ACT.has(a.k) ? { ...a, v: r(a.v) } : a)),
+    passives: d.passives.map((p) => (SCALE_PAS.has(p.k) ? { ...p, v: r(p.v) } : p)),
+  };
+}
+export const ITEMS: ItemDef[] = RAW_ITEMS.map(scaleRarity);
 
 /** Rozdělení ceny předmětu do surovin podle typu (v „jednotkách“; 1 zlatý = 2 jednotky) */
 const COST_SPLIT: [Tag | 'NONE', Partial<Record<'FOOD' | 'WOOD' | 'STONE' | 'GOLD', number>>][] = [

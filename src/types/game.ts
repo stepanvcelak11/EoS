@@ -51,7 +51,8 @@ export type PassiveKind =
   | 'SHIELD_PER_GOLD' // na začátku boje štít = v × nevyužité zlato
   | 'DAY_GOLD' // na začátku dne +zlato (funguje i z batohu)
   | 'DAY_XP' // na začátku dne +zkušenosti (funguje i z batohu)
-  | 'GLOBAL_DMG_PCT'; // všechny předměty v pevnosti +v % poškození
+  | 'GLOBAL_DMG_PCT' // všechny předměty v pevnosti +v % poškození
+  | 'VETERAN'; // po každé bitvě v pevnosti trvale +v % ke všem hodnotám
 
 export interface ItemPassive {
   k: PassiveKind;
@@ -78,6 +79,7 @@ export interface OwnedItem {
   itemId: string;
   star: Star;
   sellBonus: number; // navýšení prodejní ceny (Pokladnice)
+  vet?: number; // počet odbojovaných bitev (Veterán)
 }
 
 export interface FortSlot {

@@ -220,7 +220,10 @@ export function simulateAI(seed: number, arche: AIArchetype, nationId: string, t
   let state = createRun(nationId, seed);
   for (let d = 1; d <= targetDay; d++) {
     state = shopTurn(state, arche, rng);
-    if (d < targetDay) state = beginDay(state);
+    if (d < targetDay) {
+      state = { ...state, slots: state.slots.map((sl) => (sl.item && ITEM_MAP[sl.item.itemId].passives.some((p) => p.k === 'VETERAN') ? { ...sl, item: { ...sl.item, vet: (sl.item.vet ?? 0) + 1 } } : sl)) };
+      state = beginDay(state);
+    }
   }
   return state;
 }

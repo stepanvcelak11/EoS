@@ -15,7 +15,7 @@ export function slotsForLevel(level: number, nationId: string): number {
 }
 
 export function baseHpForLevel(level: number): number {
-  return Math.round(150 + 50 * level + 12 * level * level);
+  return Math.round(160 + 60 * level + 16 * level * level);
 }
 
 /** Sousední pozice: vlevo, vpravo, nad, pod (index = patro*4 + sloupec, patro 0 = přízemí) */
@@ -74,6 +74,9 @@ function actionVal(def: ItemDef, k: string): number {
   return def.actions.filter((a) => a.k === k).reduce((s, a) => s + a.v, 0);
 }
 
+/** Maximální počet započtených bitev u Veteránů */
+export const VET_CAP = 12;
+
 export function computeItem(ctx: FortContext, idx: number): EffItem | null {
   const slot = ctx.slots[idx];
   if (!slot?.item || idx >= ctx.unlocked) return null;
@@ -83,10 +86,13 @@ export function computeItem(ctx: FortContext, idx: number): EffItem | null {
   const star = item.star;
   const nation = NATION_MAP[ctx.nationId];
   const perks = ctx.perks.map((p) => PERK_MAP[p]).filter(Boolean);
-  const F = starMult(star, 'flat');
+  const vetPass = def.passives.find((p) => p.k === 'VETERAN');
+  const vetPct = vetPass ? (Math.min(VET_CAP, item.vet ?? 0) * vetPass.v * starMult(star, 'pct')) / 100 : 0;
+  const F = starMult(star, 'flat') * (1 + vetPct);
   const P = starMult(star, 'pct');
   const D = starMult(star, 'dur');
   const bonuses: string[] = [];
+  if (vetPct > 0) bonuses.push(`Veterán (${item.vet} bitev) +${Math.round(vetPct * 100)} %`);
   const adjMult = nation?.adjacencyMult ?? 1;
 
   let dmg = actionVal(def, 'DMG') * F;

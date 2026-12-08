@@ -383,7 +383,7 @@ function resolveFusions(state: RunState): Star | undefined {
       const trio = [...locs.filter((l) => l.area === 'fort'), ...locs.filter((l) => l.area === 'stash')].slice(0, 3);
       const items = trio.map((l) => getAt(state, l)!);
       const star = (items[0].star + 1) as Star;
-      const merged: OwnedItem = { uid: uid('it'), itemId: items[0].itemId, star, sellBonus: items.reduce((s, i) => s + i.sellBonus, 0) };
+      const merged: OwnedItem = { uid: uid('it'), itemId: items[0].itemId, star, sellBonus: items.reduce((s, i) => s + i.sellBonus, 0), vet: Math.max(0, ...items.map((i) => i.vet ?? 0)) || undefined };
       trio.forEach((l) => setAt(state, l, null));
       setAt(state, trio[0], merged);
       best = !best || star > best ? star : best;
@@ -814,6 +814,12 @@ export function applyBattleResult(state: RunState, res: BattleOutcome): { state:
   next.totalDamage += res.damageDealt;
   next.bestBattleDamage = Math.max(next.bestBattleDamage, res.damageDealt);
   let livesLost = 0;
+  // Veteráni v pevnosti získají zkušenost z bitvy
+  const unl = unlockedSlots(next);
+  next.slots = next.slots.map((sl, i) => {
+    if (!sl.item || i >= unl || !ITEM_MAP[sl.item.itemId].passives.some((p) => p.k === 'VETERAN')) return sl;
+    return { ...sl, item: { ...sl.item, vet: (sl.item.vet ?? 0) + 1 } };
+  });
   if (res.won) next.wins += 1;
   else {
     livesLost = res.draw ? 1 : lifeLoss(state);

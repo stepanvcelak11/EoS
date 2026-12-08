@@ -35,7 +35,7 @@ export function HelpContent() {
         Ekonomika stojí na <b>osadnících</b>. Před každým bojem určíte, kolik jich těží <b>jídlo, dřevo, kámen a zlato</b> – suroviny přibudou po boji. Další osadníky najmete za jídlo. Hospodářské stavby (statek, mlýn, dřevorubecký tábor, kamenolom, důl, domy, radnice) zvyšují těžbu nebo přidávají osadníky, a fungují i z batohu.
       </Row>
       <Row icon="gold" title="Tržiště a ceny">
-        Na trhu je 7 nabídek. Vojáci se platí hlavně jídlem, stavby a opevnění dřevem a kamenem, děla, lodě a jízda i zlatem. Chybějící suroviny se doplatí zlatem (1 zl. za 2 suroviny) – za zlato jde koupit vše, jen dráž. <b>Přehození</b> nabídky stojí 1 zl., zámkem si nabídku podržíte na další den. Metropole posílá denně 3 zl. + úroveň.
+        Na trhu je 7 nabídek. Vojáci se platí hlavně jídlem, stavby a opevnění dřevem a kamenem, děla, lodě a jízda i zlatem. Chybějící suroviny se doplatí zlatem (1 zl. za 2 suroviny) – za zlato jde koupit vše, jen dráž. Tlačítkem <b>Trh</b> v osadě můžete 10 surovin prodat za 3 zl. nebo koupit za 5 zl. <b>Přehození</b> nabídky stojí 1 zl., zámkem si nabídku podržíte na další den. Metropole posílá denně 3 zl. + úroveň.
       </Row>
       <Row icon="xp" title="Úroveň a věky">
         Za 4 zlaté koupíte 4 zkušenosti (každý den navíc +2), nebo tlačítkem <b>Úr.</b> rovnou postoupíte. Každá úroveň dá víc životů pevnosti, +1 zl. denně, často nové místo v pevnosti, vzácnější zboží a <b>truhlu</b> do batohu (otevřete = výběr 1 ze 3 předmětů, nebo ji prodejte). Liché úrovně přinášejí i <b>zásilku z metropole</b>. Úrovně procházejí věky od Věku objevů po Císařský věk.
@@ -54,6 +54,9 @@ export function HelpContent() {
               </li>
             ))}
         </ul>
+      </Row>
+      <Row icon="crown" title="Vzácnost a veteráni">
+        Předměty jsou <b>bronzové, stříbrné, zlaté a diamantové</b>. Vzácnější stojí víc, ale jsou za svou cenu výrazně silnější a na trhu se objevují až s vyšší úrovní. <b>Veteráni</b> (značka ▲) po každé bitvě v pevnosti trvale zesílí – čím dřív je postavíte, tím víc vyrostou (max. 12 bitev).
       </Row>
       <Row icon="grow" title="Slučování">
         Tři stejné předměty se stejnou hvězdou se automaticky sloučí ve vyšší hvězdu (max ★★★). Každá hvězda zhruba zdvojnásobí sílu.
