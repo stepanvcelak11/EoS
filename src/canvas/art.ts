@@ -1599,6 +1599,12 @@ const ARTS_EXTRA: Record<string, (c: Ctx) => void> = {
     circle(c, 44, 46, 8, '#b0352c');
     star5(c, 44, 46, 4.5, '#f2b632');
   },
+  mirror_drops: (c) => {
+    vial(c, '#c9d6e3');
+    circle(c, 27, 44, 4.5, '#7fb3e0', false);
+    circle(c, 37, 44, 4.5, '#7fb3e0', false);
+    circle(c, 32, 22, 2, '#ffffff', false);
+  },
   home_brew: (c) => {
     vial(c, '#b5651d', false);
     rect(c, 22, 30, 20, 9, '#efe2bf');

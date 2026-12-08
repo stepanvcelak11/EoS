@@ -11,6 +11,8 @@ import {
   ageName,
   buyOffer,
   buyWithVoucher,
+  mirrorIdx,
+  mirrorOffer,
   voucherIdx,
   buyXp,
   computeIncome,
@@ -431,6 +433,11 @@ export default function ShopScreen({ run, onOpenSettings, onRunChange, onStartBa
               >
                 Koupit <CostView cost={offerCost(selOffer)} /> {wouldFuse(run, selOffer.itemId) ? '(sloučí se!)' : ''}
               </button>
+              {mirrorIdx(run) >= 0 && !selOffer.sold && !ITEM_MAP[selOffer.itemId].potion && (
+                <button className="btn-stone" onClick={() => apply(mirrorOffer(runRef.current, selOffer.uid))}>
+                  <Art k="mirror_drops" size={16} /> Zkopírovat
+                </button>
+              )}
               {voucherIdx(run) >= 0 && !selOffer.sold && ITEM_MAP[selOffer.itemId].potion?.kind !== 'VOUCHER' && (
                 <button
                   className="btn-stone"

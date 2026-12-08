@@ -176,7 +176,7 @@ function arrange(state: RunState, arche: AIArchetype): RunState {
 /** AI použije lektvary z batohu – každý na předmět, kterému nejvíc pomůže */
 function usePotions(state: RunState): RunState {
   for (let guard = 0; guard < 30; guard++) {
-    const pi = state.stash.findIndex((x) => x && ITEM_MAP[x.itemId].potion && ITEM_MAP[x.itemId].potion!.kind !== 'VOUCHER');
+    const pi = state.stash.findIndex((x) => x && ITEM_MAP[x.itemId].potion && !['VOUCHER', 'MIRROR'].includes(ITEM_MAP[x.itemId].potion!.kind));
     if (pi < 0) break;
     const from = { area: 'stash' as const, idx: pi };
     const pd = ITEM_MAP[state.stash[pi]!.itemId];

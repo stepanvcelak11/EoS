@@ -76,6 +76,8 @@ export const ENCOUNTERS: ChoiceDef[] = [
   { id: 'e_tribute', name: 'Poklona koruně', art: 'chest', description: 'Zlatá truhla do batohu (prodáte, nebo otevřete).', minLevel: 4, effects: [{ kind: 'FREE_ITEM', rarity: 'GOLD', star: 1 }, { kind: 'GOLD', amount: 4 }] },
   { id: 'e_brew', name: 'Domácí pálenka', art: 'home_brew', description: '2 Domácí pálenky do batohu – každá dá předmětu 2 náhodná trvalá vylepšení.', minLevel: 2, effects: [{ kind: 'POTION', potionId: 'home_brew', count: 2 }] },
   { id: 'e_rebuild', name: 'Velká přestavba', art: 'star_fort', description: '3 náhodné obyčejné pozice se změní na speciální (Prachárna, Bašta, Zbrojnice, Kaple, Zvonice, Výheň).', minLevel: 5, weight: 0.8, effects: [{ kind: 'RANDOM_SLOTS', n: 3 }] },
+  { id: 'e_mirror', name: 'Zrcadlové kapky', art: 'mirror_drops', description: '2× Zrcadlové kapky: vybraný předmět na trhu se objeví ještě dvakrát.', minLevel: 2, effects: [{ kind: 'POTION', potionId: 'mirror_drops', count: 2 }] },
+  { id: 'e_luckdrink', name: 'Lektvar štěstí', art: 'vial_clover', description: '2× Lektvar štěstí (každý = 2 zaručeně šťastná přehození) a +3 % štěstí.', effects: [{ kind: 'POTION', potionId: 'lucky_draught', count: 2 }, { kind: 'LUCK', amount: 3 }] },
   { id: 'e_trade', name: 'Obchodní cesta', art: 'trading_post', description: '+6 zlatých a +4 zkušenosti.', effects: [{ kind: 'GOLD', amount: 6 }, { kind: 'XP', amount: 4 }] },
   // ---------------- Riskantní obchody (něco za něco) ----------------
   { id: 'e_dice', name: 'Kostky v krčmě', art: 'coin', description: 'Výhra 16 zlatých, ale kocovina stojí 1 srdce.', minLevel: 2, effects: [{ kind: 'GOLD', amount: 16 }, { kind: 'LIFE', amount: -1 }] },
@@ -133,6 +135,7 @@ export const VISITORS: VisitorDef[] = [
   { id: 'v_seer', name: 'Kočovná věštkyně', art: 'crystal', text: 'Štěstí přeje odvážným.', options: ['e_fortune', 'e_dice'] },
   { id: 'v_innkeeper', name: 'Hostinský', art: 'food', text: 'Hostina pro vojáky, nebo nocleh pro uprchlíky.', options: ['e_feast', 'e_refugees'] },
   { id: 'v_traveller', name: 'Cestovatel', art: 'vial_cloud', text: 'Zná cesty i kupce z dalekých krajů.', options: ['e_traveller', 'e_roads'] },
+  { id: 'v_jeweler', name: 'Klenotník', art: 'mirror_drops', text: 'Zrcadlí zboží, nebo vám dá lahvičku štěstí.', options: ['e_mirror', 'e_luckdrink'] },
   { id: 'v_apothecary', name: 'Lékárnice', art: 'vial_green', text: 'Lahvičky hned, nebo kupecká směnka?', options: ['e_apothecary', 'e_voucher'] },
   { id: 'v_merchant', name: 'Kupec', art: 'trading_post', text: 'Obchod teď, nebo stálý příjem?', options: ['e_trade', 'e_tithe'] },
   { id: 'v_cardreader', name: 'Pouťová kartářka', art: 'clover', text: 'Štěstí, nebo přesný čas?', options: ['e_cardreader', 'e_drillmaster'] },

@@ -117,7 +117,7 @@ export interface ItemMods {
   nation?: string;
 }
 
-export type PotionKind = 'DMG' | 'CRIT' | 'SHIELD' | 'HEAL' | 'CD' | 'SEAL' | 'LUCKY' | 'REROLLS' | 'STAR' | 'VOUCHER' | 'BREW';
+export type PotionKind = 'DMG' | 'CRIT' | 'SHIELD' | 'HEAL' | 'CD' | 'SEAL' | 'LUCKY' | 'REROLLS' | 'STAR' | 'VOUCHER' | 'BREW' | 'MIRROR';
 export interface PotionDef {
   kind: PotionKind;
   v: number;

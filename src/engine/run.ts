@@ -404,7 +404,7 @@ export function rollShop(state: RunState, rng: Rng): ShopOffer[] {
 function addPotion(state: RunState, out: ShopOffer[], rng: Rng): ShopOffer[] {
   if (state.day < 2 || out.some((o) => ITEM_MAP[o.itemId].potion) || rng.next() > 0.35) return out;
   const pool = POTIONS.filter((p) => p.potion!.kind !== 'STAR' || state.level >= 6);
-  const p = rng.weighted(pool, (d) => (d.potion!.kind === 'STAR' ? 0.4 : d.potion!.kind === 'VOUCHER' ? 0.5 : d.potion!.kind === 'SEAL' ? 1.2 : 1));
+  const p = rng.weighted(pool, (d) => (d.potion!.kind === 'STAR' ? 0.4 : d.potion!.kind === 'VOUCHER' || d.potion!.kind === 'MIRROR' ? 0.5 : d.potion!.kind === 'SEAL' ? 1.2 : 1));
   const idx = out.map((o, i) => (o.frozen ? -1 : i)).filter((i) => i >= 0).pop();
   if (idx === undefined) return out;
   const next = [...out];
@@ -709,7 +709,7 @@ export function moveItem(state: RunState, from: Loc, to: Loc): ActionResult {
 /** Lektvary, které se nepoužívají na předmět */
 export function potionNeedsTarget(def: ItemDef): boolean {
   const k = def.potion?.kind;
-  return k !== 'LUCKY' && k !== 'REROLLS' && k !== 'VOUCHER';
+  return k !== 'LUCKY' && k !== 'REROLLS' && k !== 'VOUCHER' && k !== 'MIRROR';
 }
 
 /** Ověří, zda lze lektvar použít na daný předmět (vrací důvod, proč ne) */
@@ -748,6 +748,7 @@ export function usePotion(state: RunState, from: Loc, to?: Loc): ActionResult {
   const k = pd.potion.kind;
   const v = pd.potion.v;
   if (k === 'VOUCHER') return fail(state, 'Směnku vyměníte na trhu: vyberte nabídku a stiskněte „Za směnku“.');
+  if (k === 'MIRROR') return fail(state, 'Kapky použijete na trhu: vyberte nabídku a stiskněte „Zkopírovat“.');
   if (!potionNeedsTarget(pd)) {
     setAt(next, from, null);
     if (k === 'LUCKY') next.luckyRerolls = (next.luckyRerolls ?? 0) + v;
@@ -794,6 +795,28 @@ export function usePotion(state: RunState, from: Loc, to?: Loc): ActionResult {
 /** Kupecká směnka v batohu (index), nebo -1 */
 export function voucherIdx(state: RunState): number {
   return state.stash.findIndex((i) => i && ITEM_MAP[i.itemId].potion?.kind === 'VOUCHER');
+}
+
+export function mirrorIdx(state: RunState): number {
+  return state.stash.findIndex((i) => i && ITEM_MAP[i.itemId].potion?.kind === 'MIRROR');
+}
+
+/** Zrcadlové kapky: další nabídky na trhu se změní na kopie vybrané */
+export function mirrorOffer(state: RunState, offerUid: string): ActionResult {
+  const mi = mirrorIdx(state);
+  const offer = state.shop.find((o) => o.uid === offerUid);
+  if (mi < 0) return fail(state, 'Nemáte Zrcadlové kapky.');
+  if (!offer || offer.sold || ITEM_MAP[offer.itemId].potion) return fail(state, 'Vyberte předmět na trhu.');
+  const n = ITEM_MAP[state.stash[mi]!.itemId].potion!.v;
+  const others = state.shop.filter((o) => o.uid !== offerUid && !o.frozen && o.itemId !== offer.itemId);
+  // přednostně nahradit prodané nabídky, pak ty nejvíc vpravo
+  const order = [...others.filter((o) => o.sold), ...others.filter((o) => !o.sold).reverse()];
+  const repl = new Set(order.slice(0, n).map((o) => o.uid));
+  if (!repl.size) return fail(state, 'Na trhu není co nahradit (odemkněte zamčené nabídky).');
+  const next = cloneState(state);
+  next.stash[mi] = null;
+  next.shop = next.shop.map((o) => (repl.has(o.uid) ? { uid: uid('o'), itemId: offer.itemId, price: offer.price, frozen: false, sold: false } : o));
+  return { state: next, ok: true, sound: 'levelup', message: `Na trhu je teď ${repl.size + 1}× ${ITEM_MAP[offer.itemId].name}.` };
 }
 
 /** Koupí nabídku výměnou za kupeckou směnku */

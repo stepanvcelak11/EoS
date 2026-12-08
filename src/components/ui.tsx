@@ -242,6 +242,7 @@ export function describeLines(def: ItemDef, star: Star, eff?: EffItem | null): {
       REROLLS: ['vial_cloud', `Použijte: +${v} přehození obchodu zdarma`],
       STAR: ['crown', 'Použijte na předmět ★★: povýší ho rovnou na ★★★'],
       BREW: ['vial_red', `Použijte na předmět s časovačem: ${v} náhodná trvalá vylepšení (poškození, krit., štít, léčení nebo rychlost – podle toho, co předmět umí)`],
+      MIRROR: ['grow', `Na trhu vyberte předmět a stiskněte „Zkopírovat“: ${v} další nabídky se změní na jeho kopie (snazší slučování)`],
       VOUCHER: ['coin', 'Vyměňte za libovolné zboží na trhu: vyberte nabídku a stiskněte „Za směnku“'],
     };
     const [icon, text] = T[def.potion.kind];

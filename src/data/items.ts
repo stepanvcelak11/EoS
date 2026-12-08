@@ -371,6 +371,7 @@ export const POTIONS: ItemDef[] = [
   PT('cloud_vial', 'Lahvička mraku', 'vial_cloud', 'REROLLS', 3, 2, 'BRONZE', 'Trhovci zapomenou, co nabízeli.'),
   PT('voucher', 'Kupecká směnka', 'voucher', 'VOUCHER', 1, 8, 'SILVER', 'Podpis kupce platí víc než zlato.'),
   PT('home_brew', 'Domácí pálenka', 'home_brew', 'BREW', 2, 4, 'SILVER', 'Nikdo neví, co v ní je. Ani ten, kdo ji pálil.'),
+  PT('mirror_drops', 'Zrcadlové kapky', 'mirror_drops', 'MIRROR', 2, 5, 'SILVER', 'Kápněte na zboží a trh uvidí dvojmo.'),
   PT('crown_brew', 'Korunní elixír', 'crown_brew', 'STAR', 1, 10, 'DIAMOND', 'Dar od krále pro nejlepší pluk.'),
 ];
 
