@@ -35,6 +35,11 @@ export const SLOT_INFO: Record<SlotType, { name: string; desc: string; color: st
   TREASURY: { name: 'Pokladnice', desc: 'Předmět zde: každý den +1 k prodejní ceně.', color: '#ca8a04' },
   BELFRY: { name: 'Zvonice', desc: 'Předmět zde: +25 % šance na opakování.', color: '#7c3aed' },
   FURNACE: { name: 'Výheň', desc: 'Předmět zde: každý výstřel přidá nepříteli 2 Hoření.', color: '#dc2626' },
+  APOTHECARY: { name: 'Travičská dílna', desc: 'Předmět zde: každý výstřel přidá nepříteli 1 Jed (×hvězdy).', color: '#16a34a' },
+  WATCH: { name: 'Hláska', desc: 'Předmět zde: +15 % kritického zásahu (útočí-li).', color: '#0ea5e9' },
+  ROD: { name: 'Hromosvod', desc: 'Předmět zde: každý výstřel přidá nepříteli 1 Šok (×hvězdy).', color: '#eab308' },
+  INFIRMARY: { name: 'Ošetřovna', desc: 'Předmět zde: +6 léčení (×hvězdy) – jen u léčících předmětů; jinak +2 Regenerace na začátku boje.', color: '#f472b6' },
+  BARRACKS: { name: 'Kasárna', desc: 'Předmět zde: +40 max. životů pevnosti (×hvězdy).', color: '#b45309' },
 };
 
 const I = (d: ItemDef) => d;
@@ -378,7 +383,7 @@ export const POTIONS: ItemDef[] = [
   PT('shock_vial', 'Lahvička blesku', 'vial_shock', 'SHOCK', 3, 4, 'BRONZE', 'Leydenská láhev plná bouřky.'),
   PT('fire_bottle', 'Láhev ohně', 'vial_fire', 'BURN', 3, 4, 'BRONZE', 'Řecký oheň v hliněné láhvi.'),
   PT('venom_flask', 'Baňka jedu', 'vial_venom', 'POISON', 3, 4, 'BRONZE', 'Šíp namočený do této baňky nikdy neminul.'),
-  PT('phantom_brew', 'Přízračný nápoj', 'vial_phantom', 'MULTI', 1, 10, 'GOLD', 'Kdo ho vypije, je na dvou místech zároveň.'),
+  PT('phantom_brew', 'Přízračný nápoj', 'vial_phantom', 'MULTI', 1, 14, 'GOLD', 'Kdo ho vypije, je na dvou místech zároveň.'),
   PT('time_tonic', 'Časové tonikum', 'vial_time', 'CDSEC', 0.5, 6, 'SILVER', 'Hodinář by záviděl.'),
   PT('vampire_essence', 'Upíří esence', 'vial_vampire', 'LIFESTEAL', 1, 8, 'GOLD', 'Esence: předmět léčí polovinu poškození, které způsobí.'),
   PT('mirror_elixir', 'Zrcadlový elixír', 'vial_mirror', 'COPY', 1, 9, 'GOLD', 'Dvojník do batohu, jen bez hvězd.'),

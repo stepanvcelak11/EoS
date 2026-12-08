@@ -3,7 +3,7 @@
 export type Rarity = 'BRONZE' | 'SILVER' | 'GOLD' | 'DIAMOND';
 export type Tag = 'INFANTRY' | 'CAVALRY' | 'ARTILLERY' | 'FORT' | 'TRADE' | 'NAVAL' | 'MYSTIC';
 export type Star = 1 | 2 | 3;
-export type SlotType = 'NORMAL' | 'POWDER' | 'BASTION' | 'ARSENAL' | 'CHAPEL' | 'TREASURY' | 'BELFRY' | 'FURNACE';
+export type SlotType = 'NORMAL' | 'POWDER' | 'BASTION' | 'ARSENAL' | 'CHAPEL' | 'TREASURY' | 'BELFRY' | 'FURNACE' | 'APOTHECARY' | 'WATCH' | 'ROD' | 'INFIRMARY' | 'BARRACKS';
 
 /** Akce provedená při výstřelu předmětu. Hodnoty pro 1★/2★/3★ se dopočítají z `v`. */
 export type ActionKind =
@@ -309,6 +309,8 @@ export interface ChoiceDef {
   effects: EncounterEffect[];
   minLevel?: number;
   weight?: number;
+  /** jen pro pevné návštěvy (nepadá náhodně) */
+  fixed?: boolean;
 }
 
 export interface SideSetup {

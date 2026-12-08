@@ -362,7 +362,7 @@ function maybeLucky(state: RunState, rng: Rng, chancePct: number): { shop: ShopO
       if (!single) break;
       out.push(offerOf(single));
     } else if (kind === 'POTIONS') {
-      const pool = POTIONS.filter((p) => (p.potion!.kind !== 'STAR' || state.level >= 6) && (p.potion!.kind !== 'LEVEL' || state.level >= 4));
+      const pool = POTIONS.filter((p) => (p.potion!.kind !== 'STAR' || state.level >= 6) && (p.potion!.kind !== 'LEVEL' || state.level >= 4) && (p.potion!.kind !== 'MULTI' || state.level >= 5));
       const p = rng.weighted(pool, (d) => (d.potion!.kind === 'STAR' ? 0.3 : 1));
       out.push({ uid: uid('o'), itemId: p.id, price: p.potion!.price, frozen: false, sold: false });
     } else if (kind === 'TAG') {
@@ -404,9 +404,9 @@ export function rollShop(state: RunState, rng: Rng): ShopOffer[] {
 /** Občas jedna nabídka obchodu je lektvar nebo esence (od 2. dne) */
 function addPotion(state: RunState, out: ShopOffer[], rng: Rng): ShopOffer[] {
   if (state.day < 2 || out.some((o) => ITEM_MAP[o.itemId].potion) || rng.next() > 0.35) return out;
-  const pool = POTIONS.filter((p) => (p.potion!.kind !== 'STAR' || state.level >= 6) && (p.potion!.kind !== 'LEVEL' || state.level >= 4));
+  const pool = POTIONS.filter((p) => (p.potion!.kind !== 'STAR' || state.level >= 6) && (p.potion!.kind !== 'LEVEL' || state.level >= 4) && (p.potion!.kind !== 'MULTI' || state.level >= 5));
   const RW: Record<string, number> = { BRONZE: 1, SILVER: 0.7, GOLD: 0.4, DIAMOND: 0.2 };
-  const p = rng.weighted(pool, (d) => (d.potion!.kind === 'STAR' ? 0.4 : d.potion!.kind === 'SEAL' ? 1.2 : RW[d.rarity] ?? 1));
+  const p = rng.weighted(pool, (d) => (d.potion!.kind === 'STAR' ? 0.4 : d.potion!.kind === 'SEAL' ? 1.2 : d.potion!.kind === 'MULTI' ? 0.12 : RW[d.rarity] ?? 1));
   const idx = out.map((o, i) => (o.frozen ? -1 : i)).filter((i) => i >= 0).pop();
   if (idx === undefined) return out;
   const next = [...out];
@@ -428,13 +428,16 @@ export interface RunOptions {
   dailyMod?: string;
 }
 
+/** Speciální pozice (jako typy pozic v Oaken Tower) */
+export const SPECIAL_SLOTS: SlotType[] = ['POWDER', 'BASTION', 'ARSENAL', 'CHAPEL', 'BELFRY', 'FURNACE', 'APOTHECARY', 'WATCH', 'ROD', 'INFIRMARY', 'BARRACKS'];
+
 export function createRun(nationId: string, seed?: number, pool?: string[], opts: RunOptions = {}): RunState {
   const s = seed ?? Math.floor(Math.random() * 2 ** 31);
   const rng = new Rng(s);
   const nation = NATION_MAP[nationId];
   const slots = emptySlots();
   // dvě náhodné speciální pozice v pevnosti
-  const special: SlotType[] = ['POWDER', 'BASTION', 'ARSENAL', 'CHAPEL', 'BELFRY', 'FURNACE'];
+  const special = SPECIAL_SLOTS;
   const posA = rng.int(1, 3);
   slots[posA].type = rng.pick(special);
   const posB = rng.int(5, 7);
@@ -738,8 +741,7 @@ export function potionBlock(state: RunState, potion: ItemDef, target: OwnedItem)
     case 'CDSEC':
       return td.cooldown ? null : 'Tento lektvar posílí jen předmět s časovačem.';
     case 'MULTI':
-      if (!td.cooldown) return 'Tento lektvar posílí jen předmět s časovačem.';
-      return (target.mods?.multi ?? 0) >= MAX_MULTI_MODS ? `Předmět už unese nejvýše ${MAX_MULTI_MODS} opakování z nápojů.` : null;
+      return td.cooldown ? null : 'Tento lektvar posílí jen předmět s časovačem.';
     case 'LIFESTEAL':
       return has('DMG') ? (target.mods?.lifesteal ? 'Předmět už upíří léčení má.' : null) : 'Upíří esenci použijte na útočící předmět.';
     case 'MORPH':
@@ -1111,7 +1113,7 @@ function applyEffects(state: RunState, effects: EncounterEffect[], rng: Rng): st
         break;
       }
       case 'RANDOM_SLOTS': {
-        const kinds: SlotType[] = ['POWDER', 'BASTION', 'ARSENAL', 'CHAPEL', 'BELFRY', 'FURNACE'];
+        const kinds: SlotType[] = SPECIAL_SLOTS;
         let done = 0;
         for (let i = 0; i < ef.n; i++) {
           const normals = state.slots.map((s, j) => ({ s, j })).filter((x) => x.s.type === 'NORMAL');
@@ -1240,8 +1242,10 @@ export function isEncounterDay(state: RunState): boolean {
 
 /** Den události: přijde jeden návštěvník se dvěma možnostmi (dilema) */
 export function rollVisitor(state: RunState): { visitor?: string; options: string[] } {
+  const fixed = !state.endless ? VISITORS.find((v) => v.fixedDay === state.day) : undefined;
+  if (fixed) return { visitor: fixed.id, options: [...fixed.options] };
   const valid = new Set(encounterPool(state).map((e) => e.id));
-  const vis = VISITORS.filter((v) => v.options.every((o) => valid.has(o)));
+  const vis = VISITORS.filter((v) => !v.fixedDay && v.options.every((o) => valid.has(o)));
   if (!vis.length) return { options: rollEncounter(state) };
   const rng = rngFor(state, 778);
   const w = (id: string) => CHOICE_MAP[id].weight ?? 1;
@@ -1255,7 +1259,7 @@ export function rollVisitor(state: RunState): { visitor?: string; options: strin
 }
 
 function encounterPool(state: RunState) {
-  return ENCOUNTERS.filter((e) => (e.minLevel ?? 1) <= state.level).filter((e) => {
+  return ENCOUNTERS.filter((e) => !e.fixed && (e.minLevel ?? 1) <= state.level).filter((e) => {
     for (const ef of e.effects) {
       if (ef.kind === 'ADD_SLOT_TYPE' && !state.slots.some((s) => s.type === 'NORMAL')) return false;
       // obchody „něco za něco“ jen když si je hráč může dovolit
@@ -1339,9 +1343,6 @@ export function lifeLoss(state: RunState): number {
   const mult = NATION_MAP[state.nationId]?.lifeLossMult ?? 1;
   return Math.max(1, Math.round(base * mult));
 }
-
-/** Bez limitu útoků za sekundu (na rozdíl od Oaken Tower); místo toho nejvýše 3 Fantomové nápoje na předmět */
-export const MAX_MULTI_MODS = 3;
 
 export interface BattleOutcome {
   won: boolean;

@@ -247,7 +247,7 @@ export function describeLines(def: ItemDef, star: Star, eff?: EffItem | null): {
       SHOCK: ['shock', `Použijte na předmět s časovačem: trvale +${v} šoku`],
       BURN: ['burn', `Použijte na předmět s časovačem: trvale +${v} hoření`],
       POISON: ['poison', `Použijte na předmět s časovačem: trvale +${v} jedu`],
-      MULTI: ['multi', `Použijte na předmět s časovačem: trvale +${v} opakovaný výstřel (nejvýše 3 nápoje na předmět; útoky za sekundu nejsou omezené)`],
+      MULTI: ['multi', `Použijte na předmět s časovačem: trvale +${v} opakovaný výstřel (bez horního limitu; nápoj je vzácný)`],
       CDSEC: ['clock', `Použijte na předmět s časovačem: trvale o ${v} s rychlejší`],
       LIFESTEAL: ['heal', 'Esence: předmět natrvalo léčí 50 % poškození, které způsobí'],
       COPY: ['grow', 'Použijte na předmět: do batohu získáte jeho kopii ★'],

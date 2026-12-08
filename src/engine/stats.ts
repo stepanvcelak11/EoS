@@ -94,6 +94,7 @@ export function itemNations(item: OwnedItem): string[] {
   return out;
 }
 
+const fmt1 = (n: number) => String(Math.round(n * 10) / 10).replace('.', ',');
 const pl = (n: number) => (n === 1 ? 'předmět' : n < 5 ? 'předměty' : 'předmětů');
 
 /** Maximální počet započtených bitev u Veteránů */
@@ -203,7 +204,7 @@ export function computeItem(ctx: FortContext, idx: number): EffItem | null {
     if (m.poison) poison += m.poison;
     if (m.bleed) bleed += m.bleed;
     if (m.shock) shock += m.shock;
-    if (m.multi) multi += Math.min(3, m.multi);
+    if (m.multi) multi += m.multi;
     if (m.lifesteal) lifesteal = 0.5;
     const parts = [
       m.dmg && `+${m.dmg} poškození`,
@@ -262,6 +263,37 @@ export function computeItem(ctx: FortContext, idx: number): EffItem | null {
     case 'FURNACE':
       furnaceBurn += 2;
       bonuses.push('Výheň +2 Hoření za výstřel');
+      break;
+    case 'APOTHECARY':
+      if (def.cooldown) {
+        poison += F;
+        bonuses.push(`Travičská dílna +${fmt1(F)} Jed za výstřel`);
+      }
+      break;
+    case 'WATCH':
+      if (dmg > 0) {
+        crit += 0.15;
+        bonuses.push('Hláska +15 % krit.');
+      }
+      break;
+    case 'ROD':
+      if (def.cooldown) {
+        shock += F;
+        bonuses.push(`Hromosvod +${fmt1(F)} Šok za výstřel`);
+      }
+      break;
+    case 'INFIRMARY':
+      if (heal > 0) {
+        heal += 6 * F;
+        bonuses.push(`Ošetřovna +${fmt1(6 * F)} léčení`);
+      } else {
+        startRegen += 2 * F;
+        bonuses.push(`Ošetřovna +${fmt1(2 * F)} Regenerace`);
+      }
+      break;
+    case 'BARRACKS':
+      maxHp += 40 * F;
+      bonuses.push(`Kasárna +${fmt1(40 * F)} max. životů`);
       break;
     default:
       break;

@@ -50,6 +50,18 @@ export const ENCOUNTERS: ChoiceDef[] = [
   { id: 'e_treasury', name: 'Pokladnice', art: 'bank', description: 'Náhodná obyčejná pozice se změní na Pokladnici (+1 prodejní cena denně).', effects: [{ kind: 'ADD_SLOT_TYPE', slotType: 'TREASURY' }] },
   { id: 'e_belfry', name: 'Zvonice', art: 'bell', description: 'Náhodná obyčejná pozice se změní na Zvonici (+25 % opakování).', effects: [{ kind: 'ADD_SLOT_TYPE', slotType: 'BELFRY' }] },
   { id: 'e_furnace', name: 'Výheň', art: 'flame', description: 'Náhodná obyčejná pozice se změní na Výheň (výstřely přidávají Hoření).', effects: [{ kind: 'ADD_SLOT_TYPE', slotType: 'FURNACE' }] },
+  { id: 'e_apoth', name: 'Travičská dílna', art: 'skulls', description: 'Náhodná obyčejná pozice se změní na Travičskou dílnu (výstřely přidávají Jed).', effects: [{ kind: 'ADD_SLOT_TYPE', slotType: 'APOTHECARY' }] },
+  { id: 'e_watch', name: 'Hláska', art: 'spyglass', description: 'Náhodná obyčejná pozice se změní na Hlásku (+15 % kritického zásahu).', effects: [{ kind: 'ADD_SLOT_TYPE', slotType: 'WATCH' }] },
+  { id: 'e_rod', name: 'Hromosvod', art: 'thunderbird', description: 'Náhodná obyčejná pozice se změní na Hromosvod (výstřely přidávají Šok).', effects: [{ kind: 'ADD_SLOT_TYPE', slotType: 'ROD' }] },
+  { id: 'e_infirmary', name: 'Ošetřovna', art: 'tent', description: 'Náhodná obyčejná pozice se změní na Ošetřovnu (+6 léčení).', effects: [{ kind: 'ADD_SLOT_TYPE', slotType: 'INFIRMARY' }] },
+  { id: 'e_barracks', name: 'Kasárna', art: 'house', description: 'Náhodná obyčejná pozice se změní na Kasárna (+40 max. životů).', effects: [{ kind: 'ADD_SLOT_TYPE', slotType: 'BARRACKS' }] },
+  // pevné návštěvy podle dnů (jako Kněz, Klerik a Biskup v Oaken Tower)
+  { id: 'e_priest_hp', name: 'Léčivý dotek', art: 'heart', description: '+120 max. životů a +5 zlatých.', fixed: true, effects: [{ kind: 'MAXHP', amount: 120 }, { kind: 'GOLD', amount: 5 }] },
+  { id: 'e_priest_inc', name: 'Požehnání úrody', art: 'coins_sword', description: '+60 max. životů a každý den +2 zlaté navíc.', fixed: true, effects: [{ kind: 'MAXHP', amount: 60 }, { kind: 'DAILY', gold: 2 }] },
+  { id: 'e_cleric_life', name: 'Příval síly', art: 'heart', description: '+400 max. životů a +2 srdce.', fixed: true, effects: [{ kind: 'MAXHP', amount: 400 }, { kind: 'LIFE', amount: 2 }] },
+  { id: 'e_cleric_hp', name: 'Vitalita', art: 'wall', description: '+600 max. životů.', fixed: true, effects: [{ kind: 'MAXHP', amount: 600 }] },
+  { id: 'e_bishop_dmg', name: 'Povznesení', art: 'crown', description: '+1000 max. životů a všechny útočící předměty v pevnosti trvale +5 poškození.', fixed: true, effects: [{ kind: 'MAXHP', amount: 1000 }, { kind: 'BUFF', need: 'DMG', mods: { dmg: 5 } }] },
+  { id: 'e_bishop_luck', name: 'Benedikce', art: 'clover', description: '+950 max. životů a 2× Lektvar štěstí (zaručeně šťastná přehození).', fixed: true, effects: [{ kind: 'MAXHP', amount: 950 }, { kind: 'POTION', potionId: 'lucky_draught', count: 2 }] },
   { id: 'e_hp', name: 'Zpevnění zdí', art: 'wall', description: '+80 max. životů pevnosti natrvalo.', effects: [{ kind: 'MAXHP', amount: 80 }] },
   { id: 'e_stash', name: 'Nový povoz', art: 'wagon', description: '6 zlatých a 10 dřeva.', effects: [{ kind: 'GOLD', amount: 6 }, { kind: 'RES', res: 'WOOD', amount: 10 }] },
   { id: 'e_natives', name: 'Spojenectví s kmenem', art: 'feather', description: 'Stříbrný předmět domorodých spojenců ★★ do batohu.', minLevel: 4, effects: [{ kind: 'FREE_ITEM', rarity: 'SILVER', star: 2, tag: 'MYSTIC' }] },
@@ -116,6 +128,8 @@ export interface VisitorDef {
   art: string;
   text: string;
   options: [string, string];
+  /** návštěvník přichází vždy v tento den (jako v Oaken Tower) */
+  fixedDay?: number;
 }
 export const VISITORS: VisitorDef[] = [
   { id: 'v_scout', name: 'Průzkumník', art: 'chest', text: 'Vrátil se z výzvědy a nese, co našel.', options: ['e_gold', 'e_silver'] },
@@ -141,9 +155,13 @@ export const VISITORS: VisitorDef[] = [
   { id: 'v_cardreader', name: 'Pouťová kartářka', art: 'clover', text: 'Štěstí, nebo přesný čas?', options: ['e_cardreader', 'e_drillmaster'] },
   { id: 'v_court', name: 'Královský dvůr', art: 'crown', text: 'Panovník přijímá prosebníky – za dar uděluje požehnání.', options: ['e_blessing', 'e_tribute'] },
   { id: 'v_alchemist', name: 'Alchymista', art: 'home_brew', text: 'Pálí lektvary, nebo radí stavitelům.', options: ['e_brew', 'e_rebuild'] },
+  { id: 'v_priest', name: 'Farář', art: 'heart', text: 'Přichází vždy 3. den a žehná pevnosti.', options: ['e_priest_hp', 'e_priest_inc'], fixedDay: 3 },
+  { id: 'v_cleric', name: 'Polní kaplan', art: 'heart', text: 'Přichází vždy 8. den – posílí hradby i morálku.', options: ['e_cleric_life', 'e_cleric_hp'], fixedDay: 8 },
+  { id: 'v_bishop', name: 'Biskup', art: 'crown', text: 'Přichází vždy 11. den s velkým požehnáním.', options: ['e_bishop_dmg', 'e_bishop_luck'], fixedDay: 11 },
   { id: 'v_monarch', name: 'Panovník', art: 'crown_brew', text: 'Vzácný dar, nebo krvavá smlouva.', options: ['e_wish', 'e_pact'] },
 ];
 export const VISITOR_MAP: Record<string, VisitorDef> = Object.fromEntries(VISITORS.map((v) => [v.id, v]));
 
 export const CHOICE_MAP: Record<string, ChoiceDef> = Object.fromEntries([...ENCOUNTERS, ...SHIPMENTS].map((c) => [c.id, c]));
-export const ENCOUNTER_DAYS = [3, 5, 7, 9, 12];
+/** Dny návštěv jako v Oaken Tower: 3 (Farář), 4, 6, 8 (Kaplan), 9, 11 (Biskup) */
+export const ENCOUNTER_DAYS = [3, 4, 6, 8, 9, 11];

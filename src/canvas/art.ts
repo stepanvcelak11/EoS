@@ -1361,6 +1361,11 @@ const UI_ARTS: Record<string, (c: Ctx) => void> = {
     ARTS.bell(c);
   },
   slot_FURNACE: ARTS.flame,
+  slot_APOTHECARY: (c) => UI_ARTS.poison(c),
+  slot_WATCH: ARTS.spyglass,
+  slot_ROD: (c) => UI_ARTS.shock(c),
+  slot_INFIRMARY: ARTS.tent,
+  slot_BARRACKS: ARTS.house,
 };
 
 // ---------------------------------------------------------------------------
