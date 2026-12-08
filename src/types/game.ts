@@ -117,7 +117,7 @@ export interface ItemMods {
   nation?: string;
 }
 
-export type PotionKind = 'DMG' | 'CRIT' | 'SHIELD' | 'HEAL' | 'CD' | 'SEAL' | 'LUCKY' | 'REROLLS' | 'STAR' | 'VOUCHER';
+export type PotionKind = 'DMG' | 'CRIT' | 'SHIELD' | 'HEAL' | 'CD' | 'SEAL' | 'LUCKY' | 'REROLLS' | 'STAR' | 'VOUCHER' | 'BREW';
 export interface PotionDef {
   kind: PotionKind;
   v: number;
@@ -191,6 +191,8 @@ export interface PerkDef {
   /** požehnání: jen od návštěvníka (ne na začátku výpravy) */
   blessing?: boolean;
   critPct?: number; // +krit. všem poškozujícím předmětům
+  shieldCrit?: number; // šance na dvojnásobný štít
+  healCrit?: number; // šance na dvojnásobné léčení
   multiPct?: number; // +opakovaný výstřel předmětům s časovačem
   chest4?: boolean; // truhly nabízejí 4 předměty
   extraVisitorOption?: boolean; // návštěvníci nabízejí 3 možnosti
@@ -230,6 +232,8 @@ export type EncounterEffect =
   | { kind: 'DAILY'; xp?: number; rerolls?: number; gold?: number }
   /** nabídne výběr ze dvou náhodných požehnání */
   | { kind: 'BLESSING' }
+  /** n náhodných obyčejných pozic se změní na náhodné speciální */
+  | { kind: 'RANDOM_SLOTS'; n: number }
   /** trvalé vylepšení předmětů v pevnosti (jako lektvar); one = jen jeden náhodný vhodný předmět */
   | { kind: 'BUFF'; need: 'DMG' | 'SHIELD' | 'HEAL' | 'ANY'; mods: { dmg?: number; crit?: number; shield?: number; heal?: number; cd?: number }; one?: boolean };
 

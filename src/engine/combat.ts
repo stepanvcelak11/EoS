@@ -153,14 +153,20 @@ export class Combat {
           kinds.push('DMG');
           break;
         }
-        case 'SHIELD':
-          me.shield += e.shield;
+        case 'SHIELD': {
+          const c2 = e.supportCrit > 0 && this.rng.next() < e.supportCrit;
+          if (c2) crit = true;
+          me.shield += e.shield * (c2 ? 2 : 1);
           kinds.push('SHIELD');
           break;
-        case 'HEAL':
-          me.hp = Math.min(me.maxHp, me.hp + e.heal);
+        }
+        case 'HEAL': {
+          const c2 = e.supportCrit > 0 && this.rng.next() < e.supportCrit;
+          if (c2) crit = true;
+          me.hp = Math.min(me.maxHp, me.hp + e.heal * (c2 ? 2 : 1));
           kinds.push('HEAL');
           break;
+        }
         case 'BURN':
           foe.burn += e.burn;
           foe.burnBy.set(it, (foe.burnBy.get(it) ?? 0) + e.burn);

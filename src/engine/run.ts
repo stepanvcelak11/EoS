@@ -727,6 +727,8 @@ export function potionBlock(state: RunState, potion: ItemDef, target: OwnedItem)
       return has('HEAL') ? null : 'Tento lektvar posílí jen léčící předmět.';
     case 'CD':
       return td.cooldown ? null : 'Tento lektvar zrychlí jen předmět s časovačem.';
+    case 'BREW':
+      return td.cooldown ? null : 'Pálenku použijte na předmět s časovačem.';
     case 'SEAL':
       if (!NATION_MAP[state.nationId]) return 'Není vůdčí národ.';
       return ITEM_NATION[target.itemId] === state.nationId || target.mods?.nation === state.nationId ? 'Předmět už k vašemu národu patří.' : null;
@@ -765,12 +767,27 @@ export function usePotion(state: RunState, from: Loc, to?: Loc): ActionResult {
   if (k === 'CD') m.cd = (m.cd ?? 0) + v;
   if (k === 'SEAL') m.nation = state.nationId;
   if (k === 'STAR') item = { ...item, star: 3 };
+  const brewed: string[] = [];
+  if (k === 'BREW') {
+    const td = defAtStar(ITEM_MAP[t.itemId], t.star);
+    const has = (a: string) => td.actions.some((x) => x.k === a);
+    const opts: [keyof typeof m, number, string][] = [['cd', 6, 'rychlost']];
+    if (has('DMG')) opts.push(['dmg', 3, 'poškození'], ['crit', 8, 'kritický zásah']);
+    if (has('SHIELD')) opts.push(['shield', 6, 'štít']);
+    if (has('HEAL')) opts.push(['heal', 5, 'léčení']);
+    const rng = rngFor(state, 4000 + hashUid(p.uid));
+    for (let i = 0; i < v; i++) {
+      const [key, val, label] = rng.pick(opts);
+      (m as Record<string, number>)[key] = ((m as Record<string, number>)[key] ?? 0) + val;
+      brewed.push(label);
+    }
+  }
   setAt(next, from, null);
   setAt(next, to, item);
   const star = resolveFusions(next);
   const name = ITEM_MAP[t.itemId].name;
   const msg =
-    k === 'SEAL' ? `${name}: nyní patří i k národu ${NATION_MAP[state.nationId]?.name}.` : k === 'STAR' ? `${name}: povýšení na ★★★!` : `${name}: vylepšení (${pd.name}).`;
+    k === 'SEAL' ? `${name}: nyní patří i k národu ${NATION_MAP[state.nationId]?.name}.` : k === 'STAR' ? `${name}: povýšení na ★★★!` : k === 'BREW' ? `${name}: pálenka přidala ${brewed.join(' a ')}.` : `${name}: vylepšení (${pd.name}).`;
   return { state: next, ok: true, sound: star || k === 'STAR' ? 'fusion' : 'levelup', fusedStar: star, message: msg };
 }
 
@@ -1015,6 +1032,20 @@ function applyEffects(state: RunState, effects: EncounterEffect[], rng: Rng): st
           got.push(ITEM_MAP[id].name);
         }
         msgs.push(`Do batohu: ${got.join(', ')}.`);
+        break;
+      }
+      case 'RANDOM_SLOTS': {
+        const kinds: SlotType[] = ['POWDER', 'BASTION', 'ARSENAL', 'CHAPEL', 'BELFRY', 'FURNACE'];
+        let done = 0;
+        for (let i = 0; i < ef.n; i++) {
+          const normals = state.slots.map((s, j) => ({ s, j })).filter((x) => x.s.type === 'NORMAL');
+          if (!normals.length) break;
+          const pick = rng.pick(normals);
+          state.slots[pick.j] = { ...state.slots[pick.j], type: rng.pick(kinds) };
+          done++;
+        }
+        msgs.push(done ? `Přestavěno pozic: ${done}.` : 'Není co přestavět.');
+        if (!done) state.gold += 6;
         break;
       }
       case 'BLESSING': {

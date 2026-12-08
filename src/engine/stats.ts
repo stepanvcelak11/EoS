@@ -50,6 +50,8 @@ export interface EffItem {
   cleanse: number;
   bash: number;
   crit: number;
+  /** šance na dvojnásobný štít / léčení (výsady Ochranitel, Vyvolený) */
+  supportCrit: number;
   multi: number;
   furnaceBurn: number;
   startShield: number;
@@ -382,6 +384,7 @@ export function computeItem(ctx: FortContext, idx: number): EffItem | null {
     cleanse,
     bash,
     crit: Math.min(1, crit),
+    supportCrit: Math.min(1, perks.reduce((a, pk) => a + (pk.shieldCrit && shield > 0 ? pk.shieldCrit : 0) + (pk.healCrit && heal > 0 ? pk.healCrit : 0), 0)),
     multi,
     furnaceBurn,
     startShield: Math.round(startShield),

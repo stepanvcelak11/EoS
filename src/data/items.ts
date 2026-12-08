@@ -283,13 +283,13 @@ const SYNERGY: Record<string, ItemPassive[]> = {
   scout: [{ k: 'ADJ_TAG_CD', v: 10, tag: 'CAVALRY' }],
   voltigeur: [{ k: 'NATION_DMG', v: 1.5 }],
   coureur: [{ k: 'NATION_DMG', v: 1 }],
-  militia: [{ k: 'TAG_COUNT_DMG', v: 1.5, tag: 'INFANTRY' }],
+  militia: [{ k: 'TAG_COUNT_DMG', v: 1, tag: 'INFANTRY' }],
   strelets: [{ k: 'NATION_DMG', v: 2 }],
   outpost: [{ k: 'ADJ_NATION_CD', v: 8 }],
   powder_keg: [{ k: 'ADJ_TAG_DMG', v: 4, tag: 'ARTILLERY' }],
   carolean: [{ k: 'NATION_DMG', v: 1.5 }],
   leather_gun: [{ k: 'NATION_DMG', v: 2 }],
-  azap: [{ k: 'TAG_COUNT_DMG', v: 1.5, tag: 'INFANTRY' }],
+  azap: [{ k: 'TAG_COUNT_DMG', v: 1, tag: 'INFANTRY' }],
   sipahi: [{ k: 'NATION_DMG', v: 2 }],
   janissary: [{ k: 'TAG_COUNT_DMG', v: 3, tag: 'ARTILLERY' }],
   dervish: [{ k: 'ADJ_NATION_CD', v: 10 }],
@@ -370,6 +370,7 @@ export const POTIONS: ItemDef[] = [
   PT('lucky_draught', 'Lektvar štěstí', 'vial_clover', 'LUCKY', 2, 3, 'BRONZE', 'Kdo se napije, tomu trh přeje.'),
   PT('cloud_vial', 'Lahvička mraku', 'vial_cloud', 'REROLLS', 3, 2, 'BRONZE', 'Trhovci zapomenou, co nabízeli.'),
   PT('voucher', 'Kupecká směnka', 'voucher', 'VOUCHER', 1, 8, 'SILVER', 'Podpis kupce platí víc než zlato.'),
+  PT('home_brew', 'Domácí pálenka', 'home_brew', 'BREW', 2, 4, 'SILVER', 'Nikdo neví, co v ní je. Ani ten, kdo ji pálil.'),
   PT('crown_brew', 'Korunní elixír', 'crown_brew', 'STAR', 1, 10, 'DIAMOND', 'Dar od krále pro nejlepší pluk.'),
 ];
 

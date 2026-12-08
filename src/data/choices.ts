@@ -21,6 +21,8 @@ export const PERKS: PerkDef[] = [
   { id: 'gathering', name: 'Hostinec u cesty', art: 'villager', description: 'Návštěvníci nabízejí 3 možnosti místo 2. +4 zlaté na začátku.', extraVisitorOption: true, startGold: 4 },
   { id: 'treasure', name: 'Pokladník', art: 'chest', description: 'Truhly nabízejí 4 předměty místo 3 a +4 zlaté na začátku.', startGold: 4, chest4: true },
   { id: 'edge', name: 'Broušená ocel', art: 'vial_yellow', description: 'Všechny poškozující předměty +8 % kritického zásahu.', critPct: 0.08 },
+  { id: 'warden', name: 'Ochranitel', art: 'shield', description: 'Štíty mají 25% šanci na kritický zásah (dvojnásobný štít). +15 štítu na začátku boje.', shieldCrit: 0.25, startShield: 15 },
+  { id: 'chosen', name: 'Vyvolený', art: 'chaplain', description: 'Léčení má 30% šanci na kritický zásah (dvojnásobné léčení). +2 Regenerace na začátku boje.', healCrit: 0.3, startRegen: 2 },
   { id: 'drill', name: 'Pruský dril', art: 'whistle', description: 'Všechny předměty o 6 % rychlejší.', cdPct: 0.06 },
 ];
 /** Požehnání – vybírají se od návštěvníka Královský dvůr (1 ze 2) */
@@ -72,6 +74,8 @@ export const ENCOUNTERS: ChoiceDef[] = [
   { id: 'e_voucher', name: 'Kupecká směnka', art: 'voucher', description: 'Směnka do batohu: vyměníte ji za libovolné zboží na trhu, i diamantové.', minLevel: 4, effects: [{ kind: 'POTION', potionId: 'voucher', count: 1 }] },
   { id: 'e_blessing', name: 'Prosba o požehnání', art: 'crown', description: 'Zaplaťte 12 zlatých a vyberte si 1 ze 2 trvalých požehnání.', minLevel: 4, effects: [{ kind: 'GOLD', amount: -12 }, { kind: 'BLESSING' }] },
   { id: 'e_tribute', name: 'Poklona koruně', art: 'chest', description: 'Zlatá truhla do batohu (prodáte, nebo otevřete).', minLevel: 4, effects: [{ kind: 'FREE_ITEM', rarity: 'GOLD', star: 1 }, { kind: 'GOLD', amount: 4 }] },
+  { id: 'e_brew', name: 'Domácí pálenka', art: 'home_brew', description: '2 Domácí pálenky do batohu – každá dá předmětu 2 náhodná trvalá vylepšení.', minLevel: 2, effects: [{ kind: 'POTION', potionId: 'home_brew', count: 2 }] },
+  { id: 'e_rebuild', name: 'Velká přestavba', art: 'star_fort', description: '3 náhodné obyčejné pozice se změní na speciální (Prachárna, Bašta, Zbrojnice, Kaple, Zvonice, Výheň).', minLevel: 5, weight: 0.8, effects: [{ kind: 'RANDOM_SLOTS', n: 3 }] },
   { id: 'e_trade', name: 'Obchodní cesta', art: 'trading_post', description: '+6 zlatých a +4 zkušenosti.', effects: [{ kind: 'GOLD', amount: 6 }, { kind: 'XP', amount: 4 }] },
   // ---------------- Riskantní obchody (něco za něco) ----------------
   { id: 'e_dice', name: 'Kostky v krčmě', art: 'coin', description: 'Výhra 16 zlatých, ale kocovina stojí 1 srdce.', minLevel: 2, effects: [{ kind: 'GOLD', amount: 16 }, { kind: 'LIFE', amount: -1 }] },
@@ -133,6 +137,7 @@ export const VISITORS: VisitorDef[] = [
   { id: 'v_merchant', name: 'Kupec', art: 'trading_post', text: 'Obchod teď, nebo stálý příjem?', options: ['e_trade', 'e_tithe'] },
   { id: 'v_cardreader', name: 'Pouťová kartářka', art: 'clover', text: 'Štěstí, nebo přesný čas?', options: ['e_cardreader', 'e_drillmaster'] },
   { id: 'v_court', name: 'Královský dvůr', art: 'crown', text: 'Panovník přijímá prosebníky – za dar uděluje požehnání.', options: ['e_blessing', 'e_tribute'] },
+  { id: 'v_alchemist', name: 'Alchymista', art: 'home_brew', text: 'Pálí lektvary, nebo radí stavitelům.', options: ['e_brew', 'e_rebuild'] },
   { id: 'v_monarch', name: 'Panovník', art: 'crown_brew', text: 'Vzácný dar, nebo krvavá smlouva.', options: ['e_wish', 'e_pact'] },
 ];
 export const VISITOR_MAP: Record<string, VisitorDef> = Object.fromEntries(VISITORS.map((v) => [v.id, v]));

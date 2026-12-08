@@ -241,6 +241,7 @@ export function describeLines(def: ItemDef, star: Star, eff?: EffItem | null): {
       LUCKY: ['luck', `Použijte: příští ${v} přehození obchodu budou zaručeně šťastná`],
       REROLLS: ['vial_cloud', `Použijte: +${v} přehození obchodu zdarma`],
       STAR: ['crown', 'Použijte na předmět ★★: povýší ho rovnou na ★★★'],
+      BREW: ['vial_red', `Použijte na předmět s časovačem: ${v} náhodná trvalá vylepšení (poškození, krit., štít, léčení nebo rychlost – podle toho, co předmět umí)`],
       VOUCHER: ['coin', 'Vyměňte za libovolné zboží na trhu: vyberte nabídku a stiskněte „Za směnku“'],
     };
     const [icon, text] = T[def.potion.kind];
@@ -428,6 +429,7 @@ export function describeLines(def: ItemDef, star: Star, eff?: EffItem | null): {
     if (eff.startRegen > 0 && !full.passives.some((p) => p.k === 'START_REGEN')) out.push({ icon: 'regen', text: `Na začátku boje: Regenerace ${eff.startRegen}`, boosted: true });
     if (eff.furnaceBurn > 0) out.push({ icon: 'burn', text: `Každý výstřel +${eff.furnaceBurn} Hoření`, boosted: true });
     if (eff.crit > 0 && !full.passives.some((p) => p.k === 'CRIT')) out.push({ icon: 'crit', text: `${fmt(eff.crit * 100)} % šance na kritický zásah`, boosted: true });
+    if (eff.supportCrit > 0) out.push({ icon: 'crit', text: `${fmt(eff.supportCrit * 100)} % šance na dvojnásobný ${full.actions.some((a) => a.k === 'SHIELD') ? 'štít' : 'účinek léčení'}`, boosted: true });
     if (eff.multi > 0 && !full.passives.some((p) => p.k === 'MULTI')) out.push({ icon: 'multi', text: `${fmt(eff.multi * 100)} % šance vystřelit znovu`, boosted: true });
   }
   return out;
