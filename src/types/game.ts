@@ -245,6 +245,14 @@ export interface RunState {
   history: BattleSummary[];
   /** celkové poškození jednotlivých předmětů za výpravu (podle uid) */
   itemDamage?: Record<string, number>;
+  /** hodnost obtížnosti (0 = Rekrut) */
+  rank?: number;
+  /** klíč denní výzvy (YYYY-MM-DD), pokud jde o denní výzvu */
+  daily?: string;
+  /** id modifikátoru denní výzvy */
+  dailyMod?: string;
+  /** porazil boss během výpravy */
+  bossKills?: number;
   phase: 'SHOP' | 'BATTLE' | 'ENDED';
   opponent: SideSetup | null;
   bestBattleDamage: number;
@@ -262,6 +270,8 @@ export interface HallOfFameEntry {
   result: 'VICTORY' | 'DEFEAT' | 'ABANDONED';
   level: number;
   title: string;
+  rank?: number;
+  daily?: string;
 }
 
 export interface GlobalStats {
@@ -271,4 +281,14 @@ export interface GlobalStats {
   highestBattleDamage: number;
   nationPlays: Record<string, number>;
   hallOfFame: HallOfFameEntry[];
+  /** nejvyšší odemčená hodnost obtížnosti */
+  rankUnlocked?: number;
+  /** nejvyšší dokončená hodnost (10 vítězství) */
+  rankBeaten?: number;
+  /** nejlepší počet vítězství v denní výzvě podle data */
+  dailyBest?: Record<string, number>;
+  /** odemčené úspěchy (id → čas) */
+  achievements?: Record<string, number>;
+  /** celkem vyhraných bitev */
+  battlesWon?: number;
 }

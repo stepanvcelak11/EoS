@@ -67,6 +67,15 @@ export function HelpContent() {
       <Row icon="flag:britain" title="Národy">
         Každý z 15 národů má <b>vlastní sadu 8 předmětů</b>. Před výpravou vyberete <b>alespoň 8 národů</b> – v obchodě a truhlách se pak objevují jen jejich předměty (hospodářské stavby jsou společné). Navíc můžete přibrat <b>neutrální sady</b> (Velitelství, Zásobování a lazaret, Zbrojnice) – jejich předměty posilují sousedy jakéhokoli typu. Jeden z národů je <b>vůdčí</b> (korunka): jeho bonusy platí pro vaši pevnost. Kombinujte národy, jejichž předměty spolu ladí.
       </Row>
+      <Row icon="flag" title="Jednota národa">
+        Máte-li v pevnosti <b>3, 5 nebo 7 předmětů stejného národa</b>, všechny zesílí o 10, 20 nebo 30 %. Neutrální sady se nepočítají.
+      </Row>
+      <Row icon="tricorn" title="Hodnosti">
+        Dokončením výpravy (10 vítězství) odemknete vyšší <b>hodnost</b> – od Rekruta po Generála. Každá přidá postih (silnější soupeři, méně srdcí, nižší příjem) a postihy se sčítají.
+      </Row>
+      <Row icon="scroll" title="Denní výzva a úspěchy">
+        Každý den čeká <b>denní výzva</b>: pevně daný národ, výběr národů a zvláštní pravidlo – soupeři i obchod jsou pro všechny stejní. Za výkony napříč výpravami získáváte <b>úspěchy</b>.
+      </Row>
       <p className="pt-2 text-center text-[9px] text-stone-500">{screenInfo()}</p>
     </div>
   );

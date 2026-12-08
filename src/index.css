@@ -72,3 +72,14 @@ canvas { touch-action: none; display: block; }
 .pb-safe { padding-bottom: max(0.5rem, env(safe-area-inset-bottom)) !important; }
 @keyframes rotateHint { 0%, 20% { transform: rotate(0deg); } 50%, 80% { transform: rotate(-90deg); } 100% { transform: rotate(0deg); } }
 .rotate-hint { animation: rotateHint 2.6s ease-in-out infinite; }
+
+/* oznámení o úspěchu */
+.ach-toast {
+  animation: ach-in 3.8s ease both;
+}
+@keyframes ach-in {
+  0% { transform: translateY(-120%); opacity: 0; }
+  8% { transform: translateY(0); opacity: 1; }
+  88% { transform: translateY(0); opacity: 1; }
+  100% { transform: translateY(-120%); opacity: 0; }
+}

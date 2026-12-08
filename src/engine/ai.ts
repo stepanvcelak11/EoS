@@ -21,6 +21,7 @@ import {
   openChest,
   maxHpOf,
   playerSetup,
+  runMods,
   reroll,
   sellItem,
   unlockedSlots,
@@ -245,17 +246,19 @@ export function isBossFight(run: RunState): boolean {
 }
 
 export function generateOpponent(run: RunState, ghosts: GhostSnapshot[]): SideSetup {
-  const seed = (hashString(`${run.runId}_${run.day}_${run.history.length}`) ^ run.seed) >>> 0;
+  const seed = (hashString(`${run.daily ?? run.runId}_${run.day}_${run.history.length}`) ^ run.seed) >>> 0;
   const rng = new Rng(seed);
   const boss = isBossFight(run);
-  const pool = ghosts.filter((g) => g.day === run.day && !g.id.startsWith(run.runId));
+  const mods = runMods(run);
+  // denní výzva je pro všechny stejná – bez duchů
+  const pool = run.daily ? [] : ghosts.filter((g) => g.day === run.day && !g.id.startsWith(run.runId));
   if (!boss && pool.length && rng.chance(0.4)) {
     const g = rng.pick(pool);
     return {
       name: `Duch: ${g.label}`,
       nationId: g.nationId,
       level: g.level,
-      maxHp: g.maxHp,
+      maxHp: Math.round(g.maxHp * mods.hpMult),
       slots: g.slots.map((s) => ({ ...s, item: s.item ? { ...s.item } : null })),
       unlocked: g.unlocked,
       perks: [...g.perks],
@@ -266,11 +269,12 @@ export function generateOpponent(run: RunState, ghosts: GhostSnapshot[]): SideSe
   }
   const arche = pickArche(rng);
   const nationId = rng.chance(0.55) ? rng.pick(arche.nations) : rng.pick(NATIONS).id;
-  const sim = simulateAI(seed, arche, nationId, run.day + (boss ? 3 : 0));
+  const sim = simulateAI(seed, arche, nationId, run.day + (boss ? 3 : 0) + mods.dayAhead);
   const setup = playerSetup(sim);
+  setup.maxHp = Math.round(setup.maxHp * mods.hpMult);
   const nation = NATION_MAP[nationId];
   if (boss) {
-    setup.maxHp = Math.round(maxHpOf(sim) * 1.35);
+    setup.maxHp = Math.round(maxHpOf(sim) * 1.35 * mods.hpMult);
     setup.name = `Boss: ${BOSS_NAMES[Math.floor(run.wins / 5) % BOSS_NAMES.length]}`;
     setup.isBoss = true;
   } else {

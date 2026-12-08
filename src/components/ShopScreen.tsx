@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ITEM_MAP, RARITY_COLOR, RARITY_LABEL, SLOT_INFO } from '../data/items';
 import { NATION_MAP } from '../data/nations';
 import { PERK_MAP } from '../data/choices';
+import { DAILY_MODS, RANKS } from '../data/modes';
 import {
   REROLL_COST,
   WIN_GOAL,
@@ -534,6 +535,8 @@ export default function ShopScreen({ run, onOpenSettings, onRunChange, onStartBa
             <div className="title-font truncate text-sm font-bold">{nation?.name}</div>
             <div className="truncate text-[10px] text-amber-200/80">
               Den {run.day} · {ageName(run.level)}
+              {run.daily && <span className="ml-1 font-bold text-amber-300">· Výzva: {DAILY_MODS.find((d) => d.id === run.dailyMod)?.name}</span>}
+              {!!run.rank && <span className="ml-1 font-bold text-amber-300">· {'★'.repeat(run.rank)} {RANKS[run.rank]?.name}</span>}
             </div>
           </div>
           <HudChip icon="heart" value={run.lives} title="Srdce (životy výpravy)" color="#fca5a5" />

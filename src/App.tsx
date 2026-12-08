@@ -9,7 +9,9 @@ import { useSettings } from './utils/settings';
 import VictoryModal, { type EndKind } from './components/VictoryModal';
 import { Art, Modal } from './components/ui';
 import { generateOpponent, snapshotGhost } from './engine/ai';
-import { applyBattleResult, beginDay, cancelChoice, chooseOption, createRun, enterEndless, type BattleOutcome } from './engine/run';
+import { WIN_GOAL, applyBattleResult, beginDay, cancelChoice, chooseOption, createRun, enterEndless, type BattleOutcome, type RunOptions } from './engine/run';
+import { checkAchievements, type AchDef } from './data/achievements';
+import { MAX_RANK } from './data/modes';
 import { sound } from './engine/soundEngine';
 import { addGhost, defaultStats, loadGhosts, loadMuted, loadRun, loadRunBackup, loadStats, loadTutorialSeen, saveMuted, saveRun, saveStats, saveTutorialSeen } from './storage/db';
 import type { GhostSnapshot, GlobalStats, HallOfFameEntry, RunState } from './types/game';
@@ -26,7 +28,45 @@ function hofEntry(run: RunState, result: HallOfFameEntry['result']): HallOfFameE
     result,
     level: run.level,
     title: result === 'VICTORY' ? 'Vítěz' : '',
+    rank: run.rank,
+    daily: run.daily,
   };
+}
+
+/** Zápis konce (nebo milníku) výpravy do statistik: síň slávy, denní výzva, hodnosti */
+function recordRun(stats: GlobalStats, run: RunState, result: HallOfFameEntry['result']): GlobalStats {
+  let s = upsertHof(stats, hofEntry(run, result));
+  if (run.daily) {
+    const best = s.dailyBest ?? {};
+    s = { ...s, dailyBest: { ...best, [run.daily]: Math.max(best[run.daily] ?? 0, run.wins) } };
+  } else if (run.wins >= WIN_GOAL) {
+    const r = run.rank ?? 0;
+    s = { ...s, rankBeaten: Math.max(s.rankBeaten ?? -1, r), rankUnlocked: Math.max(s.rankUnlocked ?? 0, Math.min(MAX_RANK, r + 1)) };
+  }
+  return s;
+}
+
+function AchToast({ list, onDone }: { list: AchDef[]; onDone: () => void }) {
+  useEffect(() => {
+    if (!list.length) return;
+    sound.play('levelup');
+    const t = window.setTimeout(onDone, 3800);
+    return () => clearTimeout(t);
+  }, [list, onDone]);
+  if (!list.length) return null;
+  const a = list[0];
+  return (
+    <div className="pointer-events-none fixed inset-x-0 top-2 z-[90] flex justify-center px-2">
+      <div key={a.id} className="parchment ach-toast flex items-center gap-2 rounded-xl px-3 py-1.5 shadow-2xl" style={{ border: '2px solid #b45309' }}>
+        <Art k={a.art} size={34} />
+        <div className="leading-tight">
+          <div className="text-[10px] font-bold uppercase tracking-wide text-amber-700">Úspěch odemčen{list.length > 1 ? ` (+${list.length - 1})` : ''}</div>
+          <div className="title-font text-base font-bold text-stone-900">{a.name}</div>
+          <div className="text-[11px] text-stone-700">{a.desc}</div>
+        </div>
+      </div>
+    </div>
+  );
 }
 
 function upsertHof(stats: GlobalStats, e: HallOfFameEntry): GlobalStats {
@@ -110,16 +150,21 @@ export default function App() {
     void saveRun(run);
   }, [run, screen]);
 
-  const updateStats = useCallback((fn: (s: GlobalStats) => GlobalStats) => {
-    const next = fn(statsRef.current);
+  const [achQueue, setAchQueue] = useState<AchDef[]>([]);
+  const updateStats = useCallback((fn: (s: GlobalStats) => GlobalStats, ctx?: { run: RunState | null; battle?: { won: boolean; damage: number; boss: boolean } }) => {
+    let next = fn(statsRef.current);
+    const chk = checkAchievements({ stats: next, run: ctx?.run ?? null, battle: ctx?.battle });
+    next = chk.stats;
+    if (chk.unlocked.length) setAchQueue((q) => [...q, ...chk.unlocked]);
     statsRef.current = next;
     setStats(next);
     void saveStats(next);
   }, []);
 
-  const startRun = (nationId: string, pool: string[]) => {
-    if (run && run.phase !== 'ENDED') updateStats((s) => upsertHof(s, hofEntry(run, run.victoryShown ? 'VICTORY' : 'ABANDONED')));
-    const r = createRun(nationId, undefined, pool);
+  const doneToast = useCallback(() => setAchQueue((q) => q.slice(1)), []);
+  const startRun = (nationId: string, pool: string[], opts: RunOptions & { seed?: number } = {}) => {
+    if (run && run.phase !== 'ENDED') updateStats((s) => recordRun(s, run, run.victoryShown ? 'VICTORY' : 'ABANDONED'));
+    const r = createRun(nationId, opts.seed, pool, opts);
     updateStats((s) => ({ ...s, totalRuns: s.totalRuns + 1, nationPlays: { ...s.nationPlays, [nationId]: (s.nationPlays[nationId] ?? 0) + 1 } }));
     setRun(r);
     setScreen('SHOP');
@@ -148,20 +193,24 @@ export default function App() {
       void addGhost(snap);
       setGhosts((g) => [...g.filter((x) => x.id !== snap.id), snap].slice(-80));
     }
-    updateStats((s) => ({
-      ...s,
-      highestBattleDamage: Math.max(s.highestBattleDamage, res.damageDealt),
-      bestWins: Math.max(s.bestWins, post.state.wins),
-    }));
+    updateStats(
+      (s) => ({
+        ...s,
+        highestBattleDamage: Math.max(s.highestBattleDamage, res.damageDealt),
+        bestWins: Math.max(s.bestWins, post.state.wins),
+        battlesWon: (s.battlesWon ?? 0) + (res.won ? 1 : 0),
+      }),
+      { run: { ...post.state, slots: before.slots, gold: before.gold }, battle: { won: res.won, damage: res.damageDealt, boss: !!before.opponent?.isBoss } },
+    );
     if (post.defeated) {
-      updateStats((s) => upsertHof(s, hofEntry(post.state, post.state.victoryShown ? 'VICTORY' : 'DEFEAT')));
+      updateStats((s) => recordRun(s, post.state, post.state.victoryShown ? 'VICTORY' : 'DEFEAT'), { run: post.state });
       setRun(post.state);
       setScreen('SHOP');
       setEndModal({ kind: post.state.victoryShown ? 'VICTORY' : 'DEFEAT', run: post.state });
       return;
     }
     if (post.showVictory) {
-      updateStats((s) => upsertHof({ ...s, victories: s.victories + 1 }, hofEntry(post.state, 'VICTORY')));
+      updateStats((s) => recordRun({ ...s, victories: s.victories + 1 }, post.state, 'VICTORY'), { run: post.state });
       const st = { ...post.state, phase: 'SHOP' as const };
       setRun(st);
       setScreen('SHOP');
@@ -181,7 +230,7 @@ export default function App() {
 
   const abandon = () => {
     if (!run) return;
-    updateStats((s) => upsertHof(s, hofEntry(run, run.victoryShown ? 'VICTORY' : 'ABANDONED')));
+    updateStats((s) => recordRun(s, run, run.victoryShown ? 'VICTORY' : 'ABANDONED'), { run });
     setRun(null);
     void saveRun(null);
     setScreen('START');
@@ -203,6 +252,7 @@ export default function App() {
   return (
     <div className="h-full" onPointerDown={() => sound.unlock()}>
       <RotateHint />
+      <AchToast list={achQueue} onDone={doneToast} />
       {showSettings && (
         <SettingsModal
           onClose={() => setShowSettings(false)}

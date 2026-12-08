@@ -4,6 +4,7 @@ import { NATION_MAP } from '../data/nations';
 import { CHOICE_MAP, ENCOUNTERS, ENCOUNTER_DAYS, PERKS, PERK_MAP, SHIPMENTS } from '../data/choices';
 import type { Cost, Resource, EncounterEffect, FortSlot, ItemDef, OwnedItem, Rarity, RunState, ShopOffer, SideSetup, SlotType, Star } from '../types/game';
 import { Rng, uid } from '../utils/rng';
+import { DAILY_MODS, combineMods, rankMods, type RunMods } from '../data/modes';
 import { FORT_SIZE, computeFort, computeMaxHp, slotsForLevel } from './stats';
 
 export const RUN_VERSION = 6;
@@ -70,7 +71,14 @@ export function fortContext(state: RunState) {
 }
 
 export function maxHpOf(state: RunState): number {
-  return computeMaxHp(fortContext(state), state.level, state.bonusMaxHp);
+  const hp = computeMaxHp(fortContext(state), state.level, state.bonusMaxHp);
+  const pct = runMods(state).playerHpPct;
+  return pct ? Math.round(hp * (1 + pct / 100)) : hp;
+}
+
+/** Modifikátory výpravy z hodnosti a denní výzvy */
+export function runMods(state: Pick<RunState, 'rank' | 'dailyMod'>): RunMods {
+  return combineMods(rankMods(state.rank ?? 0), DAILY_MODS.find((d) => d.id === state.dailyMod)?.mods ?? {});
 }
 
 export function perkSum<K extends keyof (typeof PERKS)[number]>(state: Pick<RunState, 'perks'>, key: K): number {
@@ -223,7 +231,7 @@ function pay(state: RunState, plan: NonNullable<ReturnType<typeof payPlan>>): vo
 }
 
 export function computeIncome(state: RunState): IncomeBreakdown {
-  const base = 3;
+  const base = 3 + runMods(state).incomeDelta;
   const level = state.level;
   const nation = NATION_MAP[state.nationId]?.dayGold ?? 0;
   const items = dayPassiveSum(state, 'DAY_GOLD');
@@ -280,7 +288,13 @@ export function newOwned(itemId: string, star: Star = 1): OwnedItem {
   return { uid: uid('it'), itemId, star, sellBonus: 0 };
 }
 
-export function createRun(nationId: string, seed?: number, pool?: string[]): RunState {
+export interface RunOptions {
+  rank?: number;
+  daily?: string;
+  dailyMod?: string;
+}
+
+export function createRun(nationId: string, seed?: number, pool?: string[], opts: RunOptions = {}): RunState {
   const s = seed ?? Math.floor(Math.random() * 2 ** 31);
   const rng = new Rng(s);
   const nation = NATION_MAP[nationId];
@@ -324,9 +338,15 @@ export function createRun(nationId: string, seed?: number, pool?: string[]): Run
     bestBattleDamage: 0,
     totalDamage: 0,
     lastIncome: 0,
+    rank: opts.rank || undefined,
+    daily: opts.daily,
+    dailyMod: opts.dailyMod,
   };
+  const mods = runMods(state);
+  state.lives = Math.max(1, state.lives + mods.lifeDelta);
+  state.freeRerollsLeft = mods.dailyRerolls;
   const income = computeIncome(state);
-  state.gold = income.total + 1 + (nation?.startGold ?? 0);
+  state.gold = income.total + 1 + (nation?.startGold ?? 0) + mods.startGold;
   state.lastIncome = income.total;
   state.shop = rollShop(state, rngFor(state, 1));
   // výběr výsady na začátku
@@ -790,7 +810,7 @@ export function beginDay(state: RunState): RunState {
   next.gold += income.total;
   next.res = { FOOD: next.res.FOOD + y.FOOD, WOOD: next.res.WOOD + y.WOOD, STONE: next.res.STONE + y.STONE };
   next.lastIncome = income.total;
-  next.freeRerollsLeft = perkSum(next, 'freeRerollsPerDay');
+  next.freeRerollsLeft = perkSum(next, 'freeRerollsPerDay') + runMods(next).dailyRerolls;
   next.shop = rollShop({ ...next, shop: state.shop }, rngFor(next, 1));
   if (!next.pendingChoice && isEncounterDay(next)) next.pendingChoice = { kind: 'ENCOUNTER', options: rollEncounter(next) };
   promoteChoice(next);
@@ -845,7 +865,10 @@ export function applyBattleResult(state: RunState, res: BattleOutcome): { state:
     if (!sl.item || i >= unl || !ITEM_MAP[sl.item.itemId].passives.some((p) => p.k === 'VETERAN')) return sl;
     return { ...sl, item: { ...sl.item, vet: (sl.item.vet ?? 0) + 1 } };
   });
-  if (res.won) next.wins += 1;
+  if (res.won) {
+    next.wins += 1;
+    if (state.opponent?.isBoss) next.bossKills = (state.bossKills ?? 0) + 1;
+  }
   else {
     livesLost = res.draw ? 1 : lifeLoss(state);
     next.lives -= livesLost;

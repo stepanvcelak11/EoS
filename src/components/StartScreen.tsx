@@ -9,12 +9,15 @@ import { viewSize } from '../utils/zoom';
 import { getSettings } from '../utils/settings';
 import { Art, DifficultyBadge, ItemDetail, ItemTile, Modal, TagChip, UiIcon } from './ui';
 import { ITEM_MAP, MIN_POOL, NATION_SETS, NEUTRAL_SETS } from '../data/items';
+import { MAX_RANK, RANKS, dailyParams, describeMods, rankMods } from '../data/modes';
+import { ACHIEVEMENTS } from '../data/achievements';
+import type { RunOptions } from '../engine/run';
 
 interface Props {
   savedRun: RunState | null;
   stats: GlobalStats;
   onOpenSettings: () => void;
-  onStart: (nationId: string, pool: string[]) => void;
+  onStart: (nationId: string, pool: string[], opts?: RunOptions & { seed?: number }) => void;
   onContinue: () => void;
 }
 
@@ -54,6 +57,22 @@ export default function StartScreen({ savedRun, stats, onOpenSettings, onStart, 
     setPool([nationId, ...others.slice(0, MIN_POOL - 1), ...pool.filter((x) => NEUTRAL_SETS[x])]);
   };
   const [showHof, setShowHof] = useState(false);
+  const [showAch, setShowAch] = useState(false);
+  const [showDaily, setShowDaily] = useState(false);
+  const [showRank, setShowRank] = useState(false);
+  const rankMax = Math.min(MAX_RANK, stats.rankUnlocked ?? 0);
+  const [rank, setRank] = useState(() => Math.min(rankMax, Number(localStorage.getItem('eos-rank') ?? 0) || 0));
+  useEffect(() => {
+    try {
+      localStorage.setItem('eos-rank', String(rank));
+    } catch {
+      /* ignore */
+    }
+  }, [rank]);
+  const daily = dailyParams();
+  const dailyBest = stats.dailyBest?.[daily.key];
+  const achCount = Object.keys(stats.achievements ?? {}).filter((id) => ACHIEVEMENTS.some((a) => a.id === id)).length;
+  const [pendingDaily, setPendingDaily] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
   const [confirmNew, setConfirmNew] = useState(false);
   const nation = NATION_MAP[focusId];
@@ -77,8 +96,17 @@ export default function StartScreen({ savedRun, stats, onOpenSettings, onStart, 
       return;
     }
     if (missing > 0) return;
-    onStart(nationId, [...new Set([nationId, ...pool])]);
+    onStart(nationId, [...new Set([nationId, ...pool])], { rank });
   };
+  const startDaily = () => {
+    sound.unlock();
+    if (active && !pendingDaily) {
+      setPendingDaily(true);
+      return;
+    }
+    onStart(daily.nationId, daily.pool, { seed: daily.seed, daily: daily.key, dailyMod: daily.mod.id });
+  };
+  const wide = vw >= 760;
 
   const nationCard = (n: (typeof NATIONS)[number]) => {
     const on = inPool(n.id);
@@ -134,11 +162,18 @@ export default function StartScreen({ savedRun, stats, onOpenSettings, onStart, 
               Empires of Synergy
             </h1>
           )}
-          <button className="btn-stone px-2 py-1 text-sm" onClick={() => setShowHelp(true)}>
-            <UiIcon name="book" size={16} /> Jak hrát
+          <button className="btn-gold px-2 py-1 text-sm" onClick={() => setShowDaily(true)} aria-label="Denní výzva">
+            <Art k="scroll" size={18} /> {wide ? 'Denní výzva' : 'Výzva'}
+            {dailyBest !== undefined && <span className="rounded bg-stone-900/80 px-1 text-[10px] text-amber-100">{dailyBest}</span>}
           </button>
-          <button className="btn-stone px-2 py-1 text-sm" onClick={() => setShowHof(true)}>
-            <UiIcon name="trophy" size={16} /> Síň slávy
+          <button className="btn-stone px-2 py-1 text-sm" onClick={() => setShowAch(true)} aria-label="Úspěchy">
+            <Art k="trophy" size={16} /> {wide ? 'Úspěchy' : ''} <span className="text-[11px] opacity-80">{achCount}/{ACHIEVEMENTS.length}</span>
+          </button>
+          <button className="btn-stone px-2 py-1 text-sm" onClick={() => setShowHelp(true)} aria-label="Jak hrát">
+            <UiIcon name="book" size={16} /> {wide ? 'Jak hrát' : ''}
+          </button>
+          <button className="btn-stone px-2 py-1 text-sm" onClick={() => setShowHof(true)} aria-label="Síň slávy">
+            <UiIcon name="trophy" size={16} /> {wide ? 'Síň slávy' : ''}
           </button>
           <button className="btn-stone px-2 py-1" onClick={onOpenSettings} aria-label="Nastavení">
             <UiIcon name="gear" size={16} />
@@ -316,6 +351,28 @@ export default function StartScreen({ savedRun, stats, onOpenSettings, onStart, 
                 <UiIcon name="continue" size={18} />
               </button>
             )}
+            <div className="parchment-dark flex items-center gap-1 rounded-xl px-1 py-0.5 text-amber-50">
+              <button className="rounded px-1.5 text-lg font-bold leading-none disabled:opacity-25" disabled={rank <= 0} onClick={() => setRank((r) => Math.max(0, r - 1))} aria-label="Nižší hodnost">
+                ‹
+              </button>
+              <button className="min-w-0 flex-1 text-center leading-tight" onClick={() => setShowRank(true)}>
+                <span className="block text-[9px] uppercase tracking-wide opacity-70">Hodnost {rank > 0 ? `· ${describeMods(rankMods(rank)).length} postihy` : ''}</span>
+                <span className="title-font block truncate text-sm font-bold">
+                  {'★'.repeat(rank)}
+                  {rank > 0 ? ' ' : ''}
+                  {RANKS[rank].name}
+                </span>
+              </button>
+              <button
+                className="rounded px-1.5 text-lg font-bold leading-none disabled:opacity-25"
+                disabled={rank >= rankMax}
+                onClick={() => setRank((r) => Math.min(rankMax, r + 1))}
+                aria-label="Vyšší hodnost"
+                title={rank >= rankMax && rank < MAX_RANK ? 'Další hodnost odemknete dokončením výpravy (10 vítězství) v této hodnosti' : undefined}
+              >
+                ›
+              </button>
+            </div>
             {confirmNew && <div className="rounded bg-red-900/80 px-2 py-1 text-center text-[11px] font-bold text-amber-50">Rozehraná výprava bude ukončena. Klikněte znovu.</div>}
             <button className={`btn-gold w-full ${missing ? '' : 'pulse-glow'} ${short ? 'py-1.5 text-lg' : 'py-2.5 text-xl'}`} onClick={start} disabled={missing > 0}>
               {missing > 0 ? (
@@ -343,6 +400,95 @@ export default function StartScreen({ savedRun, stats, onOpenSettings, onStart, 
           <HelpContent />
         </Modal>
       )}
+      {showRank && (
+        <Modal title="Hodnosti" onClose={() => setShowRank(false)}>
+          <p className="mb-2 text-sm text-stone-700">Dokončete výpravu (10 vítězství) a odemknete další hodnost. Postihy se sčítají.</p>
+          <div className="space-y-1">
+            {RANKS.map((r) => {
+              const locked = r.id > rankMax;
+              return (
+                <button
+                  key={r.id}
+                  disabled={locked}
+                  onClick={() => {
+                    setRank(r.id);
+                    setShowRank(false);
+                  }}
+                  className={`flex w-full items-center gap-2 rounded p-1.5 text-left text-sm ${r.id === rank ? 'bg-amber-300/70' : 'bg-stone-900/5'} ${locked ? 'opacity-45' : 'hover:bg-amber-200/70'}`}
+                >
+                  <span className="w-[4.5rem] shrink-0 text-xs text-amber-700">{'★'.repeat(r.id) || '–'}</span>
+                  <span className="flex-1">
+                    <b>{r.name}</b> <span className="text-stone-700">· {r.adds}</span>
+                  </span>
+                  {locked ? <UiIcon name="lock" size={14} /> : (stats.rankBeaten ?? -1) >= r.id ? <Art k="trophy" size={16} /> : null}
+                </button>
+              );
+            })}
+          </div>
+          {rank > 0 && <div className="mt-2 text-xs text-stone-700">Celkem: {describeMods(rankMods(rank)).join(' · ')}</div>}
+        </Modal>
+      )}
+      {showDaily && (
+        <Modal title={`Denní výzva · ${daily.label}`} onClose={() => setShowDaily(false)}>
+          <div className="flex items-center gap-3">
+            <Art k={`flag:${NATION_MAP[daily.nationId]?.flag}`} size={52} />
+            <div className="min-w-0">
+              <div className="title-font text-xl font-bold leading-tight">{NATION_MAP[daily.nationId]?.adjective}</div>
+              <div className="text-xs text-stone-700">Stejný národ, obchod i soupeři pro všechny hráče – jen dnes.</div>
+            </div>
+          </div>
+          <div className="mt-2 flex items-center gap-2 rounded-lg bg-amber-200/70 p-2" style={{ border: '2px solid #1c1917' }}>
+            <Art k={daily.mod.art} size={36} />
+            <div className="leading-tight">
+              <div className="font-bold">{daily.mod.name}</div>
+              <div className="text-sm text-stone-800">{daily.mod.desc}</div>
+            </div>
+          </div>
+          <div className="mt-2 text-xs font-bold text-stone-700">Národy výpravy</div>
+          <div className="mt-0.5 flex flex-wrap gap-1">
+            {daily.pool.map((id) => (
+              <span key={id} className="flex items-center gap-1 rounded bg-stone-900/10 px-1 py-0.5 text-[11px] font-bold">
+                <Art k={NATION_MAP[id] ? `flag:${NATION_MAP[id].flag}` : (NEUTRAL_SETS[id]?.art ?? 'flag')} size={16} />
+                {NATION_MAP[id]?.name ?? NEUTRAL_SETS[id]?.name}
+              </span>
+            ))}
+          </div>
+          <div className="mt-2 text-sm">
+            Dnešní rekord: <b>{dailyBest ?? '—'}</b> {dailyBest !== undefined ? 'vítězství' : ''}
+          </div>
+          {pendingDaily && <div className="mt-2 rounded bg-red-900/80 px-2 py-1 text-center text-[11px] font-bold text-amber-50">Rozehraná výprava bude ukončena. Klikněte znovu.</div>}
+          <button className="btn-gold mt-3 w-full text-lg" onClick={startDaily}>
+            <Art k="scroll" size={20} /> {pendingDaily ? 'Opravdu začít' : 'Přijmout výzvu'}
+          </button>
+        </Modal>
+      )}
+      {showAch && (
+        <Modal title={`Úspěchy · ${achCount}/${ACHIEVEMENTS.length}`} wide onClose={() => setShowAch(false)}>
+          <div className="grid gap-1.5 sm:grid-cols-2">
+            {ACHIEVEMENTS.map((a) => {
+              const got = !!stats.achievements?.[a.id];
+              const pr = a.progress?.(stats);
+              return (
+                <div key={a.id} className={`flex items-center gap-2 rounded-lg p-1.5 ${got ? 'bg-amber-300/60' : 'bg-stone-900/5'}`} style={{ border: got ? '2px solid #b45309' : '2px solid transparent' }}>
+                  <span style={{ filter: got ? undefined : 'grayscale(1)', opacity: got ? 1 : 0.5 }}>
+                    <Art k={a.art} size={32} />
+                  </span>
+                  <div className="min-w-0 flex-1 leading-tight">
+                    <div className="text-sm font-bold">{a.name}</div>
+                    <div className="text-[11px] text-stone-700">{a.desc}</div>
+                    {pr && !got && (
+                      <div className="mt-0.5 h-1.5 overflow-hidden rounded bg-stone-900/15">
+                        <div className="h-full bg-amber-600" style={{ width: `${(100 * pr[0]) / pr[1]}%` }} />
+                      </div>
+                    )}
+                  </div>
+                  {got && <span className="text-lg text-green-800">✓</span>}
+                </div>
+              );
+            })}
+          </div>
+        </Modal>
+      )}
       {showHof && (
         <Modal title="Síň slávy" onClose={() => setShowHof(false)}>
           {stats.hallOfFame.length === 0 ? (
@@ -355,6 +501,8 @@ export default function StartScreen({ savedRun, stats, onOpenSettings, onStart, 
                   <Art k={`flag:${NATION_MAP[h.nationId]?.flag ?? h.nationId}`} size={24} />
                   <span className="flex-1">
                     <b>{NATION_MAP[h.nationId]?.name}</b> · {h.wins} výher · den {h.day} · úr. {h.level}
+                    {h.daily && <span className="ml-1 rounded bg-amber-400 px-1 text-[10px] font-bold">Výzva {h.daily.slice(5).split('-').reverse().map(Number).join('. ')}.</span>}
+                    {!!h.rank && <span className="ml-1 text-[11px] font-bold text-amber-700">{'★'.repeat(h.rank)} {RANKS[h.rank]?.name}</span>}
                   </span>
                   <span className={`text-xs font-bold ${h.result === 'VICTORY' ? 'text-green-800' : 'text-stone-600'}`}>{RESULT_LABEL[h.result]}</span>
                 </div>
