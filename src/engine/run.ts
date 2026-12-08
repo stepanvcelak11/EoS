@@ -1,5 +1,5 @@
 // Průběh výpravy: zlato, úrovně, obchod se zamykáním, batoh, pevnost, slučování 3 kopií, volby a výsledky bojů
-import { GOLD_UNITS, ITEMS, ITEM_MAP, RARITY_COST, copiesOf, itemCostRes } from '../data/items';
+import { COMMON_ITEMS, GOLD_UNITS, ITEMS, ITEM_MAP, ITEM_NATION, RARITY_COST, copiesOf, itemCostRes } from '../data/items';
 import { NATION_MAP } from '../data/nations';
 import { CHOICE_MAP, ENCOUNTERS, ENCOUNTER_DAYS, PERKS, PERK_MAP, SHIPMENTS } from '../data/choices';
 import type { Cost, Resource, EncounterEffect, FortSlot, ItemDef, OwnedItem, Rarity, RunState, ShopOffer, SideSetup, SlotType, Star } from '../types/game';
@@ -233,6 +233,10 @@ export function computeIncome(state: RunState): IncomeBreakdown {
 }
 
 function itemAllowed(state: RunState, def: ItemDef): boolean {
+  if (state.pool && !COMMON_ITEMS.has(def.id)) {
+    const n = ITEM_NATION[def.id];
+    if (!n || !state.pool.includes(n)) return false;
+  }
   const banned = NATION_MAP[state.nationId]?.bannedTags ?? [];
   return !def.tags.some((t) => banned.includes(t));
 }
@@ -273,7 +277,7 @@ export function newOwned(itemId: string, star: Star = 1): OwnedItem {
   return { uid: uid('it'), itemId, star, sellBonus: 0 };
 }
 
-export function createRun(nationId: string, seed?: number): RunState {
+export function createRun(nationId: string, seed?: number, pool?: string[]): RunState {
   const s = seed ?? Math.floor(Math.random() * 2 ** 31);
   const rng = new Rng(s);
   const nation = NATION_MAP[nationId];
@@ -289,6 +293,7 @@ export function createRun(nationId: string, seed?: number): RunState {
     runId: uid('run'),
     seed: s,
     nationId,
+    pool: pool && pool.length ? [...new Set([nationId, ...pool])] : undefined,
     day: 1,
     gold: 0,
     res: { FOOD: 12, WOOD: 12, STONE: 4 },

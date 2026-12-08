@@ -112,9 +112,9 @@ export default function App() {
     void saveStats(next);
   }, []);
 
-  const startRun = (nationId: string) => {
+  const startRun = (nationId: string, pool: string[]) => {
     if (run && run.phase !== 'ENDED') updateStats((s) => upsertHof(s, hofEntry(run, run.victoryShown ? 'VICTORY' : 'ABANDONED')));
-    const r = createRun(nationId);
+    const r = createRun(nationId, undefined, pool);
     updateStats((s) => ({ ...s, totalRuns: s.totalRuns + 1, nationPlays: { ...s.nationPlays, [nationId]: (s.nationPlays[nationId] ?? 0) + 1 } }));
     setRun(r);
     setScreen('SHOP');

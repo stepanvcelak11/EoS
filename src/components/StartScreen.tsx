@@ -6,27 +6,52 @@ import { sound } from '../engine/soundEngine';
 import type { GlobalStats, RunState, Tag } from '../types/game';
 import { HelpContent } from './HelpContent';
 import { viewSize } from '../utils/zoom';
-import { Art, DifficultyBadge, Modal, TagChip, UiIcon } from './ui';
+import { Art, DifficultyBadge, ItemDetail, ItemTile, Modal, TagChip, UiIcon } from './ui';
+import { ITEM_MAP, MIN_POOL, NATION_SETS } from '../data/items';
 
 interface Props {
   savedRun: RunState | null;
   stats: GlobalStats;
   muted: boolean;
   onToggleMute: () => void;
-  onStart: (nationId: string) => void;
+  onStart: (nationId: string, pool: string[]) => void;
   onContinue: () => void;
 }
 
 const RESULT_LABEL: Record<string, string> = { VICTORY: 'Vítězství', DEFEAT: 'Porážka', ABANDONED: 'Opuštěno' };
 
 export default function StartScreen({ savedRun, stats, muted, onToggleMute, onStart, onContinue }: Props) {
-  const [nationId, setNationId] = useState('britain');
+  const [nationId, setNationId] = useState(() => loadPick().leader);
+  const [pool, setPool] = useState<string[]>(() => loadPick().pool);
+  const [focusId, setFocusId] = useState(() => loadPick().leader);
+  const [itemInfo, setItemInfo] = useState<string | null>(null);
+  useEffect(() => {
+    try {
+      localStorage.setItem(PICK_KEY, JSON.stringify({ leader: nationId, pool }));
+    } catch {
+      /* ignore */
+    }
+  }, [nationId, pool]);
+  const inPool = (id: string) => id === nationId || pool.includes(id);
+  const poolCount = new Set([nationId, ...pool]).size;
+  const missing = Math.max(0, MIN_POOL - poolCount);
+  const toggle = (id: string) => {
+    if (id === nationId) return;
+    setPool((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
+  };
+  const randomPool = () => {
+    const others = NATIONS.map((n) => n.id).filter((id) => id !== nationId);
+    for (let i = others.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [others[i], others[j]] = [others[j], others[i]];
+    }
+    setPool([nationId, ...others.slice(0, MIN_POOL - 1)]);
+  };
   const [showHof, setShowHof] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
   const [confirmNew, setConfirmNew] = useState(false);
-  const [diffFilter, setDiffFilter] = useState<0 | 1 | 2 | 3>(0);
-  const nation = NATION_MAP[nationId];
-  const list = NATIONS.filter((n) => !diffFilter || n.difficulty === diffFilter);
+  const nation = NATION_MAP[focusId];
+  const list = NATIONS;
   const active = savedRun && savedRun.phase !== 'ENDED' ? savedRun : null;
   const [short, setShort] = useState(() => viewSize().h < 520);
   const [vw, setVw] = useState(() => viewSize().w);
@@ -45,28 +70,39 @@ export default function StartScreen({ savedRun, stats, muted, onToggleMute, onSt
       setConfirmNew(true);
       return;
     }
-    onStart(nationId);
+    if (missing > 0) return;
+    onStart(nationId, [...new Set([nationId, ...pool])]);
   };
 
   const nationCard = (n: (typeof NATIONS)[number]) => {
-    const on = n.id === nationId;
+    const on = inPool(n.id);
+    const lead = n.id === nationId;
+    const foc = n.id === focusId;
     return (
       <button
         key={n.id}
         onClick={() => {
           sound.unlock();
-          setNationId(n.id);
           setConfirmNew(false);
+          if (foc || !on) toggle(n.id);
+          setFocusId(n.id);
         }}
         className={`relative flex flex-col items-center justify-center rounded-lg transition ${short ? 'gap-0.5 px-0.5 py-1' : 'gap-1 p-1.5'} ${on ? 'bg-amber-200 shadow-lg' : 'bg-amber-50/60 hover:-translate-y-0.5 hover:bg-amber-100'}`}
-        style={{ border: on ? '3px solid #1c1917' : '2px solid rgba(28,25,23,0.3)', boxShadow: on ? '0 0 0 2px #fbbf24, 0 4px 10px rgba(0,0,0,0.35)' : undefined }}
+        style={{ border: on ? '2px solid #1c1917' : '2px solid rgba(28,25,23,0.25)', boxShadow: foc ? '0 0 0 3px #fbbf24, 0 4px 10px rgba(0,0,0,0.35)' : undefined, opacity: on ? 1 : 0.72 }}
       >
+        <span className="absolute left-1 top-1 flex h-4 w-4 items-center justify-center rounded text-[11px] font-bold leading-none" style={{ background: on ? '#15803d' : 'rgba(28,25,23,0.12)', color: '#fff', border: '1px solid #1c1917' }}>
+          {on ? '✓' : ''}
+        </span>
+        {lead && (
+          <span className="absolute right-0.5 top-0.5">
+            <Art k="crown" size={short ? 16 : 20} />
+          </span>
+        )}
         <Art k={`flag:${n.flag}`} size={short ? 28 : 40} />
         <span className={`text-center font-bold leading-tight ${short ? 'text-[10px]' : 'text-xs'}`}>{n.name}</span>
         <span className="text-[10px] font-bold leading-none" style={{ color: DIFF_COL[n.difficulty] }}>
           {'◆'.repeat(n.difficulty)}
         </span>
-        {stats.nationPlays[n.id] ? <span className="absolute right-1 top-0.5 text-[9px] font-bold text-stone-500">{stats.nationPlays[n.id]}×</span> : null}
       </button>
     );
   };
@@ -109,13 +145,22 @@ export default function StartScreen({ savedRun, stats, muted, onToggleMute, onSt
         <div className={`mx-auto flex min-h-0 w-full gap-2 ${short ? 'mt-1 flex-1' : 'mb-1'}`} style={{ maxWidth: short ? undefined : Math.max(760, Math.min(1040, vw * 0.66)), maxHeight: short ? undefined : 560 }}>
           <section className="parchment flex min-h-0 min-w-0 flex-1 flex-col rounded-xl p-2" style={{ background: 'linear-gradient(135deg, rgba(244,234,208,0.95), rgba(226,204,154,0.95))' }}>
             <div className="mb-1.5 flex items-center justify-between gap-2">
-              <h2 className={`title-font font-bold ${short ? 'text-base' : 'text-xl'}`}>Zvolte národ</h2>
-              <div className="flex gap-1 text-[11px]">
-                {([0, 1, 2, 3] as const).map((d) => (
-                  <button key={d} className={`rounded px-2 py-0.5 font-bold ${diffFilter === d ? 'bg-stone-900 text-amber-100' : 'bg-stone-900/10'}`} onClick={() => setDiffFilter(d)}>
-                    {d === 0 ? 'Vše' : d === 1 ? 'Snadné' : d === 2 ? 'Střední' : 'Těžké'}
-                  </button>
-                ))}
+              <div className="min-w-0 leading-tight">
+                <h2 className={`title-font font-bold ${short ? 'text-base' : 'text-xl'}`}>Národy výpravy</h2>
+                <div className={`font-bold ${short ? 'text-[10px]' : 'text-xs'} ${missing ? 'text-red-800' : 'text-green-800'}`}>
+                  Vybráno {poolCount} z min. {MIN_POOL} · jejich předměty budou v obchodě
+                </div>
+              </div>
+              <div className="flex shrink-0 gap-1 text-[11px]">
+                <button className="rounded bg-stone-900/10 px-2 py-0.5 font-bold hover:bg-stone-900/20" onClick={randomPool}>
+                  Náhodně
+                </button>
+                <button className="rounded bg-stone-900/10 px-2 py-0.5 font-bold hover:bg-stone-900/20" onClick={() => setPool(NATIONS.map((n) => n.id))}>
+                  Vše
+                </button>
+                <button className="rounded bg-stone-900/10 px-2 py-0.5 font-bold hover:bg-stone-900/20" onClick={() => setPool([nationId])}>
+                  Nic
+                </button>
               </div>
             </div>
             <div className={`grid min-h-0 grid-cols-5 gap-1.5 overflow-y-auto scrollbar-thin p-0.5 ${short ? 'flex-1 auto-rows-fr' : ''}`}>{list.map(nationCard)}</div>
@@ -146,6 +191,36 @@ export default function StartScreen({ savedRun, stats, muted, onToggleMute, onSt
                   ))}
                 </ul>
                 <p className={`mt-1 italic text-stone-600 ${short ? 'text-[10px]' : 'text-xs'}`}>{nation.difficultyNote}</p>
+                <div className={`mt-1.5 font-bold text-stone-800 ${short ? 'text-[10px]' : 'text-xs'}`}>Předměty národa</div>
+                <div className="mt-0.5 grid grid-cols-8 gap-0.5">
+                  {(NATION_SETS[nation.id] ?? []).map((id) => (
+                    <button key={id} onClick={() => setItemInfo(id)} title={ITEM_MAP[id]?.name}>
+                      <ItemTile def={ITEM_MAP[id]} size={short ? 24 : 29} />
+                    </button>
+                  ))}
+                </div>
+                <div className="mt-1.5 flex gap-1">
+                  {nation.id === nationId ? (
+                    <span className="flex flex-1 items-center justify-center gap-1 rounded bg-amber-300/60 px-1 py-1 text-[11px] font-bold">
+                      <Art k="crown" size={14} /> Vůdčí národ – jeho bonusy platí
+                    </span>
+                  ) : (
+                    <>
+                      <button className={`flex-1 rounded px-1 py-1 text-[11px] font-bold ${inPool(nation.id) ? 'bg-stone-900/10' : 'bg-green-700 text-white'}`} onClick={() => toggle(nation.id)}>
+                        {inPool(nation.id) ? 'Odebrat' : '+ Přidat'}
+                      </button>
+                      <button
+                        className="flex flex-1 items-center justify-center gap-1 rounded bg-stone-900 px-1 py-1 text-[11px] font-bold text-amber-100"
+                        onClick={() => {
+                          setNationId(nation.id);
+                          setPool((p) => (p.includes(nation.id) ? p : [...p, nation.id]));
+                        }}
+                      >
+                        <Art k="crown" size={14} /> Hrát za něj
+                      </button>
+                    </>
+                  )}
+                </div>
               </div>
             )}
             {!short && (
@@ -169,13 +244,27 @@ export default function StartScreen({ savedRun, stats, muted, onToggleMute, onSt
               </button>
             )}
             {confirmNew && <div className="rounded bg-red-900/80 px-2 py-1 text-center text-[11px] font-bold text-amber-50">Rozehraná výprava bude ukončena. Klikněte znovu.</div>}
-            <button className={`btn-gold pulse-glow w-full ${short ? 'py-1.5 text-lg' : 'py-2.5 text-xl'}`} onClick={start}>
-              <UiIcon name="swords" size={20} /> {confirmNew ? 'Opravdu začít' : 'Nová výprava'}
+            <button className={`btn-gold w-full ${missing ? '' : 'pulse-glow'} ${short ? 'py-1.5 text-lg' : 'py-2.5 text-xl'}`} onClick={start} disabled={missing > 0}>
+              {missing > 0 ? (
+                <span className="text-base">Vyberte ještě {missing} {missing === 1 ? 'národ' : missing < 5 ? 'národy' : 'národů'}</span>
+              ) : (
+                <>
+                  <Art k={`flag:${NATION_MAP[nationId]?.flag}`} size={22} /> {confirmNew ? 'Opravdu začít' : 'Nová výprava'}
+                </>
+              )}
             </button>
           </aside>
         </div>
       </div>
 
+      {itemInfo && ITEM_MAP[itemInfo] && (
+        <Modal onClose={() => setItemInfo(null)}>
+          <ItemDetail def={ITEM_MAP[itemInfo]} star={1} />
+          <button className="btn-stone mt-3 w-full" onClick={() => setItemInfo(null)}>
+            Zavřít
+          </button>
+        </Modal>
+      )}
       {showHelp && (
         <Modal title="Jak hrát" wide onClose={() => setShowHelp(false)}>
           <HelpContent />
@@ -203,6 +292,17 @@ export default function StartScreen({ savedRun, stats, muted, onToggleMute, onSt
       )}
     </div>
   );
+}
+
+const PICK_KEY = 'eos-nation-pick';
+function loadPick(): { leader: string; pool: string[] } {
+  try {
+    const v = JSON.parse(localStorage.getItem(PICK_KEY) ?? 'null');
+    if (v && NATION_MAP[v.leader] && Array.isArray(v.pool)) return { leader: v.leader, pool: v.pool.filter((x: string) => NATION_MAP[x]) };
+  } catch {
+    /* ignore */
+  }
+  return { leader: 'britain', pool: ['britain', 'netherlands', 'spain', 'france', 'russia', 'sweden', 'ottoman', 'prussia'] };
 }
 
 const DIFF_COL = { 1: '#15803d', 2: '#c2410c', 3: '#b91c1c' } as const;

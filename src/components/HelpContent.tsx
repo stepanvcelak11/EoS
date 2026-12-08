@@ -65,7 +65,7 @@ export function HelpContent() {
         Boj probíhá sám. Každý předmět má odpočet a po jeho naplnění vystřelí: poškodí, dá štít, léčí, zapálí, otráví, zrychlí nebo spustí sousedy. <b>Štít</b> pohlcuje poškození, <b>jed</b> jím proniká, <b>hoření</b> každou sekundu zraňuje a slábne. <b>Protiútok</b> udeří silou podle vašeho aktuálního štítu – obranné pevnosti tak umí i útočit. Po 30 s přichází vyčerpání zásob, které zraňuje obě strany stále víc.
       </Row>
       <Row icon="flag:britain" title="Národy">
-        Každý z 15 národů má vlastní styl a obtížnost – mění sílu typů jednotek, ekonomiku či pravidla pevnosti.
+        Každý z 15 národů má <b>vlastní sadu 8 předmětů</b>. Před výpravou vyberete <b>alespoň 8 národů</b> – v obchodě a truhlách se pak objevují jen jejich předměty (hospodářské stavby jsou společné). Jeden z nich je <b>vůdčí</b> (korunka): jeho bonusy platí pro vaši pevnost. Kombinujte národy, jejichž předměty spolu ladí.
       </Row>
       <p className="pt-2 text-center text-[9px] text-stone-500">{screenInfo()}</p>
     </div>

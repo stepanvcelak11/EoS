@@ -219,6 +219,8 @@ export interface RunState {
   runId: string;
   seed: number;
   nationId: string;
+  /** národy, jejichž předměty se objevují v obchodě (min. 8) */
+  pool?: string[];
   day: number;
   gold: number;
   res: { FOOD: number; WOOD: number; STONE: number };
