@@ -1,9 +1,10 @@
 // Encyklopedie předmětů – všechny předměty podle národů a sad
 import { useMemo, useState } from 'react';
-import { COMMON_ITEMS, ITEMS, ITEM_MAP, NATION_SETS, NEUTRAL_SETS, POTIONS, RARITY_COLOR, RARITY_LABEL } from '../data/items';
+import { ITEMS, ITEM_MAP, NATION_SETS, NEUTRAL_SETS, POTIONS, RARITY_COLOR, RARITY_LABEL } from '../data/items';
 import { NATIONS, NATION_MAP } from '../data/nations';
 import type { ItemDef, Star } from '../types/game';
-import { Art, ItemTile, StarExtras, TagChip, TierLines, UiIcon, describeLines } from './ui';
+import { Art, ItemTile, StarExtras, TierLines, UiIcon, describeLines } from './ui';
+import { KIND_LABEL } from './describe';
 
 interface Group {
   id: string;
@@ -16,9 +17,9 @@ interface Group {
 const GROUPS: Group[] = [
   ...NATIONS.map((n) => ({ id: n.id, name: n.name, art: `flag:${n.flag}`, desc: n.description, items: NATION_SETS[n.id] ?? [] })),
   ...Object.entries(NEUTRAL_SETS).map(([id, s]) => ({ id, name: s.name, art: s.art, desc: `Neutrální sada – vždy ve hře. ${s.desc}`, items: s.items })),
-  { id: 'econ', name: 'Hospodářství', art: 'house', desc: 'Hospodářské stavby jsou společné všem národům a fungují i z batohu.', items: [...COMMON_ITEMS] },
-  { id: 'cursed', name: 'Prokleté předměty', art: 'cursed_crown', desc: 'Jen od Temného hraběte. Velmi silné, ale s kletbou, která škodí vaší pevnosti, a nelze je prodat.', items: ITEMS.filter((d) => d.special === 'CURSED').map((d) => d.id) },
-  { id: 'forged', name: 'Kované předměty', art: 'forged_cuts', desc: 'Jen od Mistra kováře. Mistrovské zbraně, které se v obchodě neprodávají.', items: ITEMS.filter((d) => d.special === 'FORGED').map((d) => d.id) },
+  { id: 'cursed', name: 'Prokleté předměty', art: 'cursed_crown', desc: 'Jen ze setkání. Velmi silné, ale s kletbou a nelze je prodat.', items: ITEMS.filter((d) => d.special === 'CURSED').map((d) => d.id) },
+  { id: 'forged', name: 'Kované předměty', art: 'forged_cuts', desc: 'Ze setkání a z Kovadliny. Mistrovské zbraně, které se v obchodě neprodávají.', items: ITEMS.filter((d) => d.special === 'FORGED').map((d) => d.id) },
+  { id: 'special', name: 'Zvláštní předměty', art: 'chess', desc: 'Jen ze setkání a efektů předmětů (karty, kuriozity).', items: ITEMS.filter((d) => d.special === 'SPECIAL').map((d) => d.id) },
   { id: 'potions', name: 'Lektvary a esence', art: 'vial_red', desc: 'Objevují se v obchodě od 2. dne. Přetáhněte je na předmět – vylepšení je trvalé a zůstane i po sloučení.', items: POTIONS.map((p) => p.id) },
 ];
 
@@ -118,9 +119,7 @@ function CodexCard({ def, star }: { def: ItemDef; star: Star }) {
           <span className="rounded px-1 text-[9px] font-bold leading-4 text-stone-900" style={{ background: RARITY_COLOR[def.rarity], border: '1px solid #1c1917' }}>
             {RARITY_LABEL[def.rarity]}
           </span>
-          {def.tags.map((t) => (
-            <TagChip key={t} tag={t} />
-          ))}
+          {def.kind && <span className="rounded bg-stone-900/80 px-1 text-[9px] font-bold leading-4 text-amber-50">{KIND_LABEL[def.kind]}</span>}
         </div>
         <div className="text-[11px] font-bold text-stone-600">{def.potion ? `Lektvar · ${def.potion.price} zl.` : def.cooldown ? `Časovač ${fmtCd(def.cooldown)} s` : 'Pasivní'}</div>
         <div className="mt-0.5">

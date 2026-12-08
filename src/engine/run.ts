@@ -1,25 +1,30 @@
 // Průběh výpravy: zlato, úrovně, obchod se zamykáním, batoh, pevnost, slučování 3 kopií, volby a výsledky bojů
-import { COMMON_ITEMS, GOLD_UNITS, ITEMS, ITEM_MAP, ITEM_NATION, NATION_SETS, POTIONS, RARITY_COST, copiesOf, defAtStar, growsWithBattles, itemCostRes, starMult } from '../data/items';
+import { ITEMS, ITEM_MAP, ITEM_NATION, NATION_SETS, POTIONS, RARITY_COST, itemCost } from '../data/items';
+import { CARD_IDS, FORGED_IDS } from '../data/neutral';
 import { NATION_MAP } from '../data/nations';
 import { BLESSINGS, CHOICE_MAP, ENCOUNTERS, ENCOUNTER_DAYS, PERKS, PERK_MAP, SHIPMENTS, VISITORS } from '../data/choices';
-import type { Cost, Resource, EncounterEffect, FortSlot, ItemDef, ItemMods, OwnedItem, Rarity, RunState, ShopOffer, SideSetup, SlotType, Star } from '../types/game';
+import type { Cost, EncounterEffect, Fx, FxDo, FortSlot, ItemDef, ItemMods, OwnedItem, Rarity, RunState, ShopOffer, SideSetup, SlotType, Star } from '../types/game';
 import { Rng, uid } from '../utils/rng';
 import { DAILY_MODS, combineMods, rankMods, type RunMods } from '../data/modes';
-import { FORT_SIZE, computeFort, computeMaxHp, slotsForLevel, unityCounts } from './stats';
+import { FORT_COLS, FORT_SIZE, computeFort, computeMaxHp, itemNations, selTargets, slotsForLevel, unityCounts } from './stats';
 
-export const RUN_VERSION = 7;
+export const RUN_VERSION = 8;
 export const XP_COST = 4;
 export const XP_GAIN = 4;
-export const REROLL_COST = 1;
+/** přehození obchodu: 3 zl., po 15 přehozeních +2 zl. za každé další (jako v originále) */
+export const REROLL_COST = 3;
+export function rerollCost(state: Pick<RunState, 'rerollCount'>): number {
+  return REROLL_COST + 2 * Math.max(0, state.rerollCount - 14);
+}
 export const WIN_GOAL = 10;
 export const BASE_STASH = 10;
 export const START_LIVES = 10;
 /** úrovně nejsou omezené – za 10. úrovní už jen roste pevnost, příjem a truhly */
 export const MAX_LEVEL = Infinity;
 /** kumulativní XP pro úroveň l (1 → 0, 2 → 4, 3 → 10, … 10 → 108, dál stále rychleji) */
-/** XP potřebné na další úroveň – podle originálu (4 × úroveň + 48), v naší měně ÷ 5 */
+/** XP potřebné na další úroveň – podle originálu (4 × úroveň + 48) */
 export function levelStepXp(l: number): number {
-  return Math.round((4 * l + 48) / 5);
+  return 4 * l + 48;
 }
 /** Celkové XP pro dosažení úrovně l */
 export function levelXp(l: number): number {
@@ -110,36 +115,8 @@ export interface IncomeBreakdown {
   nation: number;
   items: number;
   interest: number;
-  mine: number;
   total: number;
 }
-
-/** Předměty s efektem „na začátku dne“ fungují z pevnosti i z batohu */
-function dayPassiveSum(state: RunState, kind: 'DAY_GOLD' | 'DAY_XP'): number {
-  let sum = 0;
-  const all: (OwnedItem | null)[] = [...state.slots.map((s, i) => (i < unlockedSlots(state) ? s.item : null)), ...state.stash];
-  for (const it of all) {
-    if (!it) continue;
-    const def = defAtStar(ITEM_MAP[it.itemId], it.star);
-    for (const p of def.passives) if (p.k === kind) sum += p.v * copiesMult(it.star);
-  }
-  return sum;
-}
-
-function copiesMult(star: Star): number {
-  return star === 1 ? 1 : star === 2 ? 2 : 4;
-}
-
-// ---------------------------------------------------------------------------
-// Osada: osadníci a suroviny
-// ---------------------------------------------------------------------------
-
-export const START_VILLAGERS = 5;
-export const MAX_VILLAGERS = Infinity;
-/** Výnos jednoho osadníka za den */
-export const GATHER_RATE: Record<Resource, number> = { FOOD: 5, WOOD: 4, STONE: 3, GOLD: 2 };
-export const RES_LABEL: Record<Resource, string> = { FOOD: 'Jídlo', WOOD: 'Dřevo', STONE: 'Kámen', GOLD: 'Zlato' };
-export const RES_ART: Record<Resource, string> = { FOOD: 'food', WOOD: 'wood', STONE: 'stone', GOLD: 'gold' };
 
 function ownedAll(state: RunState): OwnedItem[] {
   const out: OwnedItem[] = [];
@@ -148,133 +125,59 @@ function ownedAll(state: RunState): OwnedItem[] {
   return out;
 }
 
-function passiveTotal(state: RunState, kind: 'GATHER' | 'VILLAGERS', res?: Resource): number {
-  let sum = 0;
-  for (const it of ownedAll(state)) for (const p of defAtStar(ITEM_MAP[it.itemId], it.star).passives) if (p.k === kind && (!res || p.res === res)) sum += p.v * copiesMult(it.star);
-  return sum;
-}
-
-export function totalVillagers(state: RunState): number {
-  return state.villagers + passiveTotal(state, 'VILLAGERS');
-}
-
-/** Rozdělení osadníků (oříznuté na aktuální počet; zbytek sbírá jídlo) */
-export function workForce(state: RunState): Record<Resource, number> {
-  let left = totalVillagers(state);
-  const gold = Math.min(state.work.GOLD, left);
-  left -= gold;
-  const stone = Math.min(state.work.STONE, left);
-  left -= stone;
-  const wood = Math.min(state.work.WOOD, left);
-  left -= wood;
-  return { FOOD: left, WOOD: wood, STONE: stone, GOLD: gold };
-}
-
-export function gatherYield(state: RunState): Record<Resource, number> {
-  const w = workForce(state);
-  const out = { FOOD: 0, WOOD: 0, STONE: 0, GOLD: 0 } as Record<Resource, number>;
-  for (const r of ['FOOD', 'WOOD', 'STONE', 'GOLD'] as Resource[]) out[r] = w[r] * (GATHER_RATE[r] + passiveTotal(state, 'GATHER', r));
-  return out;
-}
-
-export function setWork(state: RunState, res: 'WOOD' | 'STONE' | 'GOLD', delta: number): RunState {
-  const w = workForce(state);
-  const total = totalVillagers(state);
-  const cur = w[res];
-  const next = Math.max(0, Math.min(cur + delta, cur + w.FOOD));
-  if (next === cur) return state;
-  void total;
-  return { ...state, work: { WOOD: w.WOOD, STONE: w.STONE, GOLD: w.GOLD, [res]: next } };
-}
-
-export function hireCost(state: RunState): number {
-  return 10 + 2 * Math.max(0, state.villagers - START_VILLAGERS);
-}
-
-export function hireVillager(state: RunState): ActionResult {
-  const c = hireCost(state);
-  if (state.res.FOOD < c) return fail(state, `Nový osadník stojí ${c} jídla.`);
-  return { state: { ...state, villagers: state.villagers + 1, res: { ...state.res, FOOD: state.res.FOOD - c } }, ok: true, sound: 'coin', message: 'Nový osadník se přidal k osadě (sbírá jídlo).' };
-}
-
+/** Cena nabídky (jen zlato) */
 export function offerCost(offer: string | ShopOffer): Cost {
   if (typeof offer !== 'string' && offer.free) return {};
-  return itemCostRes(ITEM_MAP[typeof offer === 'string' ? offer : offer.itemId]);
+  return { GOLD: typeof offer === 'string' ? itemCost(offer) : offer.price };
 }
 
-/** Jak zaplatit: suroviny přednostně, chybějící doplatit zlatem (1 zl. = 2 jednotky). null = nestačí */
-export function payPlan(state: RunState, cost: Cost): { FOOD: number; WOOD: number; STONE: number; GOLD: number; exchanged: number } | null {
-  let gold = cost.GOLD ?? 0;
-  let short = 0;
-  const take = { FOOD: 0, WOOD: 0, STONE: 0 };
-  for (const r of ['FOOD', 'WOOD', 'STONE'] as const) {
-    const need = cost[r] ?? 0;
-    take[r] = Math.min(need, state.res[r]);
-    short += need - take[r];
-  }
-  const exchanged = Math.ceil(short / GOLD_UNITS);
-  gold += exchanged;
-  if (gold > state.gold) return null;
-  return { ...take, GOLD: gold, exchanged };
+/** Lze zaplatit? (jen zlato) */
+export function payPlan(state: RunState, cost: Cost): { GOLD: number } | null {
+  const gold = cost.GOLD ?? 0;
+  return gold > state.gold ? null : { GOLD: gold };
 }
 
-/** Cena čistě ve zlatě (vše za zlato je dražší) */
 export function goldOnlyPrice(cost: Cost): number {
-  return (cost.GOLD ?? 0) + Math.ceil(((cost.FOOD ?? 0) + (cost.WOOD ?? 0) + (cost.STONE ?? 0)) / GOLD_UNITS);
-}
-
-/** Tržiště: prodej/nákup 10 jednotek suroviny za zlato */
-export const TRADE_LOT = 10;
-export const TRADE_SELL = 3;
-export const TRADE_BUY = 5;
-export function tradeRes(state: RunState, res: 'FOOD' | 'WOOD' | 'STONE', dir: 'SELL' | 'BUY'): ActionResult {
-  if (dir === 'SELL') {
-    if (state.res[res] < TRADE_LOT) return fail(state, `Na prodej je třeba ${TRADE_LOT} ks (${RES_LABEL[res].toLowerCase()}).`);
-    return { state: { ...state, gold: state.gold + TRADE_SELL, res: { ...state.res, [res]: state.res[res] - TRADE_LOT } }, ok: true, sound: 'coin', message: `Prodáno ${TRADE_LOT} za ${TRADE_SELL} zl.` };
-  }
-  if (state.gold < TRADE_BUY) return fail(state, 'Nedostatek zlata.');
-  return { state: { ...state, gold: state.gold - TRADE_BUY, res: { ...state.res, [res]: state.res[res] + TRADE_LOT } }, ok: true, sound: 'coin', message: `Koupeno ${TRADE_LOT} za ${TRADE_BUY} zl.` };
+  return cost.GOLD ?? 0;
 }
 
 function pay(state: RunState, plan: NonNullable<ReturnType<typeof payPlan>>): void {
-  state.res = { FOOD: state.res.FOOD - plan.FOOD, WOOD: state.res.WOOD - plan.WOOD, STONE: state.res.STONE - plan.STONE };
   state.gold -= plan.GOLD;
 }
 
+/** Denní příjem: 40 + 5 × úroveň (jako v originále) */
 export function computeIncome(state: RunState): IncomeBreakdown {
-  // jako v originále: příjem 40 + 5 × úroveň (v naší měně ÷ 5 → 8 + úroveň); osada přidává navíc
-  const base = 8 + runMods(state).incomeDelta;
-  const level = state.level;
-  const nation = NATION_MAP[state.nationId]?.dayGold ?? 0;
-  const items = dayPassiveSum(state, 'DAY_GOLD');
-  const interest = hasInterest(state) ? Math.min(4, Math.floor(state.gold / 5)) : 0;
-  const mine = gatherYield(state).GOLD;
-  return { base, level, nation, items, interest, mine, total: Math.max(1, base + level + nation + items + interest + mine) };
+  const base = 40 + 5 * runMods(state).incomeDelta;
+  const level = 5 * state.level;
+  const nation = 5 * (NATION_MAP[state.nationId]?.dayGold ?? 0);
+  const items = (state.perDay?.gold ?? 0) + (state.income ?? 0);
+  const interest = hasInterest(state) ? Math.min(20, Math.floor(state.gold / 5)) : 0;
+  return { base, level, nation, items, interest, total: Math.max(1, base + level + nation + items + interest) };
 }
 
 function itemAllowed(state: RunState, def: ItemDef): boolean {
-  if (def.special) return false; // prokleté a kované předměty jen od návštěvníků
-  if (state.pool && !COMMON_ITEMS.has(def.id)) {
+  if (def.special) return false; // zvláštní, prokleté a kované předměty jen ze setkání a efektů
+  if (state.pool) {
     const n = ITEM_NATION[def.id];
-    // neutrální sady jsou ve hře vždy
+    // neutrální předměty jsou ve hře vždy
     if (!n || (!n.startsWith('n:') && !state.pool.includes(n))) return false;
   }
-  const banned = NATION_MAP[state.nationId]?.bannedTags ?? [];
-  return !def.tags.some((t) => banned.includes(t));
+  return true;
 }
 
-function biasWeight(state: RunState, def: ItemDef): number {
-  let w = 1;
-  const nation = NATION_MAP[state.nationId];
-  if (nation && def.tags.some((t) => nation.favoredTags.includes(t))) w += 0.5;
-  // lehké vychýlení k tomu, co už vlastníte
-  for (const s of state.slots) if (s.item && ITEM_MAP[s.item.itemId].tags.some((t) => def.tags.includes(t))) w += 0.12;
-  // jednota národa: předměty národů, které už máte v pevnosti
-  const dn = ITEM_NATION[def.id];
-  if (dn) for (const s of state.slots) if (s.item && ITEM_NATION[s.item.itemId] === dn) w += 0.1;
-  // kopie vlastněných předmětů (usnadňuje slučování)
-  const owned = [...state.slots.map((s) => s.item), ...state.stash].some((x) => x?.itemId === def.id && x.star < 2);
-  if (owned) w += 0.4;
+/** Zvýhodnění balíčků (jako v originále): +1 za každý vlastněný předmět balíčku, ★★ a výš +3, strop 4 */
+function packBias(state: RunState): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const it of ownedAll(state)) {
+    const n = ITEM_NATION[it.itemId];
+    if (!n) continue;
+    out[n] = Math.min(4, (out[n] ?? 0) + (it.star >= 2 ? 3 : 1));
+  }
+  return out;
+}
+
+function biasWeight(state: RunState, def: ItemDef, bias = packBias(state)): number {
+  let w = 1 + (bias[ITEM_NATION[def.id]] ?? 0);
   if (state.favored?.includes(def.id)) w += 3;
   return w;
 }
@@ -298,10 +201,6 @@ export const LUCKY_INFO: Record<LuckyKind, { name: string; desc: string }> = {
 /** Zdroje štěstí: národ, výsady, události a předměty (fungují i z batohu) */
 export function luckBreakdown(state: RunState): { total: number; items: number; other: number } {
   let items = 0;
-  for (const it of ownedAll(state)) {
-    const def = defAtStar(ITEM_MAP[it.itemId], it.star);
-    for (const p of def.passives) if (p.k === 'LUCK') items += p.v * starMult(it.star, 'pct', def.rarity);
-  }
   const other = (state.luck ?? 0) + (NATION_MAP[state.nationId]?.luck ?? 0) + perkSum(state, 'luck');
   return { total: Math.min(LUCK_CAP, Math.round(items + other)), items: Math.round(items), other };
 }
@@ -321,7 +220,7 @@ function mainNation(state: RunState): string {
   return best;
 }
 
-const odds0 = (state: RunState) => RARITY_ODDS[Math.min(10, state.level)];
+const odds0 = (state: RunState) => RARITY_ODDS[Math.min(7, state.level)];
 
 /** Nejčastější typ jednotky v pevnosti */
 function mainTag(state: RunState): import('../types/game').Tag {
@@ -337,7 +236,7 @@ function mainTag(state: RunState): import('../types/game').Tag {
 const RARITY_UP: Record<Rarity, Rarity> = { BRONZE: 'SILVER', SILVER: 'GOLD', GOLD: 'DIAMOND', DIAMOND: 'DIAMOND' };
 
 function offerOf(def: ItemDef): ShopOffer {
-  return { uid: uid('o'), itemId: def.id, price: RARITY_COST[def.rarity], frozen: false, sold: false };
+  return { uid: uid('o'), itemId: def.id, price: itemCost(def.id), frozen: false, sold: false };
 }
 
 /** Rozhodne o šťastné nabídce a případně ji vytvoří */
@@ -360,7 +259,7 @@ function maybeLucky(state: RunState, rng: Rng, chancePct: number): { shop: ShopO
   const favTag = kind === 'TAG' ? mainTag(state) : null;
   const keep = state.shop.filter((o) => o.frozen && !o.sold);
   const out: ShopOffer[] = [...keep];
-  const odds = RARITY_ODDS[Math.min(10, state.level)];
+  const odds = RARITY_ODDS[Math.min(7, state.level)];
   const rarities: Rarity[] = ['BRONZE', 'SILVER', 'GOLD', 'DIAMOND'];
   let guard = 0;
   while (out.length < shopSize(state) && guard++ < 80) {
@@ -398,15 +297,16 @@ function maybeLucky(state: RunState, rng: Rng, chancePct: number): { shop: ShopO
 export function rollShop(state: RunState, rng: Rng): ShopOffer[] {
   const keep = state.shop.filter((o) => o.frozen && !o.sold);
   const out: ShopOffer[] = [...keep];
-  const odds = RARITY_ODDS[Math.min(10, state.level)];
+  const odds = RARITY_ODDS[Math.min(7, state.level)];
   const rarities: Rarity[] = ['BRONZE', 'SILVER', 'GOLD', 'DIAMOND'];
+  const bias = packBias(state);
   let guard = 0;
   while (out.length < shopSize(state) && guard++ < 50) {
     const rarity = rng.weighted(rarities, (r) => odds[r]);
     const pool = ITEMS.filter((i) => i.rarity === rarity && itemAllowed(state, i));
     if (!pool.length) continue;
-    const def = rng.weighted(pool, (d) => biasWeight(state, d));
-    out.push({ uid: uid('o'), itemId: def.id, price: RARITY_COST[def.rarity], frozen: false, sold: false });
+    const def = rng.weighted(pool, (d) => biasWeight(state, d, bias));
+    out.push(offerOf(def));
   }
   return addPotion(state, out, rng);
 }
@@ -455,9 +355,6 @@ export function createRun(nationId: string, seed?: number, pool?: string[], opts
     pool: pool && pool.length ? [...new Set([nationId, ...pool])] : undefined,
     day: 1,
     gold: 0,
-    res: { FOOD: 12, WOOD: 12, STONE: 4 },
-    villagers: START_VILLAGERS,
-    work: { WOOD: 2, STONE: 0, GOLD: 1 },
     xp: 0,
     level: 1,
     wins: 0,
@@ -488,7 +385,7 @@ export function createRun(nationId: string, seed?: number, pool?: string[], opts
   state.lives = Math.max(1, state.lives + mods.lifeDelta);
   state.freeRerollsLeft = mods.dailyRerolls;
   const income = computeIncome(state);
-  state.gold = income.total + 1 + (nation?.startGold ?? 0) + mods.startGold;
+  state.gold = income.total + 5 * ((nation?.startGold ?? 0) + mods.startGold);
   state.lastIncome = income.total;
   state.shop = rollShop(state, rngFor(state, 1));
   // výběr výsady na začátku
@@ -669,7 +566,8 @@ export function sellValue(it: OwnedItem): number {
   if (ch) return RARITY_COST[ch];
   const pot = ITEM_MAP[it.itemId].potion;
   if (pot) return Math.max(1, Math.floor(pot.price / 2));
-  return Math.max(1, Math.floor((ITEM_MAP[it.itemId].rarity ? RARITY_COST[ITEM_MAP[it.itemId].rarity] : 1) * copiesOf(it.star) * 0.5) + it.sellBonus);
+  const copies = it.star === 1 ? 1 : it.star === 2 ? 3 : 9;
+  return Math.max(1, Math.floor(itemCost(it.itemId) * copies * 0.5) + it.sellBonus);
 }
 
 // ---------------------------------------------------------------------------
@@ -680,7 +578,7 @@ export function buyOffer(state: RunState, offerUid: string, target?: Loc): Actio
   const offer = state.shop.find((o) => o.uid === offerUid);
   if (!offer || offer.sold) return fail(state, 'Nabídka už není k dispozici.');
   const plan = payPlan(state, offerCost(offer));
-  if (!plan) return fail(state, 'Nemáte dost surovin ani zlata.');
+  if (!plan) return fail(state, 'Nemáte dost zlata.');
   if (ITEM_MAP[offer.itemId].potion) {
     // lektvar: do batohu, případně rovnou použít na předmět, na který byl přetažen
     const next = cloneState(state);
@@ -719,6 +617,7 @@ export function buyOffer(state: RunState, offerUid: string, target?: Loc): Actio
   setAt(next, loc, item);
   pay(next, plan);
   next.shop = next.shop.map((o) => (o.uid === offerUid ? { ...o, sold: true, frozen: false } : o));
+  itemTrigger(next, 'OBTAIN', item.uid, 7);
   const star = resolveFusions(next);
   return {
     state: next,
@@ -758,9 +657,9 @@ export function potionNeedsTarget(def: ItemDef): boolean {
 
 /** Ověří, zda lze lektvar použít na daný předmět (vrací důvod, proč ne) */
 export function potionBlock(state: RunState, potion: ItemDef, target: OwnedItem): string | null {
-  const td = defAtStar(ITEM_MAP[target.itemId], target.star);
+  const td = ITEM_MAP[target.itemId];
   if (td.chest || td.potion) return 'Lektvar se použije na předmět, ne na truhlu či jiný lektvar.';
-  const has = (k: string) => td.actions.some((a) => a.k === k);
+  const has = (k: string) => (k === 'DMG' ? td.st?.dmg : k === 'SHIELD' ? td.st?.block : k === 'HEAL' ? td.st?.heal : 0) ? true : false;
   switch (potion.potion!.kind) {
     case 'DMG':
     case 'CRIT':
@@ -864,8 +763,8 @@ export function usePotion(state: RunState, from: Loc, to?: Loc): ActionResult {
   if (k === 'STAR') item = { ...item, star: 3 };
   const brewed: string[] = [];
   if (k === 'BREW') {
-    const td = defAtStar(ITEM_MAP[t.itemId], t.star);
-    const has = (a: string) => td.actions.some((x) => x.k === a);
+    const td = ITEM_MAP[t.itemId];
+    const has = (a: string) => !!(a === 'DMG' ? td.st?.dmg : a === 'SHIELD' ? td.st?.block : a === 'HEAL' ? td.st?.heal : 0);
     const opts: [keyof typeof m, number, string][] = [['cd', 6, 'rychlost']];
     if (has('DMG')) opts.push(['dmg', 3, 'poškození'], ['crit', 8, 'kritický zásah']);
     if (has('SHIELD')) opts.push(['shield', 6, 'štít']);
@@ -879,6 +778,9 @@ export function usePotion(state: RunState, from: Loc, to?: Loc): ActionResult {
   }
   setAt(next, from, null);
   setAt(next, to, item);
+  // efekty „když použijete lektvar“ (na tento předmět / jakýkoli)
+  itemTrigger(next, 'POTION_ON', item.uid, 9);
+  itemTrigger(next, 'POTION', undefined, 10);
   const star = resolveFusions(next);
   const name = ITEM_MAP[t.itemId].name;
   const msg =
@@ -934,6 +836,7 @@ export function sellItem(state: RunState, loc: Loc): ActionResult {
   if (ITEM_MAP[it.itemId].special === 'CURSED') return fail(state, 'Prokletý předmět nelze prodat.');
   const next = cloneState(state);
   const v = sellValue(it);
+  itemTrigger(next, 'SELL', it.uid, 8);
   setAt(next, loc, null);
   next.gold += v;
   return { state: next, ok: true, sound: 'sell', message: `${ITEM_MAP[it.itemId].name} prodán za ${v} zl.` };
@@ -941,10 +844,11 @@ export function sellItem(state: RunState, loc: Loc): ActionResult {
 
 export function reroll(state: RunState): ActionResult {
   const free = state.freeRerollsLeft > 0;
-  if (!free && state.gold < REROLL_COST) return fail(state, 'Nemáte dost zlata na přehození.');
+  const cost = rerollCost(state);
+  if (!free && state.gold < cost) return fail(state, 'Nemáte dost zlata na přehození.');
   const next = cloneState(state);
   if (free) next.freeRerollsLeft--;
-  else next.gold -= REROLL_COST;
+  else next.gold -= cost;
   next.rerollCount++;
   const rng = rngFor(next, 100 + next.rerollCount);
   const forced = (next.luckyRerolls ?? 0) > 0;
@@ -976,6 +880,7 @@ function applyLevel(state: RunState): void {
   const lvl = levelForXp(state.xp);
   while (state.level < lvl) {
     state.level++;
+    itemTrigger(state, 'LEVEL', undefined, 50 + state.level);
     const L = state.level;
     // liché úrovně: zásilka z metropole (truhly jsou jen za sloučení – jako v originále)
     if (L % 2 === 1) state.queuedShipments++;
@@ -1023,7 +928,7 @@ export function nextLevelPreview(state: RunState): { hp: number; income: number;
   const up = { ...state, level: L };
   return {
     hp: maxHpOf(up) - maxHpOf(state),
-    income: 1,
+    income: 5,
     slot: unlockedSlots(up) > unlockedSlots(state),
     chest: L <= 3 ? 'BRONZE' : L <= 5 ? 'SILVER' : L <= 8 ? 'GOLD' : 'DIAMOND',
     shipment: L % 2 === 1,
@@ -1133,12 +1038,10 @@ function applyEffects(state: RunState, effects: EncounterEffect[], rng: Rng): st
         msgs.push(`+${ef.amount * 2} zlata.`);
         break;
       case 'RES':
-        state.res = { ...state.res, [ef.res]: Math.max(0, state.res[ef.res as 'FOOD'] + ef.amount) };
-        msgs.push(`${sgn(ef.amount)} ${RES_LABEL[ef.res].toLowerCase()}.`);
-        break;
       case 'VILLAGER':
-        state.villagers = Math.max(1, Math.min(MAX_VILLAGERS, state.villagers + ef.amount));
-        msgs.push(`${sgn(ef.amount)} osadníci.`);
+        // dřívější suroviny a osadníci: nyní zlato
+        state.gold = Math.max(0, state.gold + ef.amount * 5);
+        msgs.push(`${sgn(ef.amount * 5)} zlata.`);
         break;
       case 'PERK':
         if (!state.perks.includes(ef.perkId)) state.perks.push(ef.perkId);
@@ -1211,10 +1114,11 @@ function applyEffects(state: RunState, effects: EncounterEffect[], rng: Rng): st
       }
       case 'BUFF': {
         const fits = (it: OwnedItem) => {
-          const d = defAtStar(ITEM_MAP[it.itemId], it.star);
+          const d = ITEM_MAP[it.itemId];
           if (d.chest || d.potion) return false;
           if (ef.need === 'ANY') return !!d.cooldown;
-          return d.actions.some((a) => a.k === ef.need);
+          const st = d.st ?? {};
+          return ef.need === 'DMG' ? !!st.dmg : ef.need === 'SHIELD' ? !!st.block : ef.need === 'HEAL' ? !!st.heal : !!d.cooldown;
         };
         let idx = state.slots.map((_, i) => i).filter((i) => state.slots[i].item && fits(state.slots[i].item!));
         if (ef.one && idx.length) idx = [rng.pick(idx)];
@@ -1341,9 +1245,8 @@ function encounterPool(state: RunState) {
       if (ef.kind === 'ADD_SLOT_TYPE' && !state.slots.some((s) => s.type === 'NORMAL')) return false;
       // obchody „něco za něco“ jen když si je hráč může dovolit
       if (ef.kind === 'GOLD' && ef.amount < 0 && state.gold < -ef.amount) return false;
-      if (ef.kind === 'RES' && ef.amount < 0 && state.res[ef.res as 'FOOD'] < -ef.amount) return false;
+      if ((ef.kind === 'RES' || ef.kind === 'VILLAGER') && ef.amount < 0 && state.gold < -ef.amount * 5) return false;
       if (ef.kind === 'LIFE' && ef.amount < 0 && state.lives <= -ef.amount + 2) return false;
-      if (ef.kind === 'VILLAGER' && ef.amount < 0 && state.villagers <= -ef.amount + 2) return false;
       if (ef.kind === 'UPGRADE_RANDOM' && !state.slots.some((s) => s.item && s.item.star < 2)) return false;
       if (ef.kind === 'POTION' && ef.potionId === 'crown_brew' && ![...state.slots.map((s) => s.item), ...state.stash].some((i) => i?.star === 2)) return false;
       if (ef.kind === 'BUFF' && state.slots.filter((s) => s.item).length < 2) return false;
@@ -1370,19 +1273,20 @@ export function beginDay(state: RunState): RunState {
   next.phase = 'SHOP';
   next.opponent = null;
   next.rerollCount = 0;
-  next.xp += 2 + (NATION_MAP[next.nationId]?.dayXp ?? 0) + dayPassiveSum(next, 'DAY_XP') + (next.perDay?.xp ?? 0);
+  // jako v originále: +12 XP za výhru, +8 XP za prohru předchozího dne
+  const last = next.history[next.history.length - 1];
+  next.xp += (last ? (last.won ? 12 : 8) : 0) + 5 * (NATION_MAP[next.nationId]?.dayXp ?? 0) + (next.perDay?.xp ?? 0);
   applyLevel(next);
   // Pokladnice zvyšuje prodejní cenu
   next.slots = next.slots.map((s) => (s.type === 'TREASURY' && s.item ? { ...s, item: { ...s.item, sellBonus: s.item.sellBonus + 1 } } : s));
   const income = computeIncome(next);
-  const y = gatherYield(next);
   next.gold += income.total;
-  next.res = { FOOD: next.res.FOOD + y.FOOD, WOOD: next.res.WOOD + y.WOOD, STONE: next.res.STONE + y.STONE };
   next.lastIncome = income.total;
+  // efekty „na začátku dne“ (fungují i z batohu)
+  itemTrigger(next, 'DAY', undefined, next.day);
   // přehození od návštěvníků se sčítají, ostatní denní přehození se obnovují
   const carried = next.perDay?.rerolls ? Math.max(0, state.freeRerollsLeft - perkSum(next, 'freeRerollsPerDay') - runMods(next).dailyRerolls) : 0;
   next.freeRerollsLeft = perkSum(next, 'freeRerollsPerDay') + runMods(next).dailyRerolls + (next.perDay?.rerolls ?? 0) + carried;
-  next.gold += next.perDay?.gold ?? 0;
   if (next.delayed?.length) {
     const due = next.delayed.filter((d) => d.day <= next.day);
     next.delayed = next.delayed.filter((d) => d.day > next.day);
@@ -1450,20 +1354,7 @@ export function applyBattleResult(state: RunState, res: BattleOutcome): { state:
   next.bestBattleDamage = Math.max(next.bestBattleDamage, res.damageDealt);
   let livesLost = 0;
   // trvalé zisky ze schopností předmětů
-  if (res.perm) {
-    const add = (a: ItemMods | undefined, b: ItemMods): ItemMods => {
-      const m: ItemMods = { ...(a ?? {}) };
-      for (const k of ['dmg', 'shield', 'heal', 'maxHp'] as const) if (b[k]) m[k] = Math.round(((m[k] ?? 0) + (b[k] ?? 0)) * 10) / 10;
-      return m;
-    };
-    next.slots = next.slots.map((sl) => (sl.item && res.perm![sl.item.uid] ? { ...sl, item: { ...sl.item, mods: add(sl.item.mods, res.perm![sl.item.uid]) } } : sl));
-  }
-  // Veteráni v pevnosti získají zkušenost z bitvy
-  const unl = unlockedSlots(next);
-  next.slots = next.slots.map((sl, i) => {
-    if (!sl.item || i >= unl || !growsWithBattles(ITEM_MAP[sl.item.itemId])) return sl;
-    return { ...sl, item: { ...sl.item, vet: (sl.item.vet ?? 0) + 1 } };
-  });
+  if (res.perm) applyCombatGains(next, res.perm as Record<string, Record<string, number>>);
   if (res.won) {
     next.wins += 1;
     if (state.opponent?.isBoss) next.bossKills = (state.bossKills ?? 0) + 1;
@@ -1506,4 +1397,161 @@ export function endRun(state: RunState): RunState {
 /** Celkový odhad účinnosti pevnosti pro přehled */
 export function fortSummary(state: RunState) {
   return computeFort(fortContext(state));
+}
+
+// ---------------------------------------------------------------------------
+// Efekty předmětů mimo boj: na začátku dne (i z batohu), při získání, prodeji,
+// úrovni a lektvaru; zisky předmětů v boji (zlato, XP, předměty…)
+// ---------------------------------------------------------------------------
+
+type ItemLoc = { it: OwnedItem; loc: Loc };
+
+function ownedLocs(state: RunState): ItemLoc[] {
+  const out: ItemLoc[] = [];
+  const un = unlockedSlots(state);
+  state.slots.forEach((s, i) => i < un && s.item && out.push({ it: s.item, loc: { area: 'fort', idx: i } }));
+  state.stash.forEach((s, i) => s && out.push({ it: s, loc: { area: 'stash', idx: i } }));
+  return out;
+}
+
+/** Konkrétní id předmětu pro „získej“ (náhodná kovaná čepel, karta, předmět národa, kopie nad/pod…) */
+function resolveGain(state: RunState, id: string, src: OwnedItem, loc: Loc | null, rng: Rng): string | null {
+  const pick = (ids: string[]) => (ids.length ? rng.pick(ids) : null);
+  if (id === 'forged') return pick(FORGED_IDS.filter((x) => ITEM_MAP[x]));
+  if (id === 'card') return pick(CARD_IDS);
+  if (id === 'nat') {
+    const n = ITEM_NATION[src.itemId];
+    return pick((NATION_SETS[n] ?? []).filter((x) => !ITEM_MAP[x].special));
+  }
+  if (id === 'bomb') return pick((NATION_SETS.sweden ?? []).filter((x) => ITEM_MAP[x].kind === 'GRENADE'));
+  if (id === 'above' || id === 'below') {
+    if (!loc || loc.area !== 'fort') return null;
+    const idx = loc.idx + (id === 'above' ? FORT_COLS : -FORT_COLS);
+    return state.slots[idx]?.item?.itemId ?? null;
+  }
+  return ITEM_MAP[id] ? id : null;
+}
+
+function gainItems(state: RunState, id: string, n: number, src: OwnedItem, loc: Loc | null, rng: Rng): string[] {
+  if (id === 'reroll') {
+    state.freeRerollsLeft += n;
+    return [`+${n} přehození zdarma`];
+  }
+  const got: string[] = [];
+  for (let k = 0; k < n; k++) {
+    const gid = resolveGain(state, id, src, loc, rng);
+    if (!gid) break;
+    giveItem(state, newOwned(gid, 1));
+    got.push(ITEM_MAP[gid].name);
+  }
+  return got;
+}
+
+function addMod(it: OwnedItem, stat: string, v: number): OwnedItem {
+  const m: Record<string, number | boolean | string> = { ...(it.mods ?? {}) };
+  const key = stat === 'block' ? 'shield' : stat === 'cdPct' ? 'cd' : stat;
+  m[key] = Math.round((((m[key] as number) ?? 0) + v) * 10) / 10;
+  return { ...it, mods: m as OwnedItem['mods'] };
+}
+
+function replaceItem(state: RunState, uidStr: string, f: (it: OwnedItem) => OwnedItem): void {
+  state.slots = state.slots.map((s) => (s.item?.uid === uidStr ? { ...s, item: f(s.item) } : s));
+  state.stash = state.stash.map((s) => (s?.uid === uidStr ? f(s) : s));
+}
+
+/** Provede akce efektu mimo boj; vrací popisy pro hlášku */
+function runEconFx(state: RunState, src: ItemLoc, acts: FxDo[], rng: Rng): string[] {
+  const msgs: string[] = [];
+  for (const d of acts) {
+    switch (d.k) {
+      case 'GOLD':
+        state.gold += d.v;
+        msgs.push(`+${d.v} zl.`);
+        break;
+      case 'XP':
+        state.xp += d.v;
+        applyLevel(state);
+        msgs.push(`+${d.v} XP`);
+        break;
+      case 'SELL':
+        replaceItem(state, src.it.uid, (x) => ({ ...x, sellBonus: x.sellBonus + d.v }));
+        break;
+      case 'INCOME':
+        state.income = (state.income ?? 0) + d.v;
+        msgs.push(`+${d.v} příjmu`);
+        break;
+      case 'LEVEL':
+        for (let k = 0; k < d.v; k++) state.xp = Math.max(state.xp, levelXp(state.level + 1));
+        applyLevel(state);
+        msgs.push(`úroveň ${state.level}`);
+        break;
+      case 'POTION': {
+        const vials = POTIONS.filter((p) => ['DMG', 'CRIT', 'SHIELD', 'HEAL', 'CD'].includes(p.potion!.kind));
+        for (let k = 0; k < d.n; k++) state.stash[firstFreeStash(state)] = newOwned(rng.pick(vials).id, 1);
+        msgs.push(`+${d.n} lektvar${d.n > 1 ? 'y' : ''}`);
+        break;
+      }
+      case 'GAIN': {
+        const got = gainItems(state, d.id, d.n, src.it, src.loc, rng);
+        if (got.length) msgs.push(got.join(', '));
+        break;
+      }
+      case 'ADD': {
+        if (!d.perm && d.to !== 'self') break;
+        const ctx = { slots: state.slots, unlocked: unlockedSlots(state) };
+        const targets =
+          src.loc.area === 'fort'
+            ? selTargets(ctx, src.loc.idx, d.to, (i) => (state.slots[i]?.item ? itemNations(state.slots[i].item!) : []), (i) => (state.slots[i]?.item ? ITEM_MAP[state.slots[i].item!.itemId].kind : undefined))
+                .map((i) => state.slots[i].item!.uid)
+            : d.to === 'self'
+              ? [src.it.uid]
+              : [];
+        for (const u of targets) replaceItem(state, u, (x) => addMod(x, d.stat, d.v));
+        break;
+      }
+      default:
+        break;
+    }
+  }
+  return msgs;
+}
+
+/** Spustí efekty daného spouštěče u vlastněných předmětů (DAY funguje i z batohu) */
+export function itemTrigger(state: RunState, when: Fx['on'], onlyUid?: string, salt = 0): string[] {
+  const rng = rngFor(state, 3100 + salt);
+  const msgs: string[] = [];
+  for (const src of ownedLocs(state)) {
+    if (onlyUid && src.it.uid !== onlyUid) continue;
+    const def = ITEM_MAP[src.it.itemId];
+    for (const f of def.fx?.[src.it.star - 1] ?? []) if (f.on === when) msgs.push(...runEconFx(state, src, f.do, rng));
+  }
+  return msgs;
+}
+
+/** Trvalé zisky a hospodářské efekty předmětů z boje */
+function applyCombatGains(state: RunState, perm: Record<string, Record<string, number>>): void {
+  const rng = rngFor(state, 4242);
+  for (const [u, gains] of Object.entries(perm)) {
+    const src = ownedLocs(state).find((x) => x.it.uid === u);
+    for (const [k, v] of Object.entries(gains)) {
+      if (!v) continue;
+      if (k === 'gold') state.gold += v;
+      else if (k === 'xp') {
+        state.xp += v;
+        applyLevel(state);
+      } else if (k === 'income') state.income = (state.income ?? 0) + v;
+      else if (k === 'sell') replaceItem(state, u, (x) => ({ ...x, sellBonus: x.sellBonus + v }));
+      else if (k === 'level') {
+        state.xp = Math.max(state.xp, levelXp(state.level + v));
+        applyLevel(state);
+      } else if (k === 'potions') {
+        const vials = POTIONS.filter((p) => ['DMG', 'CRIT', 'SHIELD', 'HEAL', 'CD'].includes(p.potion!.kind));
+        for (let i = 0; i < v; i++) state.stash[firstFreeStash(state)] = newOwned(rng.pick(vials).id, 1);
+      } else if (k.startsWith('gain:')) {
+        if (src) gainItems(state, k.slice(5), Math.min(10, Math.round(v)), src.it, src.loc, rng);
+      } else if (k === 'lifesteal') {
+        replaceItem(state, u, (x) => ({ ...x, mods: { ...(x.mods ?? {}), lifesteal: true } }));
+      } else replaceItem(state, u, (x) => addMod(x, k, v));
+    }
+  }
 }

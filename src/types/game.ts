@@ -2,7 +2,112 @@
 
 export type Rarity = 'BRONZE' | 'SILVER' | 'GOLD' | 'DIAMOND';
 export type Tag = 'INFANTRY' | 'CAVALRY' | 'ARTILLERY' | 'FORT' | 'TRADE' | 'NAVAL' | 'MYSTIC';
-export type Star = 1 | 2 | 3;
+/** 1 = bez hvězdy (z obchodu), 2 = ★, 3 = ★★ (sloučením), 4 = ★★★ (jen elixírem, přáním nebo výsadou) – jako v originále */
+export type Star = 1 | 2 | 3 | 4;
+
+/** Druh předmětu (jako typy zbraní v originále: meč, luk, kopí…) */
+export type Kind = 'SABRE' | 'MUSKET' | 'PIKE' | 'AXE' | 'DAGGER' | 'MACE' | 'SHIELD' | 'ORDER' | 'STAFF' | 'TALISMAN' | 'GRENADE' | 'TOOL' | 'CANNON' | 'RING' | 'RELIC';
+
+/** Základní hodnoty předmětu (bez hvězdy); každá hvězda je zdvojnásobí, kromě časovače, opakování a nábojů */
+export type StatKey = 'dmg' | 'crit' | 'burn' | 'poison' | 'bleed' | 'shock' | 'block' | 'heal' | 'multi' | 'lifesteal' | 'charges';
+export type ItemStats = Partial<Record<StatKey | 'cd', number>>;
+
+/** Komu efekt patří: pozice vůči předmětu a filtr
+ *  self, left, right (nejbližší předmět před / za tímto v pořadí věže), above, below, adj (sousedé), all, others,
+ *  přípona Nat = jen předměty stejného národa (např. rightNat, nat = všechny vlastního národa, natOthers),
+ *  kind:SABRE = vaše předměty daného druhu, has:burn = vaše předměty s danou hodnotou, one: = jeden náhodný z výběru */
+export type FxSel = string;
+/** Násobení hodnoty: za každý předmět národa, druhu, za 50 % kritu, za druh stavu, za úroveň… */
+export type FxPer = 'nat' | 'natOthers' | `kind:${Kind}` | `has:${string}` | `adjKind:${Kind}` | 'adjC' | 'crit50' | 'critPct' | 'tCrit' | 'debuffs' | 'items' | 'level' | 'multi' | 'sell' | 'block' | 'amount';
+export type FxStat = StatKey | 'cdPct' | 'shockDmg' | 'maxHp';
+export type FxDo =
+  /** přidej hodnotu (bonus jen do konce boje, perm = natrvalo) */
+  | { k: 'ADD'; to: FxSel; stat: FxStat; v: number; perm?: boolean; per?: FxPer }
+  /** spusť předměty (n krát) */
+  | { k: 'TRIGGER'; to: FxSel; n: number }
+  /** aplikuj stav na nepřítele */
+  | { k: 'APPLY'; st: 'burn' | 'poison' | 'bleed' | 'shock'; v: number; per?: FxPer }
+  /** způsob poškození navíc */
+  | { k: 'DEAL'; v: number; per?: FxPer }
+  | { k: 'SHIELD'; v: number; pctHp?: boolean; per?: FxPer }
+  | { k: 'HEAL'; v: number; per?: FxPer }
+  /** uber z aktuálního časovače (s) */
+  | { k: 'CDR'; to: FxSel; v: number }
+  /** očisti vlastní stavy (pct = procenta) */
+  | { k: 'CLEANSE'; v: number; pct?: boolean }
+  /** zmraz n nepřátelských předmětů na sec s (n = 99 všechny) */
+  | { k: 'FREEZE'; n: number; sec: number }
+  /** spusť poškození jedu / šoku na nepříteli n krát */
+  | { k: 'TICK'; st: 'poison' | 'shock'; n: number }
+  /** zničí část nepřátelského štítu */
+  | { k: 'BREAK'; pct: number }
+  /** dej předmětu náhodný stav (hoření, jed, krvácení, šok) */
+  | { k: 'DEBUFF'; to: FxSel; n: number; perm?: boolean }
+  /** hospodářství (mimo boj, nebo i v boji) */
+  | { k: 'GOLD'; v: number }
+  | { k: 'XP'; v: number }
+  | { k: 'SELL'; v: number }
+  | { k: 'INCOME'; v: number }
+  | { k: 'POTION'; n: number }
+  | { k: 'LEVEL'; v: number }
+  /** získej předmět(y) do batohu (id, nebo nat = náhodný předmět vlastního národa) */
+  | { k: 'GAIN'; id: string; n: number }
+  /** spusť znovu efekty „na začátku boje“ */
+  | { k: 'RESTART'; n: number };
+
+export type FxWhen =
+  | 'START' // na začátku boje
+  | 'FIRE' // při spuštění tohoto předmětu
+  | 'FIRST' // při prvních n spuštěních (n, výchozí 1)
+  | 'EVERY' // každé n-té spuštění
+  | 'CRIT' // když tento předmět kriticky zasáhne
+  | 'ANY_CRIT' // když kterýkoli váš předmět kriticky zasáhne
+  | 'ALLY' // když se spustí jiný váš předmět odpovídající src
+  | 'APPLY' // když aplikujete stav st (any = jakýkoli)
+  | 'LIFESTEAL' // když jiný váš předmět ukradne životy (self = i tento)
+  | 'HEALED' // když se vaše pevnost vyléčí (jiným předmětem)
+  | 'SHOCK_TICK' // když se na nepříteli spustí šok
+  | 'POISON_TICK' // když na nepříteli zapůsobí jed
+  | 'GAIN_SHIELD' // když získáte štít
+  | 'HURT' // když vás zasáhne nepřítel
+  | 'DAY' // na začátku dne (i z batohu)
+  | 'OBTAIN' // při získání
+  | 'POTION_ON' // když na tento předmět použijete lektvar
+  | 'POTION' // když použijete jakýkoli lektvar
+  | 'LEVEL' // když získáte úroveň
+  | 'SELL' // při prodeji
+  | 'GOLD'; // když v boji získáte zlato
+export interface Fx {
+  on: FxWhen;
+  n?: number;
+  /** filtr pro ALLY (např. kind:SABRE, nat, left) */
+  src?: FxSel;
+  st?: 'burn' | 'poison' | 'bleed' | 'shock' | 'any';
+  do: FxDo[];
+}
+/** Trvalé vlastnosti předmětu (bez spouštěče) */
+export interface FxFlags {
+  /** popraví nepřítele pod tímto podílem životů */
+  execute?: number;
+  /** násobek kritického zásahu (výchozí 2) */
+  critMult?: number;
+  /** stavy aplikuje tolikrát */
+  applyTimes?: number;
+  /** upíří léčení tolikrát */
+  lsTimes?: number;
+  /** na kritický zásah ukradne životy navíc tolikrát */
+  critLs?: number;
+  /** krvácení se při zásahu započítá tolikrát */
+  bleedTimes?: number;
+  /** hoření tiká o tolik % rychleji */
+  burnFast?: number;
+  /** šok se spouští tolikrát za sekundu */
+  shockTimes?: number;
+  /** předmět nemůže získat stav */
+  immune?: 'bleed' | 'shock' | 'multi';
+  /** efekty „na začátku boje“ se spustí tolikrát navíc */
+  startTimes?: number;
+}
 export type SlotType = 'NORMAL' | 'POWDER' | 'BASTION' | 'ARSENAL' | 'CHAPEL' | 'TREASURY' | 'BELFRY' | 'FURNACE' | 'APOTHECARY' | 'WATCH' | 'ROD' | 'INFIRMARY' | 'BARRACKS';
 
 /** Akce provedená při výstřelu předmětu. Hodnoty pro 1★/2★/3★ se dopočítají z `v`. */
@@ -135,16 +240,20 @@ export interface ItemDef {
   art: string; // klíč vlastní ikony
   flavor: string;
   chest?: Rarity; // truhla z metropole – otevřením vyberete 1 ze 3 předmětů
-  /** nové schopnosti, které předmět získá na ★★ a ★★★ (jinak se použije obecné pravidlo) */
-  upgrades?: Partial<Record<2 | 3, StarUpgrade>>;
   /** spotřební lektvar / esence (nebojuje, použije se na předmět) */
   potion?: PotionDef;
-  /** předmět může vystřelit jen tolikrát za boj (náboje) */
-  charges?: number;
-  /** jedinečné schopnosti předmětu */
-  hooks?: ItemHook[];
-  /** zvláštní předmět mimo obchod: prokletý (silný, s nevýhodou, nelze prodat) / kovaný (od kováře) */
-  special?: 'CURSED' | 'FORGED';
+  /** druh předmětu */
+  kind?: Kind;
+  /** základní hodnoty (bez hvězdy) */
+  st?: ItemStats;
+  /** efekty podle hvězd: [bez hvězdy, ★, ★★, ★★★] */
+  fx?: [Fx[], Fx[], Fx[], Fx[]];
+  /** trvalé vlastnosti podle hvězd */
+  flags?: [FxFlags?, FxFlags?, FxFlags?, FxFlags?];
+  /** cena ve zlatě (jinak podle vzácnosti) */
+  price?: number;
+  /** zvláštní předmět mimo běžný obchod: speciální (šťastný obchod), prokletý, kovaný */
+  special?: 'SPECIAL' | 'CURSED' | 'FORGED';
 }
 
 export interface StarUpgrade {
@@ -179,6 +288,10 @@ export interface ItemMods {
   lifesteal?: boolean;
   /** trvale získané max. životy (schopnosti „trvale získej“) */
   maxHp?: number;
+  /** trvale zvýšené poškození šoku */
+  shockDmg?: number;
+  /** trvale získané náboje */
+  charges?: number;
   /** předmět se počítá i k tomuto národu (Pečeť spojenectví) */
   nation?: string;
 }
@@ -375,9 +488,6 @@ export interface RunState {
   pool?: string[];
   day: number;
   gold: number;
-  res: { FOOD: number; WOOD: number; STONE: number };
-  villagers: number; // najatí osadníci
-  work: { WOOD: number; STONE: number; GOLD: number }; // zbytek sbírá jídlo
   xp: number;
   level: number;
   wins: number;
@@ -425,6 +535,8 @@ export interface RunState {
   totalDamage: number;
   ended?: 'VICTORY' | 'DEFEAT';
   lastIncome: number;
+  /** trvalý příjem navíc z efektů předmětů (Přijem +X) */
+  income?: number;
   /** odložené efekty od návštěvníků */
   delayed?: { day: number; label: string; effects: EncounterEffect[] }[];
 }

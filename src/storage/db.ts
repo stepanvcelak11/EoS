@@ -1,3 +1,5 @@
+import { ITEM_MAP } from '../data/items';
+import { NATION_MAP } from '../data/nations';
 // Perzistence: IndexedDB s fallbackem na localStorage
 import type { GhostSnapshot, GlobalStats, RunState } from '../types/game';
 import { RUN_VERSION, levelXp } from '../engine/run';
@@ -86,18 +88,10 @@ async function idbDel(key: string): Promise<void> {
 
 // ---------------------------------------------------------------- aktivní výprava
 function valid(r: RunState | undefined | null): RunState | undefined {
-  if (r && r.version === 6 && Array.isArray(r.slots) && Array.isArray(r.stash)) r = migrate6(r);
+  // starší výpravy mají předměty, které už ve hře nejsou (nový obsah) – nelze je převést
   // nová křivka zkušeností: XP nesmí být pod začátkem aktuální úrovně
   if (r && typeof r.level === 'number') r = { ...r, xp: Math.max(r.xp ?? 0, levelXp(r.level)) };
   return r && r.version === RUN_VERSION && Array.isArray(r.slots) && Array.isArray(r.stash) ? r : undefined;
-}
-
-/** Věž 3 × 4 → 2 × 3: prvních 6 předmětů zůstane ve věži, zbytek jde do inventáře */
-function migrate6(r: RunState): RunState {
-  const items = r.slots.map((s) => s.item).filter(Boolean);
-  const slots = Array.from({ length: FORT_SIZE }, (_, i) => ({ type: 'NORMAL' as const, item: items[i] ?? null }));
-  const stash = [...r.stash.filter(Boolean), ...items.slice(FORT_SIZE)];
-  return { ...r, version: RUN_VERSION, slots, stash, opponent: null, phase: r.phase === 'BATTLE' ? 'SHOP' : r.phase };
 }
 
 export async function loadRun(): Promise<RunState | undefined> {
@@ -128,7 +122,8 @@ export function loadRunBackup(): RunState | undefined {
 const GHOST_LIMIT = 80;
 
 export async function loadGhosts(): Promise<GhostSnapshot[]> {
-  return ((await idbGet<GhostSnapshot[]>('ghosts_v5')) ?? []).filter((g) => g.slots?.length === FORT_SIZE);
+  // jen duchové s předměty, které ve hře existují
+  return ((await idbGet<GhostSnapshot[]>('ghosts_v5')) ?? []).filter((g) => g.slots?.length === FORT_SIZE && g.slots.every((s) => !s.item || ITEM_MAP[s.item.itemId]) && NATION_MAP[g.nationId]);
 }
 
 export async function addGhost(snap: GhostSnapshot): Promise<void> {

@@ -1,10 +1,10 @@
 import type { ReactNode } from 'react';
 import { artUrl } from '../canvas/art';
-import { ITEM_MAP, ITEM_NATION, NEUTRAL_SETS, RARITY_COLOR, RARITY_DARK, RARITY_LABEL, SLOT_INFO, TAG_COLOR, TAG_LABEL, defAtStar, growsWithBattles, starMult, starUpgrades } from '../data/items';
+import { ITEM_MAP, ITEM_NATION, NEUTRAL_SETS, RARITY_COLOR, RARITY_DARK, RARITY_LABEL, SLOT_INFO, TAG_COLOR, TAG_LABEL } from '../data/items';
+import { KIND_LABEL, flagLines, fxLines, shape, statLines, type Line } from './describe';
 import type { EffItem } from '../engine/stats';
-import { bashMult, scaleHooks } from '../engine/stats';
 import { NATION_MAP } from '../data/nations';
-import type { ItemDef, ItemHook, OwnedItem, SlotType, Star, Tag } from '../types/game';
+import type { ItemDef, OwnedItem, SlotType, Star, Tag } from '../types/game';
 
 // ---------------------------------------------------------------------------
 // Vlastní ikony
@@ -151,8 +151,6 @@ export function ItemTile({
   if (!d) return null;
   const nid = ITEM_NATION[d.id];
   const nArt = nid ? (NATION_MAP[nid] ? `flag:${NATION_MAP[nid].flag}` : NEUTRAL_SETS[nid]?.art) : undefined;
-  const grows = growsWithBattles(d);
-  const vetOnly = grows && d.passives.every((p) => p.k !== 'GAIN_MAXHP' && p.k !== 'GAIN_SHIELD' && p.k !== 'GAIN_HEAL' && p.k !== 'GAIN_DMG');
   const col = RARITY_COLOR[d.rarity];
   const dark = RARITY_DARK[d.rarity];
   return (
@@ -182,11 +180,6 @@ export function ItemTile({
         </span>
       )}
       {d.rarity === 'DIAMOND' && !bare && <div className="shine pointer-events-none absolute inset-[3px] rounded-md opacity-60" />}
-      {grows && (
-        <span className="absolute bottom-0 left-0.5 flex items-center rounded px-0.5 text-[9px] font-bold leading-3 text-lime-100" style={{ background: 'rgba(20,83,45,0.85)' }} title="Sílí s každou bitvou v pevnosti">
-          ▲{vetOnly ? Math.min(12, item?.vet ?? 0) : item?.vet ?? 0}
-        </span>
-      )}
       {showNation && nArt && size >= 30 && (
         <span
           className="pointer-events-none absolute right-0.5 top-0.5 overflow-hidden rounded-sm"
@@ -233,12 +226,8 @@ export function SlotBadge({ type, size = 18 }: { type: SlotType; size?: number }
 
 const fmt = (n: number) => (Math.round(n * 10) / 10).toString().replace('.', ',');
 
-export function describeLines(def: ItemDef, star: Star, eff?: EffItem | null): { icon: string; text: string; boosted?: boolean }[] {
-  const F = starMult(star, 'flat', def.rarity);
-  const P = starMult(star, 'pct', def.rarity);
-  const D = starMult(star, 'dur', def.rarity);
-  const out: { icon: string; text: string; boosted?: boolean }[] = [];
-  const full = defAtStar(def, star);
+export function describeLines(def: ItemDef, star: Star, eff?: EffItem | null): Line[] {
+  const out: Line[] = [];
   if (def.potion) {
     const v = def.potion.v;
     const T: Record<string, [string, string]> = {
@@ -275,283 +264,15 @@ export function describeLines(def: ItemDef, star: Star, eff?: EffItem | null): {
     const [icon, text] = T[def.potion.kind];
     return [{ icon, text }];
   }
-  const val = (base: number, effVal: number | undefined) => {
-    if (effVal === undefined) return { v: base, boosted: false };
-    return { v: effVal, boosted: Math.round(effVal) !== Math.round(base) };
-  };
-  for (const a of def.actions) {
-    switch (a.k) {
-      case 'DMG': {
-        const r = val(a.v * F, eff?.dmg);
-        out.push({ icon: 'dmg', text: `Poškození ${fmt(r.v)}`, boosted: r.boosted });
-        break;
-      }
-      case 'SHIELD': {
-        const r = val(a.v * F, eff?.shield);
-        out.push({ icon: 'shield', text: `Štít ${fmt(r.v)}`, boosted: r.boosted });
-        break;
-      }
-      case 'HEAL': {
-        const r = val(a.v * F, eff?.heal);
-        out.push({ icon: 'heal', text: `Léčení ${fmt(r.v)}`, boosted: r.boosted });
-        break;
-      }
-      case 'BURN': {
-        const r = val(a.v * F, eff?.burn);
-        out.push({ icon: 'burn', text: `Hoření ${fmt(r.v)} na nepřítele (každou sekundu)`, boosted: r.boosted });
-        break;
-      }
-      case 'POISON': {
-        const r = val(a.v * F, eff?.poison);
-        out.push({ icon: 'poison', text: `Jed ${fmt(r.v)} na nepřítele (každou sekundu, přes štít)`, boosted: r.boosted });
-        break;
-      }
-      case 'BLEED': {
-        const r = val(a.v * F, eff?.bleed);
-        out.push({ icon: 'bleed', text: `Krvácení ${fmt(r.v)}: každý další zásah vašich předmětů způsobí nepříteli o tolik víc poškození (sčítá se)`, boosted: r.boosted });
-        break;
-      }
-      case 'SHOCK': {
-        const r = val(a.v * F, eff?.shock);
-        out.push({ icon: 'shock', text: `Šok ${fmt(r.v)} na nepřítele (poškození každou sekundu, slábne o 1)`, boosted: r.boosted });
-        break;
-      }
-      case 'REGEN': {
-        const r = val(a.v * F, eff?.regen);
-        out.push({ icon: 'regen', text: `Regenerace ${fmt(r.v)} (léčí každou sekundu)`, boosted: r.boosted });
-        break;
-      }
-      case 'SLOW':
-        out.push({ icon: 'slow', text: `Zpomalí náhodný nepřátelský předmět o 50 % na ${fmt(a.v * D)} s` });
-        break;
-      case 'HASTE_ADJ':
-        out.push({ icon: 'haste', text: `Zrychlí sousední předměty o 50 % na ${fmt(a.v * D)} s` });
-        break;
-      case 'CHARGE_ADJ':
-        out.push({ icon: 'charge', text: `Posune časovače sousedů o ${fmt(a.v * D)} s` });
-        break;
-      case 'TRIGGER_ADJ':
-        out.push({ icon: 'trigger', text: `Okamžitě spustí sousední ${a.tag ? TAG_LABEL[a.tag].toLowerCase() : 'předměty'}` });
-        break;
-      case 'GROW':
-        out.push({ icon: 'grow', text: `Každý výstřel: trvale +${fmt(a.v * F)} poškození (v tomto boji)` });
-        break;
-      case 'GROW_ADJ':
-        out.push({ icon: 'grow', text: `Každý výstřel: sousední útočící předměty trvale +${fmt(a.v * F)} poškození (v tomto boji)` });
-        break;
-      case 'BASH':
-        out.push({ icon: 'dmg', text: `Poškození ${fmt(a.v * bashMult(star))} % vašeho aktuálního štítu` });
-        break;
-      case 'CLEANSE':
-        out.push({ icon: 'cleanse', text: `Odstraní ${fmt(a.v * F)} Hoření a Jedu z vaší pevnosti` });
-        break;
-    }
-  }
-  for (const p of def.passives) {
-    const tag = p.tag ? TAG_LABEL[p.tag].toLowerCase() : '';
-    switch (p.k) {
-      case 'ADJ_DMG':
-        out.push({ icon: 'dmg', text: `Sousední útočící předměty +${fmt(p.v * F)} poškození` });
-        break;
-      case 'ADJ_TAG_DMG':
-        out.push({ icon: 'dmg', text: `Sousední ${tag} +${fmt(p.v * F)} poškození` });
-        break;
-      case 'ADJ_CD':
-        out.push({ icon: 'clock', text: `Sousední předměty o ${fmt(p.v * P)} % rychlejší` });
-        break;
-      case 'ADJ_TAG_CD':
-        out.push({ icon: 'clock', text: `Sousední ${tag} o ${fmt(p.v * P)} % rychlejší` });
-        break;
-      case 'ADJ_SHIELD':
-        out.push({ icon: 'shield', text: `Sousední štítové předměty +${fmt(p.v * F)} štítu` });
-        break;
-      case 'ADJ_CRIT':
-        out.push({ icon: 'crit', text: `Sousední útočící předměty +${fmt(p.v * P)} % kritického zásahu` });
-        break;
-      case 'ADJ_MULTI':
-        out.push({ icon: 'multi', text: `Sousední předměty +${fmt(p.v * P)} % šance vystřelit znovu` });
-        break;
-      case 'ROW_CD':
-        out.push({ icon: 'clock', text: `Ostatní předměty ve stejném patře o ${fmt(p.v * P)} % rychlejší` });
-        break;
-      case 'ALL_CD':
-        out.push({ icon: 'clock', text: `Všechny předměty v pevnosti o ${fmt(p.v * P)} % rychlejší` });
-        break;
-      case 'ALL_CRIT':
-        out.push({ icon: 'crit', text: `Všechny útočící předměty +${fmt(p.v * P)} % kritického zásahu` });
-        break;
-      case 'ABOVE_DMG':
-        out.push({ icon: 'dmg', text: `Předmět nad tímto +${fmt(p.v * F)} poškození` });
-        break;
-      case 'BELOW_SHIELD':
-        out.push({ icon: 'shield', text: `Předmět pod tímto +${fmt(p.v * F)} štítu` });
-        break;
-      case 'TAG_COUNT_DMG':
-        out.push({ icon: 'dmg', text: `+${fmt(p.v * F)} poškození za každou další ${tag} v pevnosti` });
-        break;
-      case 'CRIT':
-        out.push({ icon: 'crit', text: `${fmt(eff ? eff.crit * 100 : p.v * P)} % šance na kritický zásah (2×)` });
-        break;
-      case 'MULTI':
-        out.push({ icon: 'multi', text: `${fmt(eff ? eff.multi * 100 : p.v * P)} % šance vystřelit znovu` });
-        break;
-      case 'MAXHP':
-        out.push({ icon: 'heart', text: `+${fmt(p.v * F)} max. životů pevnosti` });
-        break;
-      case 'START_SHIELD':
-        out.push({ icon: 'shield', text: `Na začátku boje: štít ${fmt(p.v * F)}` });
-        break;
-      case 'START_REGEN':
-        out.push({ icon: 'regen', text: `Na začátku boje: Regenerace ${fmt(p.v * F)}` });
-        break;
-      case 'START_HASTE_ALL':
-        out.push({ icon: 'haste', text: `Na začátku boje zrychlí všechny předměty na ${fmt(p.v * D)} s` });
-        break;
-      case 'SHIELD_PER_GOLD':
-        out.push({ icon: 'shield', text: `Na začátku boje: štít ${fmt(p.v * F)} za každé nevyužité zlato (max. 40)` });
-        break;
-      case 'VETERAN':
-        out.push({ icon: 'grow', text: `Veterán: po každé bitvě v pevnosti trvale +${fmt(p.v * P)} % ke všem hodnotám (max. 12 bitev)` });
-        break;
-      case 'DAY_GOLD':
-        out.push({ icon: 'gold', text: `Na začátku dne: +${fmt(p.v * F)} zlata (i z batohu)` });
-        break;
-      case 'GATHER': {
-        const nm = { FOOD: 'jídla', WOOD: 'dřeva', STONE: 'kamene', GOLD: 'zlata' }[p.res ?? 'FOOD'];
-        const icon = { FOOD: 'food', WOOD: 'wood', STONE: 'stone', GOLD: 'gold' }[p.res ?? 'FOOD'];
-        out.push({ icon, text: `Každý osadník na ${nm} vytěží denně +${fmt(p.v * F)} navíc (i z batohu)` });
-        break;
-      }
-      case 'VILLAGERS':
-        out.push({ icon: 'villager', text: `+${fmt(p.v * F)} osadníků navíc, dokud předmět vlastníte (i z batohu)` });
-        break;
-      case 'DAY_XP':
-        out.push({ icon: 'xp', text: `Na začátku dne: +${fmt(p.v * F)} zkušeností (i z batohu)` });
-        break;
-      case 'ADJ_TAG_CRIT':
-        out.push({ icon: 'crit', text: `Sousední ${tag} +${fmt(p.v * P)} % kritického zásahu` });
-        break;
-      case 'ADJ_NATION_CD':
-        out.push({ icon: 'clock', text: `Sousední předměty stejného národa o ${fmt(p.v * P)} % rychlejší` });
-        break;
-      case 'NATION_DMG': {
-        const nn = NATION_MAP[ITEM_NATION[def.id]]?.name;
-        out.push({ icon: 'dmg', text: `Bratrství: +${fmt(p.v * F)} poškození za každý další předmět ${nn ? `národa ${nn}` : 'stejného národa'} v pevnosti` });
-        break;
-      }
-      case 'TAG_COUNT_SHIELD':
-        out.push({ icon: 'shield', text: `+${fmt(p.v * F)} štítu za každou další ${tag} v pevnosti` });
-        break;
-      case 'LUCK':
-        out.push({ icon: 'luck', text: `+${fmt(p.v * P)} % štěstí – šťastné nabídky v obchodě (i z batohu)` });
-        break;
-      case 'GAIN_MAXHP':
-        out.push({ icon: 'heart', text: `Po každé bitvě v pevnosti trvale +${fmt(p.v * F)} max. životů` });
-        break;
-      case 'GAIN_SHIELD':
-        out.push({ icon: 'shield', text: `Po každé bitvě v pevnosti trvale +${fmt(p.v * F)} štítu na začátku boje` });
-        break;
-      case 'GAIN_HEAL':
-        out.push({ icon: 'heal', text: `Po každé bitvě v pevnosti trvale +${fmt(p.v * F)} k léčení` });
-        break;
-      case 'GAIN_DMG':
-        out.push({ icon: 'dmg', text: `Po každé bitvě v pevnosti trvale +${fmt(p.v * F)} k poškození` });
-        break;
-      case 'LIFESTEAL':
-        out.push({ icon: 'heal', text: 'Upíří léčení: vyléčí 50 % poškození, které způsobí' });
-        break;
-      case 'GLOBAL_DMG_PCT':
-        out.push({ icon: 'dmg', text: `Všechny útočící předměty v pevnosti +${fmt(p.v * P)} % poškození` });
-        break;
-    }
-  }
-  for (const h of scaleHooks(def, star)) out.push(hookLine(h));
+  out.push(...statLines(def, star, eff));
+  out.push(...flagLines(def.flags?.[star - 1]));
+  const tiers = ([1, 2, 3, 4] as Star[]).map((t) => fxLines(def.fx?.[t - 1] ?? []));
+  // efekty, které se na hvězdách liší jen čísly, patří sem; jinak je ukáže StarExtras
+  if (tiers.every((t) => shape(t) === shape(tiers[0]))) out.push(...tiers[star - 1]);
   if (def.special === 'CURSED') out.push({ icon: 'poison', text: 'Prokletý předmět: nelze prodat a v obchodě se neobjevuje' });
   if (def.special === 'FORGED') out.push({ icon: 'crit', text: 'Kovaný předmět: mistrovské dílo, v obchodě se neobjevuje' });
-  if (eff) {
-    if (eff.startShield > 0 && !full.passives.some((p) => p.k === 'START_SHIELD' || p.k === 'SHIELD_PER_GOLD' || p.k === 'GAIN_SHIELD')) out.push({ icon: 'shield', text: `Na začátku boje: štít ${eff.startShield}`, boosted: true });
-    if (eff.startRegen > 0 && !full.passives.some((p) => p.k === 'START_REGEN')) out.push({ icon: 'regen', text: `Na začátku boje: Regenerace ${eff.startRegen}`, boosted: true });
-    if (eff.furnaceBurn > 0) out.push({ icon: 'burn', text: `Každý výstřel +${eff.furnaceBurn} Hoření`, boosted: true });
-    if (eff.crit > 0 && !full.passives.some((p) => p.k === 'CRIT')) out.push({ icon: 'crit', text: `${fmt(eff.crit * 100)} % šance na kritický zásah`, boosted: true });
-    if (eff.bleed > 0 && !full.actions.some((a) => a.k === 'BLEED')) out.push({ icon: 'bleed', text: `Krvácení ${eff.bleed} na nepřítele při každém výstřelu`, boosted: true });
-    if (eff.shock > 0 && !full.actions.some((a) => a.k === 'SHOCK')) out.push({ icon: 'shock', text: `Šok ${eff.shock} na nepřítele při každém výstřelu`, boosted: true });
-    if (eff.burn > 0 && !full.actions.some((a) => a.k === 'BURN')) out.push({ icon: 'burn', text: `Hoření ${eff.burn} na nepřítele při každém výstřelu`, boosted: true });
-    if (eff.poison > 0 && !full.actions.some((a) => a.k === 'POISON')) out.push({ icon: 'poison', text: `Jed ${eff.poison} na nepřítele při každém výstřelu`, boosted: true });
-    if (eff.lifesteal > 0 && !full.passives.some((p) => p.k === 'LIFESTEAL')) out.push({ icon: 'heal', text: 'Upíří léčení: vyléčí 50 % způsobeného poškození', boosted: true });
-    if (eff.supportCrit > 0) out.push({ icon: 'crit', text: `${fmt(eff.supportCrit * 100)} % šance na dvojnásobný ${full.actions.some((a) => a.k === 'SHIELD') ? 'štít' : 'účinek léčení'}`, boosted: true });
-    if (eff.multi > 0 && !full.passives.some((p) => p.k === 'MULTI')) out.push({ icon: 'multi', text: `${fmt(eff.multi * 100)} % šance vystřelit znovu`, boosted: true });
-  }
+  if (def.special === 'SPECIAL') out.push({ icon: 'luck', text: 'Zvláštní předmět: získáte ho jen ze setkání nebo efektů' });
   return out;
-}
-
-const tagL = (t?: Tag) => (t ? TAG_LABEL[t].toLowerCase() : '');
-/** Popis jedinečné schopnosti předmětu */
-export function hookLine(h: ItemHook): { icon: string; text: string } {
-  const v = fmt(h.v);
-  const n = h.n;
-  let when = '';
-  switch (h.on) {
-    case 'START': when = 'Na začátku boje'; break;
-    case 'FIRE': when = n ? `Každý ${n}. výstřel` : h.max === 1 ? 'První výstřel' : 'Při každém výstřelu'; break;
-    case 'CRIT': when = 'Při kritickém zásahu'; break;
-    case 'ALLY_CRIT': when = 'Když jiný váš předmět kriticky zasáhne'; break;
-    case 'ALLY_TAG': when = `Když vystřelí jiný předmět (${tagL(h.tag)})`; break;
-    case 'ALLY_NATION': when = 'Když vystřelí jiný předmět stejného národa'; break;
-    case 'ADJ_FIRE': when = 'Když vystřelí soused'; break;
-    case 'HURT': when = 'Když vás zasáhne nepřátelský předmět'; break;
-    case 'LOW_HP': when = 'Poprvé pod 50 % životů'; break;
-    case 'SHIELD_GONE': when = 'Když nepřítel prorazí váš štít'; break;
-    case 'FOE_FIRE': when = 'Když vystřelí nepřátelský předmět'; break;
-    case 'EVERY': when = `Každých ${n} s`; break;
-  }
-  if (n && h.on !== 'FIRE' && h.on !== 'EVERY') when += ` – každý ${n}.`;
-  const cond: Record<string, string> = {
-    FOE_BURNING: ', pokud nepřítel hoří',
-    FOE_POISONED: ', je-li nepřítel otráven',
-    FOE_NO_SHIELD: ', pokud nepřítel nemá štít',
-    MY_SHIELD: ', pokud máte štít',
-    MY_LOW_HP: ', pokud máte pod 50 % životů',
-  };
-  if (h.if) when += cond[h.if];
-  const D: Record<string, [string, string]> = {
-    DMG: ['dmg', `${v} poškození navíc`],
-    DMG_TAG: ['dmg', `${v} poškození za každý váš předmět (${tagL(h.tag)})`],
-    SHIELD: ['shield', `+${v} štítu`],
-    HEAL: ['heal', `vyléčí ${v}`],
-    BURN: ['burn', `+${v} hoření nepříteli`],
-    POISON: ['poison', `+${v} jedu nepříteli`],
-    BLEED: ['bleed', `+${v} krvácení nepříteli`],
-    SHOCK: ['shock', `+${v} šoku nepříteli`],
-    REGEN: ['regen', `+${v} regenerace`],
-    CLEANSE: ['cleanse', `odstraní ${v} hoření, jedu i šoku`],
-    SLOW: ['slow', `zpomalí náhodný nepřátelský předmět na ${v} s`],
-    GROW: ['grow', `+${v} poškození do konce boje`],
-    GROW_SH: ['grow', `+${v} k vlastnímu štítu do konce boje`],
-    GROW_HEAL: ['grow', `+${v} k vlastnímu léčení do konce boje`],
-    GROW_TAG: ['grow', `všechny vaše předměty (${tagL(h.tag)}) +${v} poškození do konce boje`],
-    GROW_ADJ: ['grow', `sousedé +${v} poškození do konce boje`],
-    CRIT_UP: ['crit', `+${v} % kritického zásahu do konce boje`],
-    CHARGE: ['charge', `nabije se o ${v} s`],
-    CHARGE_ADJ: ['charge', `sousedé se nabijí o ${v} s`],
-    CHARGE_ALL: ['charge', `ostatní předměty se nabijí o ${v} s`],
-    FIRE: ['trigger', h.v === 1 ? 'spustí se znovu' : `spustí se ${v}×`],
-    TRIGGER_ADJ: ['trigger', h.tag ? `spustí sousedy (${tagL(h.tag)})` : 'spustí sousední předměty'],
-    TRIGGER_RANDOM: ['trigger', 'spustí náhodný váš předmět'],
-    HASTE: ['haste', `zrychlí se na ${v} s`],
-    HASTE_ADJ: ['haste', `zrychlí sousedy na ${v} s`],
-    HASTE_ALL: ['haste', `zrychlí všechny vaše předměty na ${v} s`],
-    PERM_DMG: ['grow', `trvale +${v} poškození`],
-    PERM_SHIELD: ['grow', `trvale +${v} štítu`],
-    PERM_HEAL: ['grow', `trvale +${v} léčení`],
-    PERM_MAXHP: ['heart', `trvale +${v} max. životů`],
-    SELF_POISON: ['poison', `KLETBA: vaše pevnost dostane ${v} jedu`],
-    SELF_DMG: ['dmg', `KLETBA: vaše pevnost utrpí ${v} poškození`],
-  };
-  const [icon, what] = D[h.do];
-  let tail = '';
-  if (h.max && h.max > 1) tail = ` (nejvýše ${h.max}× za boj)`;
-  else if (h.max === 1 && h.on !== 'FIRE') tail = ' (jednou za boj)';
-  return { icon, text: `${when}: ${what}${tail}` };
 }
 
 const NUM_RE = /(\d+(?:,\d+)?)/;
@@ -559,7 +280,7 @@ const NUM_RE = /(\d+(?:,\d+)?)/;
 /** Řádky účinku s hodnotami všech hvězd: „6 › 12 › 24“, aktuální hvězda zvýrazněná (jako v Oaken Tower) */
 export function TierLines({ def, star, eff, size = 'sm' }: { def: ItemDef; star: Star; eff?: EffItem | null; size?: 'sm' | 'xs' }) {
   const cur = describeLines(def, star, eff);
-  const tiers = ([1, 2, 3] as Star[]).map((s) => describeLines(def, s));
+  const tiers = ([1, 2, 3, 4] as Star[]).map((s) => describeLines(def, s));
   const txt = size === 'sm' ? 'text-sm' : 'text-xs leading-snug';
   return (
     <ul className="space-y-0.5">
@@ -574,7 +295,7 @@ export function TierLines({ def, star, eff, size = 'sm' }: { def: ItemDef; star:
               {parts.map((p, j) => {
                 if (j % 2 === 0 || !ok) return <span key={j}>{p}</span>;
                 const vals = tp.map((t) => t![j]);
-                if (vals[0] === vals[1] && vals[1] === vals[2]) return <span key={j}>{p}</span>;
+                if (vals.every((v) => v === vals[0])) return <span key={j}>{p}</span>;
                 return (
                   <span key={j} className="whitespace-nowrap">
                     {vals.map((v, k) => (
@@ -594,30 +315,19 @@ export function TierLines({ def, star, eff, size = 'sm' }: { def: ItemDef; star:
   );
 }
 
-/** Nové schopnosti odemčené hvězdami */
+/** Efekty podle hvězd, když se liší víc než čísly (jako tabulka hvězd v originále) */
 export function StarExtras({ def, star, size = 'sm' }: { def: ItemDef; star: Star; size?: 'sm' | 'xs' }) {
-  const up = starUpgrades(def);
-  const rows = ([2, 3] as const)
-    .map((s) => {
-      const u = up[s];
-      if (!u) return null;
-      const lines = describeLines({ ...def, actions: u.actions ?? [], passives: u.passives ?? [], cooldown: def.cooldown }, s);
-      return lines.length ? { s, lines } : null;
-    })
-    .filter((x): x is { s: 2 | 3; lines: ReturnType<typeof describeLines> } => !!x);
-  if (!rows.length) return null;
+  const tiers = ([1, 2, 3, 4] as Star[]).map((t) => fxLines(def.fx?.[t - 1] ?? []));
+  if (tiers.every((t) => shape(t) === shape(tiers[0]))) return null;
   const txt = size === 'sm' ? 'text-xs' : 'text-[11px]';
   return (
-    <div className="mt-1.5 rounded-md px-1.5 py-1" style={{ background: 'rgba(120,53,15,0.08)', border: '1px dashed rgba(120,53,15,0.35)' }}>
-      {rows.map((r) => {
-        const got = star >= r.s;
+    <div className="mt-1.5 space-y-0.5 rounded-md px-1.5 py-1" style={{ background: 'rgba(120,53,15,0.08)', border: '1px dashed rgba(120,53,15,0.35)' }}>
+      {tiers.map((ls, i) => {
+        const cur = i === star - 1;
         return (
-          <div key={r.s} className={`flex items-start gap-1 ${txt} leading-snug ${got ? 'font-bold text-emerald-800' : 'text-stone-500'}`}>
-            <span className="shrink-0 font-bold text-amber-600">{'★'.repeat(r.s)}</span>
-            <span>
-              {got ? '' : 'odemkne: '}
-              {r.lines.map((l) => l.text).join(' · ')}
-            </span>
+          <div key={i} className={`flex items-start gap-1 ${txt} leading-snug ${cur ? 'font-bold text-stone-900' : 'text-stone-500'}`}>
+            <span className="w-12 shrink-0 whitespace-nowrap font-bold text-amber-600">{'★'.repeat(i + 1)}</span>
+            <span>{ls.length ? ls.map((l) => l.text).join(' ') : '—'}</span>
           </div>
         );
       })}
@@ -655,7 +365,7 @@ export function MergeHint({ star, owned }: { star: Star; owned: number }) {
         </>
       ) : (
         <>
-          <b>Vylepšení:</b> ★★★ jen vzácným <b>Korunním elixírem</b> (sloučením nejde).
+          <b>Vylepšení:</b> sloučením jen na ★★; ★★★ a ★★★★ jen zvláštními efekty (Korunní elixír, setkání).
         </>
       )}
     </div>
@@ -663,22 +373,23 @@ export function MergeHint({ star, owned }: { star: Star; owned: number }) {
 }
 
 const GLOSSARY: [RegExp, string, string][] = [
-  [/BURN/, 'Hoření', 'každou sekundu zraní; pak zeslábne o 20 %'],
-  [/POISON/, 'Jed', 'každou sekundu zraní, projde štítem a neslábne'],
-  [/BLEED/, 'Krvácení', 'každý zásah nepřítele je o tolik silnější'],
-  [/SHOCK/, 'Šok', 'každou sekundu zraní; pak klesne o 1'],
-  [/CRIT/, 'Kritický zásah', 'šance na dvojnásobné poškození'],
+  [/BURN/, 'Hoření', 'každých 0,5 s zraní o počet stacků, pak 1 stack ubude; blokuje ho štít'],
+  [/POISON/, 'Jed', 'každou 1 s zraní o počet stacků, projde štítem a nevyprchá'],
+  [/BLEED/, 'Krvácení', 'každý zásah nepřítele je o počet stacků silnější; nevyprchá'],
+  [/SHOCK/, 'Šok', 'každou 1 s zraní za 20, stacky = počet zbývajících tiků'],
+  [/CRIT/, 'Kritický zásah', 'šance na dvojnásobné poškození (jen poškození)'],
   [/SHIELD/, 'Štít', 'pohlcuje poškození (kromě jedu)'],
   [/REGEN/, 'Regenerace', 'každou sekundu vyléčí'],
-  [/MULTI/, 'Opakování', 'předmět vystřelí víckrát; desetinná část je šance'],
-  [/SLOW/, 'Zpomalení', 'zastaví časovač nepřátelského předmětu'],
+  [/MULTI/, 'Opakování', 'předmět se při nabití spustí víckrát (max. 10× za sekundu)'],
+  [/FREEZE/, 'Zmrazení', 'zastaví časovač nepřátelského předmětu'],
+  [/LIFESTEAL/, 'Upíří léčení', 'vyléčí 50 % způsobeného poškození'],
   [/HASTE/, 'Zrychlení', 'časovač běží rychleji'],
   [/CHARGE/, 'Nabití', 'posune časovač předmětu dopředu'],
 ];
 
 /** slovníček pojmů, které předmět používá (jako panel vedle popisu v Oaken Tower) */
 function Glossary({ def }: { def: ItemDef }) {
-  const src = JSON.stringify([def.actions, def.passives, def.hooks, def.potion, def.upgrades]);
+  const src = JSON.stringify([def.st, def.fx, def.flags, def.potion]).toUpperCase();
   const hits = GLOSSARY.filter(([re]) => re.test(src));
   if (!hits.length) return null;
   return (
@@ -708,9 +419,7 @@ export function ItemDetail({ def, star: ownStar, eff: ownEff, footer, compact = 
             <span className="rounded px-1.5 text-[10px] font-bold leading-4 text-stone-900" style={{ background: RARITY_COLOR[def.rarity], border: '1px solid #1c1917' }}>
               {RARITY_LABEL[def.rarity]}
             </span>
-            {def.tags.map((t) => (
-              <TagChip key={t} tag={t} />
-            ))}
+            {def.kind && <span className="rounded bg-stone-900/80 px-1.5 text-[10px] font-bold leading-4 text-amber-50">{KIND_LABEL[def.kind]}</span>}
             {ITEM_NATION[def.id] && NEUTRAL_SETS[ITEM_NATION[def.id]] && (
               <span className="inline-flex items-center gap-0.5 rounded bg-stone-900/10 px-1 text-[10px] font-bold leading-4 text-stone-800">
                 <Art k={NEUTRAL_SETS[ITEM_NATION[def.id]].art} size={12} /> {NEUTRAL_SETS[ITEM_NATION[def.id]].name}
@@ -743,7 +452,7 @@ export function ItemDetail({ def, star: ownStar, eff: ownEff, footer, compact = 
       )}
       {!def.potion && <StarExtras def={def} star={star} />}
       {item?.mods && <ModsLine item={item} />}
-      {owned !== undefined && ownStar < 3 && <MergeHint star={ownStar} owned={owned} />}
+      {owned !== undefined && ownStar < 4 && !def.potion && !def.chest && <MergeHint star={ownStar} owned={owned} />}
       <Glossary def={def} />
       {!compact && <p className="mt-2 text-xs italic text-stone-600">{def.flavor}</p>}
       {footer}

@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ITEM_MAP, ITEM_NATION, NEUTRAL_SETS, RARITY_COLOR, SLOT_INFO, TAG_LABEL } from '../data/items';
+import { ITEM_MAP, ITEM_NATION, NEUTRAL_SETS, RARITY_COLOR, SLOT_INFO } from '../data/items';
+import { KIND_LABEL } from './describe';
 import { NATION_MAP } from '../data/nations';
 import { CHOICE_MAP, ENCOUNTER_DAYS, PERK_MAP } from '../data/choices';
 import { DAILY_MODS, RANKS } from '../data/modes';
 import {
-  REROLL_COST,
+  rerollCost,
   WIN_GOAL,
   ageName,
   buyOffer,
@@ -15,21 +16,8 @@ import {
   computeIncome,
   fortContext,
   getAt,
-  gatherYield,
-  goldOnlyPrice,
-  hireCost,
-  hireVillager,
   offerCost,
   payPlan,
-  setWork,
-  totalVillagers,
-  workForce,
-  RES_ART,
-  RES_LABEL,
-  TRADE_BUY,
-  TRADE_LOT,
-  TRADE_SELL,
-  tradeRes,
   levelUp,
   levelUpCost,
   nextLevelPreview,
@@ -61,7 +49,7 @@ import {
 } from '../engine/run';
 import { FORT_COLS, computeItem, givesTo, fortPower, slotsForLevel, unityCounts, unityPct } from '../engine/stats';
 import { sound } from '../engine/soundEngine';
-import type { Cost, OwnedItem, Resource, RunState, SlotType } from '../types/game';
+import type { Cost, OwnedItem, RunState, SlotType } from '../types/game';
 import { Art, ItemDetail, ItemTile, Modal, SlotBadge, Stars, UiIcon } from './ui';
 import { HelpContent } from './HelpContent';
 import { SCENE } from './scenery';
@@ -366,7 +354,7 @@ export default function ShopScreen({ run, onOpenSettings, onRunChange, onStartBa
     : Math.max(56, Math.min(120, Math.floor((Math.min(vw, 420) - 64) / 2)));
   const fortW = slotPx * 2 + 48;
   // na šířku: tržiště a osada jako záložky nad policemi
-  const [shopTab, setShopTab] = useState<'shop' | 'village'>('shop');
+  const shopTab = 'shop' as const;
   const midRef = useRef<HTMLDivElement>(null);
   // inventář: volná plocha (jako v Oaken Tower)
   const stashRef = useRef<HTMLDivElement>(null);
@@ -524,7 +512,6 @@ export default function ShopScreen({ run, onOpenSettings, onRunChange, onStartBa
               <button className="btn-stone" onClick={() => onRunChange(toggleFreeze(run, selOffer.uid))}>
                 <UiIcon name={selOffer.frozen ? 'unlock' : 'lock'} size={16} /> {selOffer.frozen ? 'Odemknout' : 'Zamknout'}
               </button>
-              <PlanNote run={run} cost={offerCost(selOffer)} />
             </div>
           }
         />
@@ -609,7 +596,7 @@ export default function ShopScreen({ run, onOpenSettings, onRunChange, onStartBa
             </div>
           )}
           <div className="rounded-md bg-stone-900/10 px-2 py-1 text-xs">
-            Zlato denně: metropole {income.base} + úroveň {income.level}{income.mine ? ` + doly ${income.mine}` : ''}
+            Zlato denně: základ {income.base} + úroveň {income.level}
             {income.nation ? ` ${income.nation > 0 ? '+' : ''}${income.nation} národ` : ''}
             {income.items ? ` + ${income.items} předměty` : ''}
             {income.interest ? ` + ${income.interest} úroky` : ''}
@@ -676,9 +663,6 @@ export default function ShopScreen({ run, onOpenSettings, onRunChange, onStartBa
         <div className={`flex items-center justify-between gap-2 ${land ? 'gap-4' : 'mt-0.5'}`}>
           <div className="flex items-center gap-2.5">
             <HudChip icon="gold" value={run.gold} title="Zlato" color="#fde68a" />
-            <HudChip icon="food" value={run.res.FOOD} title="Jídlo" color="#fcd9a0" />
-            <HudChip icon="wood" value={run.res.WOOD} title="Dřevo" color="#e7c08a" />
-            <HudChip icon="stone" value={run.res.STONE} title="Kámen" color="#d6d3d1" />
           </div>
           <div className="flex items-center gap-1" title="Úroveň a zkušenosti">
             <Art k="xp" size={18} />
@@ -885,7 +869,7 @@ export default function ShopScreen({ run, onOpenSettings, onRunChange, onStartBa
                 )}
                 {land && !o.sold && (
                   <div className="order-first mb-0.5 flex max-w-full flex-wrap justify-center gap-0.5 text-[9px] font-bold leading-3" style={{ maxWidth: offerPx + 20 }}>
-                    {[NATION_MAP[ITEM_NATION[def.id]]?.name ?? NEUTRAL_SETS[ITEM_NATION[def.id]]?.name, def.tags[0] && TAG_LABEL[def.tags[0]]].filter(Boolean).map((t) => (
+                    {[NATION_MAP[ITEM_NATION[def.id]]?.name ?? NEUTRAL_SETS[ITEM_NATION[def.id]]?.name, def.kind && KIND_LABEL[def.kind]].filter(Boolean).map((t) => (
                       <span key={t} className="truncate rounded px-1 text-amber-100/85" style={{ background: 'rgba(28,25,23,0.55)' }}>
                         {t}
                       </span>
@@ -943,8 +927,8 @@ export default function ShopScreen({ run, onOpenSettings, onRunChange, onStartBa
               cls="btn-stone"
               icon={<UiIcon name="reroll" size={15} />}
               label={narrowAct ? 'Přehodit' : 'Nová nabídka'}
-              cost={run.freeRerollsLeft > 0 ? 'zdarma' : goldCost(REROLL_COST)}
-              disabled={run.freeRerollsLeft <= 0 && run.gold < REROLL_COST}
+              cost={run.freeRerollsLeft > 0 ? 'zdarma' : goldCost(rerollCost(run))}
+              disabled={run.freeRerollsLeft <= 0 && run.gold < rerollCost(run)}
               onClick={() => apply(reroll(run), true)}
               title="Přehodí nezamčené předměty na tržišti"
             />
@@ -1180,29 +1164,8 @@ export default function ShopScreen({ run, onOpenSettings, onRunChange, onStartBa
             {/* obchod: police se zbožím */}
             <section className="relative flex min-h-0 flex-1 gap-2 rounded-xl px-2 pb-1.5 pt-1" data-drop="sell" style={{ ...SCENE.shopWall, border: '3px solid #1c1917', boxShadow: 'inset 0 2px 0 rgba(255,255,255,0.12), 0 10px 24px rgba(0,0,0,0.55)' }}>
               <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-                <div className="mb-1 flex shrink-0 gap-1 pr-28">
-                  {(['shop', 'village'] as const).map((t) => (
-                    <button
-                      key={t}
-                      className={`flex items-center justify-center gap-1 rounded-md px-2.5 text-xs font-bold leading-6 ${shopTab === t ? 'bg-amber-300 text-stone-900' : 'bg-black/35 text-amber-50'}`}
-                      style={{ border: '1.5px solid #1c1917' }}
-                      onClick={() => {
-                        sound.play('click');
-                        setShopTab(t);
-                      }}
-                    >
-                      <Art k={t === 'shop' ? 'stall' : 'villager'} size={16} /> {t === 'shop' ? 'Tržiště' : `Osada (${totalVillagers(run)})`}
-                    </button>
-                  ))}
-                </div>
-                {shopTab === 'village' ? (
-                  <div className="flex min-h-0 flex-1 items-start justify-center overflow-hidden pt-2">
-                    {/* osada zvětšená na celou plochu tržiště */}
-                    <div style={{ zoom: Math.max(1, Math.min(2, (shopAreaW - 40) / 400, (shopAreaH - 70) / 250)) }}>
-                      <VillagePanel run={run} onChange={onRunChange} apply={apply} compact={false} />
-                    </div>
-                  </div>
-                ) : (
+                <div className="mb-1 h-6 shrink-0" />
+                {(
                   <>
                     {marketHead}
                     <div className="relative flex min-h-0 flex-1 flex-col justify-center overflow-hidden">
@@ -1260,8 +1223,6 @@ export default function ShopScreen({ run, onOpenSettings, onRunChange, onStartBa
         <main className="flex flex-1 flex-col items-center gap-2 p-2 md:overflow-y-auto">
           {fortEl}
 
-          <VillagePanel run={run} onChange={onRunChange} apply={apply} />
-
           {stashEl}
         </main>
 
@@ -1306,124 +1267,12 @@ function Stat({ icon, label, value }: { icon: string; label: string; value: numb
 }
 
 function CostView({ cost, size = 16, have }: { cost: Cost; size?: number; have?: RunState }) {
+  const g = cost.GOLD ?? 0;
+  const short = have && have.gold < g;
   return (
-    <span className="inline-flex flex-wrap items-center gap-x-1">
-      {(['FOOD', 'WOOD', 'STONE', 'GOLD'] as Resource[])
-        .filter((r) => cost[r])
-        .map((r) => {
-          const short = have && (r === 'GOLD' ? have.gold : have.res[r]) < (cost[r] ?? 0);
-          return (
-            <span key={r} className="inline-flex items-center" style={short ? { color: '#fca5a5' } : undefined}>
-              <Art k={RES_ART[r]} size={size} />
-              {cost[r]}
-            </span>
-          );
-        })}
+    <span className="inline-flex items-center" style={short ? { color: '#fca5a5' } : undefined}>
+      <Art k="gold" size={size} />
+      {g}
     </span>
-  );
-}
-
-function PlanNote({ run, cost }: { run: RunState; cost: Cost }) {
-  const plan = payPlan(run, cost);
-  const all = goldOnlyPrice(cost);
-  if (plan && plan.exchanged === 0) return null;
-  return <p className="w-full text-[11px] text-stone-700">{plan ? `Doplatíte zlatem: +${plan.exchanged} zl.` : `Nestačí suroviny (za zlato ${all} zl.).`}</p>;
-}
-
-function VillagePanel({ run, onChange, apply, compact = false }: { run: RunState; onChange: (r: RunState) => void; apply: (r: ActionResult, keep?: boolean) => boolean; compact?: boolean }) {
-  const w = workForce(run);
-  const y = gatherYield(run);
-  const total = totalVillagers(run);
-  const cost = hireCost(run);
-  const [market, setMarket] = useState(false);
-  return (
-    <section className="w-full max-w-[400px] rounded-xl p-2" style={{ background: 'linear-gradient(180deg,#5f7a3a,#435a27)', border: '3px solid #1c1917', boxShadow: 'inset 0 2px 0 rgba(255,255,255,0.18)' }}>
-      <div className="mb-1 flex items-center justify-between gap-2 text-xs font-bold text-amber-50">
-        <span className="flex items-center gap-1">
-          <Art k="villager" size={20} /> {compact ? total : `Osada · ${total} osadníků`}
-        </span>
-        <span className="flex items-center gap-1">
-        <button className={`${market ? 'btn-gold' : 'btn-stone'} py-1 text-xs ${compact ? 'px-1' : 'px-2'}`} onClick={() => setMarket((m) => !m)} title="Tržiště – výměna surovin za zlato">
-          <Art k="stall" size={14} /> Trh
-        </button>
-        <button className={`btn-stone py-1 text-xs ${compact ? 'px-1' : 'px-2'}`} disabled={run.res.FOOD < cost} onClick={() => apply(hireVillager(run), true)} title="Najmout dalšího osadníka">
-          + Osadník <Art k="food" size={14} />
-          {cost}
-        </button>
-        </span>
-      </div>
-      {market && (
-        <div className={`anim-in mb-1 grid gap-1 rounded-lg bg-black/25 p-1 text-amber-50 ${compact ? 'grid-cols-1' : 'grid-cols-3'}`}>
-          {(['FOOD', 'WOOD', 'STONE'] as const).map((r) => (
-            <div key={r} className={`flex items-center gap-0.5 ${compact ? 'justify-between' : 'flex-col'}`}>
-              <div className="flex items-center gap-0.5 text-[10px] font-bold">
-                {TRADE_LOT}× <Art k={RES_ART[r]} size={16} />
-              </div>
-              <div className="flex gap-0.5">
-                <button className="rounded bg-emerald-800/80 px-1.5 py-0.5 text-[10px] font-bold disabled:opacity-40" disabled={run.res[r] < TRADE_LOT} onClick={() => apply(tradeRes(run, r, 'SELL'), true)}>
-                  {compact ? '' : 'Prodat '}+{TRADE_SELL}
-                  <Art k="gold" size={11} />
-                </button>
-                <button className="rounded bg-red-900/80 px-1.5 py-0.5 text-[10px] font-bold disabled:opacity-40" disabled={run.gold < TRADE_BUY} onClick={() => apply(tradeRes(run, r, 'BUY'), true)}>
-                  {compact ? '' : 'Koupit '}−{TRADE_BUY}
-                  <Art k="gold" size={11} />
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-      {compact ? (
-        <div className="flex flex-col gap-0.5">
-          {(['FOOD', 'WOOD', 'STONE', 'GOLD'] as Resource[]).map((r) => (
-            <div key={r} className="flex items-center gap-1 rounded-md bg-black/20 px-1 py-0.5 text-amber-50">
-              <Art k={RES_ART[r]} size={18} />
-              <span className="w-12 text-[11px] font-bold">{RES_LABEL[r]}</span>
-              {r !== 'FOOD' ? (
-                <button className="h-5 w-5 rounded bg-stone-900/60 text-xs font-bold leading-none" disabled={w[r] <= 0} onClick={() => onChange(setWork(run, r as 'WOOD', -1))} aria-label={`Méně na ${RES_LABEL[r]}`}>
-                  −
-                </button>
-              ) : (
-                <span className="w-5" />
-              )}
-              <span className="title-font w-5 text-center text-sm font-bold">{w[r]}</span>
-              {r !== 'FOOD' ? (
-                <button className="h-5 w-5 rounded bg-stone-900/60 text-xs font-bold leading-none" disabled={w.FOOD <= 0} onClick={() => onChange(setWork(run, r as 'WOOD', 1))} aria-label={`Více na ${RES_LABEL[r]}`}>
-                  +
-                </button>
-              ) : (
-                <span className="w-5" />
-              )}
-              <span className="ml-auto text-[11px] font-bold text-lime-200">+{y[r]}/den</span>
-            </div>
-          ))}
-        </div>
-      ) : (
-      <div className="grid grid-cols-4 gap-1">
-        {(['FOOD', 'WOOD', 'STONE', 'GOLD'] as Resource[]).map((r) => (
-          <div key={r} className="flex flex-col items-center rounded-lg bg-black/20 px-1 py-1 text-amber-50" style={{ border: '1.5px solid rgba(0,0,0,0.35)' }}>
-            <div className="flex items-center gap-0.5 text-[10px] font-bold">
-              <Art k={RES_ART[r]} size={18} /> {!compact && RES_LABEL[r]}
-            </div>
-            <div className={`flex items-center gap-1 ${compact ? 'flex-col-reverse gap-0.5' : ''}`}>
-              {r !== 'FOOD' && (
-                <button className="h-6 w-6 rounded bg-stone-900/60 text-sm font-bold leading-none" disabled={w[r] <= 0} onClick={() => onChange(setWork(run, r as 'WOOD', -1))} aria-label={`Méně na ${RES_LABEL[r]}`}>
-                  −
-                </button>
-              )}
-              <span className="title-font min-w-[1.4rem] text-center text-lg font-bold">{w[r]}</span>
-              {r !== 'FOOD' && (
-                <button className="h-6 w-6 rounded bg-stone-900/60 text-sm font-bold leading-none" disabled={w.FOOD <= 0} onClick={() => onChange(setWork(run, r as 'WOOD', 1))} aria-label={`Více na ${RES_LABEL[r]}`}>
-                  +
-                </button>
-              )}
-            </div>
-            <div className="text-[10px] text-lime-200">+{y[r]}/den</div>
-          </div>
-        ))}
-      </div>
-      )}
-      <p className={`mt-1 text-[10px] text-amber-50/80 ${compact ? 'hidden' : ''}`}>Těžba proběhne po boji, volní osadníci sbírají jídlo. Chybějící suroviny se doplatí zlatem (2 : 1).</p>
-    </section>
   );
 }

@@ -1,6 +1,6 @@
 // AI soupeři: simulují celou výpravu podle stejných pravidel jako hráč (stejné zlato, obchod a úrovně)
 import { AI_ARCHETYPES, type AIArchetype } from '../data/aiArchetypes';
-import { ITEM_MAP, MIN_POOL, growsWithBattles } from '../data/items';
+import { ITEM_MAP, ITEM_NATION, MIN_POOL } from '../data/items';
 import { NATIONS, NATION_MAP } from '../data/nations';
 import { CHOICE_MAP, PERK_MAP } from '../data/choices';
 import type { GhostSnapshot, ItemDef, OwnedItem, RunState, SideSetup } from '../types/game';
@@ -13,11 +13,8 @@ import {
   chooseOption,
   createRun,
   firstFreeStash,
-  hireCost,
-  hireVillager,
   offerCost,
   payPlan,
-  totalVillagers,
   openChest,
   playerSetup,
   START_LIVES,
@@ -34,15 +31,17 @@ import { fortPower } from './stats';
 const RARITY_VAL: Record<string, number> = { BRONZE: 1, SILVER: 1.7, GOLD: 2.6, DIAMOND: 3.6 };
 const STAR_VAL = [0, 1, 2.6, 6];
 
+/** Předmět, který v boji nic nedělá (jen hospodářské efekty) */
 function isEconOnly(def: ItemDef): boolean {
-  return !def.cooldown && def.passives.every((p) => p.k === 'DAY_GOLD' || p.k === 'DAY_XP' || p.k === 'GATHER' || p.k === 'VILLAGERS' || p.k === 'LUCK');
+  if (def.potion || def.chest) return true;
+  const st = def.st ?? {};
+  if (st.dmg || st.block || st.heal || st.burn || st.poison || st.bleed || st.shock) return false;
+  const fx = def.fx?.[0] ?? [];
+  return fx.length > 0 && fx.every((f) => ['DAY', 'SELL', 'OBTAIN', 'LEVEL', 'POTION', 'POTION_ON'].includes(f.on));
 }
-
-/** Kolik zlata si AI nechá do boje (předměty se štítem podle nevyužitého zlata) */
-function goldReserve(state: RunState): number {
-  const un = unlockedSlots(state);
-  const per = state.slots.slice(0, un).reduce((a, s) => a + (s.item ? (ITEM_MAP[s.item.itemId].passives.find((p) => p.k === 'SHIELD_PER_GOLD')?.v ?? 0) : 0), 0);
-  return per >= 3 ? Math.min(25, 4 + state.day * 2) : 0;
+const hurts = (d: ItemDef) => !!(d.st?.dmg || d.st?.burn || d.st?.poison || d.st?.bleed || d.st?.shock);
+function goldReserve(_state: RunState): number {
+  return 0;
 }
 
 function itemValue(def: ItemDef, star: number, arche: AIArchetype): number {
@@ -209,29 +208,8 @@ function usePotions(state: RunState): RunState {
   return state;
 }
 
-/** Rozdělení osadníků podle stylu armády a zásob */
-function manageVillage(state: RunState, arche: AIArchetype): RunState {
-  // najímání osadníků v první polovině výpravy
-  let g = 0;
-  const cap = 6 + state.day * (1 + arche.econ);
-  while (state.day <= 8 && state.villagers < cap && state.res.FOOD >= hireCost(state) && g++ < 3) state = hireVillager(state).state;
-  const total = totalVillagers(state);
-  const t = arche.tags;
-  const wWood = 0.28 + (t.ARTILLERY ?? 0) * 0.1 + (t.NAVAL ?? 0) * 0.15;
-  const wStone = 0.08 + (t.FORT ?? 0) * 0.25;
-  const wGold = 0.22 + (t.CAVALRY ?? 0) * 0.1 + (t.ARTILLERY ?? 0) * 0.08;
-  const sum = 1 + wWood + wStone + wGold - 0.6;
-  const work = {
-    WOOD: Math.round((total * wWood) / sum),
-    STONE: Math.round((total * wStone) / sum),
-    GOLD: Math.round((total * wGold) / sum),
-  };
-  return { ...state, work };
-}
-
 function shopTurn(state: RunState, arche: AIArchetype, rng: Rng): RunState {
   state = resolveChoices(state);
-  state = manageVillage(state, arche);
   const want = Math.min(10, 1 + Math.floor(state.day * (0.5 + arche.tempo * 0.35)));
   let g = 0;
   while (state.level < want && state.gold >= XP_COST + 2 && g++ < 6) {
@@ -242,16 +220,20 @@ function shopTurn(state: RunState, arche: AIArchetype, rng: Rng): RunState {
   for (let iter = 0; iter < 14; iter++) {
     let bestUid: string | null = null;
     let bestScore = 0;
-    const attackers = [...state.slots.map((x) => x.item), ...state.stash].filter((x) => x && ITEM_MAP[x.itemId].actions.some((a) => a.k === 'DMG' || a.k === 'BURN' || a.k === 'POISON')).length;
+    const owned = [...state.slots.map((x) => x.item), ...state.stash].filter((x): x is OwnedItem => !!x);
+    const attackers = owned.filter((x) => hurts(ITEM_MAP[x.itemId])).length;
+    const packCount: Record<string, number> = {};
+    for (const x of owned) packCount[ITEM_NATION[x.itemId]] = (packCount[ITEM_NATION[x.itemId]] ?? 0) + 1;
     for (const o of state.shop) {
       if (o.sold || !payPlan(state, offerCost(o))) continue;
       if (state.gold - (offerCost(o).GOLD ?? 0) < goldReserve(state)) continue;
       const def = ITEM_MAP[o.itemId];
       if (def.potion) continue;
       if (isEconOnly(def) && (state.day > 8 || state.slots.filter((x) => x.item).length < Math.min(unlockedSlots(state), 2 + state.day * 2) || rng.next() > arche.econ || [...state.slots.map((x) => x.item), ...state.stash].filter((x) => x && isEconOnly(ITEM_MAP[x.itemId])).length >= 4)) continue;
-      let s = itemValue(def, 1, arche) / Math.max(1, o.price * 0.25);
+      let s = itemValue(def, 1, arche) / Math.max(1, o.price * 0.05);
       // bez útočníků se nevyhrává: podpůrné předměty až když je čím útočit
-      const hurts = (d: ItemDef) => d.actions.some((a) => a.k === 'DMG' || a.k === 'BURN' || a.k === 'POISON');
+      // synergie balíčku: předměty stejného národa se navzájem posilují
+      s *= 1 + 0.25 * Math.min(6, packCount[ITEM_NATION[def.id]] ?? 0) + (ITEM_NATION[def.id] === state.nationId ? 0.3 : 0);
       if (!hurts(def) && attackers < 3 + state.day / 2) s *= 0.45;
       const copies = [...state.slots.map((x) => x.item), ...state.stash].filter((x) => x?.itemId === def.id && x.star === 1).length;
       s += copies * 1.2;
@@ -265,7 +247,7 @@ function shopTurn(state: RunState, arche: AIArchetype, rng: Rng): RunState {
       state = buyOffer(state, bestUid).state;
       continue;
     }
-    if (state.gold >= 4 && rerolls < 3) {
+    if (state.gold >= 8 && rerolls < 3) {
       state = reroll(state).state;
       rerolls++;
       continue;
@@ -309,7 +291,9 @@ export function simulateAI(seed: number, arche: AIArchetype, nationId: string, t
   for (let d = 1; d <= targetDay; d++) {
     state = shopTurn(state, arche, rng);
     if (d < targetDay) {
-      state = { ...state, slots: state.slots.map((sl) => (sl.item && growsWithBattles(ITEM_MAP[sl.item.itemId]) ? { ...sl, item: { ...sl.item, vet: (sl.item.vet ?? 0) + 1 } } : sl)) };
+      // výsledek dne (pro +12 / +8 XP)
+      const won = rng.next() < 0.5;
+      state = { ...state, history: [...state.history, { day: d, won, draw: false, opponentName: '', damageDealt: 0 }] };
       state = beginDay(state);
     }
   }

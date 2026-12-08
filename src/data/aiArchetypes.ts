@@ -15,11 +15,11 @@ export const AI_ARCHETYPES: AIArchetype[] = [
   { id: 'horde', title: 'Velitel jezdecké hordy', tags: { CAVALRY: 3, MYSTIC: 1 }, tempo: 0.6, econ: 0.1, nations: ['france', 'mughal', 'russia'] },
   { id: 'siege', title: 'Mistr obléhání', tags: { ARTILLERY: 3, FORT: 1 }, tempo: 0.7, econ: 0.2, nations: ['ottoman', 'sweden', 'china'] },
   { id: 'turtle', title: 'Pevnostní architekt', tags: { FORT: 3, ARTILLERY: 1, INFANTRY: 1 }, tempo: 0.5, econ: 0.3, nations: ['habsburg', 'china', 'britain'] },
-  { id: 'merchant', title: 'Kupecká liga', tags: { TRADE: 2, NAVAL: 3 }, tempo: 0.7, econ: 0.3, nations: ['netherlands', 'portugal', 'mughal'] },
-  { id: 'navy', title: 'Admirál flotily', tags: { NAVAL: 3, ARTILLERY: 1 }, tempo: 0.65, econ: 0.3, nations: ['portugal', 'spain', 'netherlands'] },
+  { id: 'merchant', title: 'Kupecká liga', tags: { TRADE: 2, NAVAL: 3 }, tempo: 0.7, econ: 0.3, nations: ['netherlands', 'britain', 'mughal'] },
+  { id: 'navy', title: 'Admirál flotily', tags: { NAVAL: 3, ARTILLERY: 1 }, tempo: 0.65, econ: 0.3, nations: ['russia', 'spain', 'netherlands'] },
   { id: 'tribal', title: 'Kmenový svaz', tags: { MYSTIC: 3, CAVALRY: 1 }, tempo: 0.5, econ: 0.1, nations: ['iroquois', 'aztec', 'france'] },
   { id: 'fire', title: 'Ohnivá legie', tags: { ARTILLERY: 2, MYSTIC: 2 }, tempo: 0.6, econ: 0.1, nations: ['sweden', 'aztec', 'ottoman'] },
-  { id: 'conquest', title: 'Conquistador', tags: { INFANTRY: 2, CAVALRY: 2 }, tempo: 0.6, econ: 0.2, nations: ['spain', 'portugal', 'habsburg'] },
+  { id: 'conquest', title: 'Conquistador', tags: { INFANTRY: 2, CAVALRY: 2 }, tempo: 0.6, econ: 0.2, nations: ['spain', 'prussia', 'habsburg'] },
   { id: 'militia', title: 'Koloniální milice', tags: { INFANTRY: 1, CAVALRY: 1, ARTILLERY: 1, FORT: 1, NAVAL: 1, MYSTIC: 1, TRADE: 1 }, tempo: 0.5, econ: 0.4, nations: ['britain', 'france', 'japan'] },
 ];
 

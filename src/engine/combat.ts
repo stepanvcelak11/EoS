@@ -1,12 +1,20 @@
-// Deterministický souboj dvou pevností: předměty střílejí podle časovačů, stavy tikají každou sekundu
+// Deterministický souboj dvou věží podle pravidel originálu:
+// hoření tiká každých 0,5 s a slábne, jed tiká každou sekundu přes štít, krvácení přidává poškození ke každému zásahu,
+// šok se spouští po stackách, opakování = spuštění navíc, náboje = jen tolik spuštění za boj,
+// nejvýše 10 spuštění předmětu za sekundu, časovač nejméně 1 s.
 import { Rng } from '../utils/rng';
-import type { HookWhen, ItemHook, ItemMods, SideSetup } from '../types/game';
-import { computeFort, computeMaxHp, itemNations, neighbors, type EffItem } from './stats';
+import type { Fx, FxDo, FxPer, FxSel, ItemMods, SideSetup } from '../types/game';
+import { computeFort, computeMaxHp, itemNations, selTargets, type EffItem } from './stats';
 import { PERK_MAP } from '../data/choices';
+import { ITEM_MAP } from '../data/items';
 
 export const COMBAT_DT = 1 / 20;
 export const OVERTIME_AT = 30;
 export const TIME_LIMIT = 60;
+/** základní poškození jednoho spuštění šoku */
+export const SHOCK_BASE = 20;
+const MAX_TRIGGERS_PER_SEC = 10;
+const MAX_DEPTH = 6;
 
 export type FxKind = 'DMG' | 'SHIELD' | 'HEAL' | 'BURN' | 'POISON' | 'BLEED' | 'SHOCK' | 'REGEN' | 'SLOW' | 'HASTE' | 'CHARGE' | 'TRIGGER' | 'GROW' | 'CLEANSE';
 
@@ -20,7 +28,7 @@ export interface CombatEvent {
   absorbed: number;
   crit: boolean;
   triggered: boolean;
-  /** efekt jedinečné schopnosti (ne výstřel) */
+  /** efekt schopnosti (ne výstřel) */
   hook?: boolean;
 }
 
@@ -31,27 +39,28 @@ export interface TickEvent {
   amount: number;
 }
 
+type Bonus = { dmg: number; crit: number; burn: number; poison: number; bleed: number; shock: number; block: number; heal: number; multi: number; cdPct: number; charges: number };
+const zeroBonus = (): Bonus => ({ dmg: 0, crit: 0, burn: 0, poison: 0, bleed: 0, shock: 0, block: 0, heal: 0, multi: 0, cdPct: 0, charges: 0 });
+
 export interface LiveItem {
   eff: EffItem;
   timer: number;
+  /** zmrazení (s) */
   slowT: number;
   hasteT: number;
-  growDmg: number;
   fires: number;
   dealt: number;
   flash: number;
-  /** růst štítu / léčení / kritického zásahu ze schopností (do konce boje) */
-  growSh: number;
-  growHeal: number;
-  critUp: number;
-  hookCnt: number[];
-  hookUsed: number[];
-  everyT: number;
+  /** bonusy do konce boje (včetně trvalých zisků z tohoto boje) */
+  bonus: Bonus;
+  /** náhodné stavy získané v boji */
+  debuffs: Set<string>;
   nations: string[];
+  /** limit spuštění za sekundu */
+  winStart: number;
+  winCount: number;
+  everyCnt: number[];
 }
-
-/* Na rozdíl od Oaken Tower bez limitu 10 spuštění za sekundu: počet útoků vždy odpovídá číslům (animace se jen zředí) */
-const PERM_KEYS = { PERM_DMG: 'dmg', PERM_SHIELD: 'shield', PERM_HEAL: 'heal', PERM_MAXHP: 'maxHp' } as const;
 
 export interface SideState {
   setup: SideSetup;
@@ -62,22 +71,32 @@ export interface SideState {
   poison: number;
   /** krvácení: každý zásah předmětem způsobí tolik poškození navíc */
   bleed: number;
-  /** šok: poškození za sekundu, slábne o 1 */
+  /** stacky šoku: každou sekundu se jeden spustí za `shockDmg` poškození */
   shock: number;
+  /** poškození jednoho spuštění šoku, který tato strana způsobuje */
+  shockDmg: number;
   regen: number;
   items: LiveItem[];
   byIdx: Map<number, LiveItem>;
   dealt: number;
-  /** kdo přispěl k hoření/jedu na této straně (pro přehled poškození) */
   burnBy: Map<LiveItem, number>;
   poisonBy: Map<LiveItem, number>;
   shockBy: Map<LiveItem, number>;
-  /** už se spustily schopnosti „pod 50 % životů“ */
-  lowFired: boolean;
   /** trvalé zisky předmětů z tohoto boje (uid → vylepšení) */
   perm: Map<string, ItemMods>;
-  /** součty za boj podle typu (pro statistiky): co tato strana způsobila / získala */
+  /** součty za boj podle typu: co tato strana způsobila / získala */
   tot: Record<'DMG' | 'BURN' | 'POISON' | 'SHOCK' | 'HEAL' | 'SHIELD', number>;
+  /** vlastnosti celé strany z předmětů */
+  critMult: number;
+  burnFast: number;
+  shockTimes: number;
+  execute: number;
+  burnAcc: number;
+  /** výsady: kritický zásah i u léčení / štítů */
+  healCrit: boolean;
+  shieldCrit: boolean;
+  /** pozice Vitalita: léčení zvyšuje i max. životy */
+  vitality: boolean;
 }
 
 function credit(by: Map<LiveItem, number>, amount: number): void {
@@ -86,6 +105,8 @@ function credit(by: Map<LiveItem, number>, amount: number): void {
   if (tot <= 0) return;
   for (const [it, v] of by) it.dealt += (amount * v) / tot;
 }
+
+const STATS = ['burn', 'poison', 'bleed', 'shock'] as const;
 
 export class Combat {
   t = 0;
@@ -96,216 +117,60 @@ export class Combat {
   finished = false;
   winner: 0 | 1 | null = null; // null = remíza
   private statusTimer = 0;
+  private fatigueAcc = 0;
+  private fatigueN = 0;
   bestHit = 0;
 
   constructor(a: SideSetup, b: SideSetup, seed: number) {
     this.rng = new Rng(seed);
     this.sides = [this.initSide(a), this.initSide(b)];
-    // efekty na začátku boje
-    for (const s of this.sides) {
+    for (const si of [0, 1] as const) {
+      const s = this.sides[si];
       const perks = s.setup.perks.map((p) => PERK_MAP[p]).filter(Boolean);
       for (const it of s.items) {
         s.shield += it.eff.startShield;
         s.regen += it.eff.startRegen;
-        if (it.eff.startHasteAll > 0) for (const o of s.items) o.hasteT = Math.max(o.hasteT, it.eff.startHasteAll);
       }
       for (const p of perks) {
         s.shield += p.startShield ?? 0;
         s.regen += p.startRegen ?? 0;
       }
     }
-    this.emit(0, 'START', null, 0);
-    this.emit(1, 'START', null, 0);
+    // efekty na začátku boje (obě strany)
+    for (const si of [0, 1] as const) this.runStart(si);
   }
 
-  /** Trvalé zisky předmětů hráče (strana 0) z tohoto boje */
+  private runStart(si: 0 | 1): void {
+    const s = this.sides[si];
+    const extra = s.items.reduce((m, it) => m + (it.eff.flags.startTimes ?? 0), 0);
+    for (let k = 0; k <= extra; k++) for (const it of s.items) for (const f of it.eff.fx) if (f.on === 'START') this.runFx(si, it, f, 0);
+  }
+
+  /** Trvalé zisky předmětů hráče z tohoto boje */
   permGains(si: 0 | 1 = 0): Record<string, ItemMods> {
     return Object.fromEntries(this.sides[si].perm);
-  }
-
-  /** Zásah nepřátelským předmětem: štít, životy a navázané schopnosti */
-  private hit(ti: 0 | 1, amount: number, depth: number): [number, number] {
-    const side = this.sides[ti];
-    const before = side.shield;
-    const res = this.hurt(side, amount);
-    this.emit(ti, 'HURT', null, depth + 1);
-    if (before > 0 && side.shield <= 0) this.emit(ti, 'SHIELD_GONE', null, depth + 1);
-    this.checkLow(ti, depth);
-    return res;
-  }
-
-  private heal(side: SideState, v: number): void {
-    const before = side.hp;
-    side.hp = Math.min(side.maxHp, side.hp + v);
-    side.tot.HEAL += side.hp - before;
-  }
-
-  private checkLow(ti: 0 | 1, depth: number): void {
-    const s = this.sides[ti];
-    if (!s.lowFired && s.hp > 0 && s.hp < s.maxHp / 2) {
-      s.lowFired = true;
-      this.emit(ti, 'LOW_HP', null, depth + 1);
-    }
-  }
-
-  /** Projde schopnosti předmětů strany si, které reagují na událost `when` */
-  private emit(si: 0 | 1, when: HookWhen, src: LiveItem | null, depth: number): void {
-    if (depth > 3) return;
-    const s = this.sides[si];
-    for (const it of s.items) {
-      const hs = it.eff.hooks;
-      for (let j = 0; j < hs.length; j++) {
-        const h = hs[j];
-        if (h.on !== when) continue;
-        switch (when) {
-          case 'FIRE':
-          case 'CRIT':
-            if (src !== it) continue;
-            break;
-          case 'ALLY_CRIT':
-            if (!src || src === it) continue;
-            break;
-          case 'ALLY_TAG':
-            if (!src || src === it || !h.tag || !src.eff.def.tags.includes(h.tag)) continue;
-            break;
-          case 'ALLY_NATION':
-            if (!src || src === it || !src.nations.some((n) => it.nations.includes(n))) continue;
-            break;
-          case 'ADJ_FIRE':
-            if (!src || src === it || !neighbors(it.eff.idx, s.setup.unlocked).includes(src.eff.idx)) continue;
-            break;
-        }
-        this.runHook(si, it, j, depth);
-      }
-    }
-  }
-
-  private hookCond(si: 0 | 1, h: ItemHook): boolean {
-    const me = this.sides[si];
-    const foe = this.sides[(1 - si) as 0 | 1];
-    switch (h.if) {
-      case 'FOE_BURNING': return foe.burn > 0;
-      case 'FOE_POISONED': return foe.poison > 0;
-      case 'FOE_NO_SHIELD': return foe.shield <= 0;
-      case 'MY_SHIELD': return me.shield > 0;
-      case 'MY_LOW_HP': return me.hp < me.maxHp / 2;
-      default: return true;
-    }
-  }
-
-  private runHook(si: 0 | 1, it: LiveItem, j: number, depth: number): void {
-    const h = it.eff.hooks[j];
-    it.hookCnt[j]++;
-    if (h.n && h.on !== 'EVERY' && it.hookCnt[j] % h.n !== 0) return;
-    if (h.max && it.hookUsed[j] >= h.max) return;
-    if (!this.hookCond(si, h)) return;
-    it.hookUsed[j]++;
-    const me = this.sides[si];
-    const ti = (1 - si) as 0 | 1;
-    const foe = this.sides[ti];
-    const kinds: FxKind[] = [];
-    let dealt = 0;
-    let absorbed = 0;
-    const v = h.v;
-    const cdItems = (list: LiveItem[]) => list.filter((x) => x.eff.cooldown);
-    const adj = () => neighbors(it.eff.idx, me.setup.unlocked).map((n) => me.byIdx.get(n)).filter((x): x is LiveItem => !!x);
-    const charge = (x: LiveItem, sec: number) => {
-      if (x.eff.cooldown) x.timer = Math.min(x.eff.cooldown - 0.01, x.timer + sec);
-    };
-    switch (h.do) {
-      case 'DMG':
-      case 'DMG_TAG': {
-        const amount = h.do === 'DMG' ? v : v * me.items.filter((x) => h.tag && x.eff.def.tags.includes(h.tag)).length;
-        if (amount > 0 && foe.hp > 0) {
-          const [hp, ab] = this.hit(ti, amount + foe.bleed, depth);
-          dealt += hp + ab;
-          absorbed += ab;
-          kinds.push('DMG');
-        }
-        break;
-      }
-      case 'SHIELD': me.shield += v; me.tot.SHIELD += v; kinds.push('SHIELD'); break;
-      case 'HEAL': this.heal(me, v); kinds.push('HEAL'); break;
-      case 'BURN': foe.burn += v; foe.burnBy.set(it, (foe.burnBy.get(it) ?? 0) + v); kinds.push('BURN'); break;
-      case 'POISON': foe.poison += v; foe.poisonBy.set(it, (foe.poisonBy.get(it) ?? 0) + v); kinds.push('POISON'); break;
-      case 'BLEED': foe.bleed += v; kinds.push('BLEED'); break;
-      case 'SHOCK': foe.shock += v; foe.shockBy.set(it, (foe.shockBy.get(it) ?? 0) + v); kinds.push('SHOCK'); break;
-      case 'REGEN': me.regen += v; kinds.push('REGEN'); break;
-      case 'CLEANSE':
-        me.burn = Math.max(0, me.burn - v);
-        me.poison = Math.max(0, me.poison - v);
-        me.shock = Math.max(0, me.shock - v);
-        kinds.push('CLEANSE');
-        break;
-      case 'SLOW': {
-        const t = cdItems(foe.items);
-        if (t.length) {
-          const x = t[Math.floor(this.rng.next() * t.length)];
-          x.slowT = Math.max(x.slowT, v);
-        }
-        kinds.push('SLOW');
-        break;
-      }
-      case 'GROW': it.growDmg += v; kinds.push('GROW'); break;
-      case 'GROW_SH': it.growSh += v; kinds.push('GROW'); break;
-      case 'GROW_HEAL': it.growHeal += v; kinds.push('GROW'); break;
-      case 'GROW_TAG': for (const x of me.items) if (h.tag && x.eff.def.tags.includes(h.tag)) x.growDmg += v; kinds.push('GROW'); break;
-      case 'GROW_ADJ': for (const x of adj()) x.growDmg += v; kinds.push('GROW'); break;
-      case 'CRIT_UP': it.critUp += v / 100; kinds.push('GROW'); break;
-      case 'CHARGE': charge(it, v); kinds.push('CHARGE'); break;
-      case 'CHARGE_ADJ': for (const x of adj()) charge(x, v); kinds.push('CHARGE'); break;
-      case 'CHARGE_ALL': for (const x of me.items) if (x !== it) charge(x, v); kinds.push('CHARGE'); break;
-      case 'HASTE': it.hasteT = Math.max(it.hasteT, v); kinds.push('HASTE'); break;
-      case 'HASTE_ADJ': for (const x of adj()) x.hasteT = Math.max(x.hasteT, v); kinds.push('HASTE'); break;
-      case 'HASTE_ALL': for (const x of me.items) x.hasteT = Math.max(x.hasteT, v); kinds.push('HASTE'); break;
-      case 'FIRE':
-        if (it.eff.cooldown && depth < 2) for (let k = 0; k < v; k++) this.fire(si, it, depth + 1, true);
-        kinds.push('TRIGGER');
-        break;
-      case 'TRIGGER_ADJ':
-        if (depth < 2) for (const x of cdItems(adj())) if (!h.tag || x.eff.def.tags.includes(h.tag)) this.fire(si, x, depth + 1, true);
-        kinds.push('TRIGGER');
-        break;
-      case 'TRIGGER_RANDOM': {
-        const t = cdItems(me.items).filter((x) => x !== it);
-        if (t.length && depth < 2) this.fire(si, t[Math.floor(this.rng.next() * t.length)], depth + 1, true);
-        kinds.push('TRIGGER');
-        break;
-      }
-      case 'SELF_POISON': me.poison += v; kinds.push('POISON'); break;
-      case 'SELF_DMG': this.hurt(me, v, true); this.checkLow(si, depth); kinds.push('DMG'); break;
-      case 'PERM_DMG':
-      case 'PERM_SHIELD':
-      case 'PERM_HEAL':
-      case 'PERM_MAXHP': {
-        const key = PERM_KEYS[h.do];
-        const m = me.perm.get(it.eff.item.uid) ?? {};
-        m[key] = (m[key] ?? 0) + v;
-        me.perm.set(it.eff.item.uid, m);
-        if (key === 'dmg') it.growDmg += v;
-        else if (key === 'shield') it.growSh += v;
-        else if (key === 'heal') it.growHeal += v;
-        else {
-          me.maxHp += v;
-          me.hp += v;
-        }
-        kinds.push('GROW');
-        break;
-      }
-    }
-    if (dealt > 0) {
-      it.dealt += dealt;
-      me.dealt += dealt;
-      me.tot.DMG += dealt;
-    }
-    if (kinds.length) this.events.push({ t: this.t, side: si, idx: it.eff.idx, itemId: it.eff.def.id, kinds, dmg: dealt, absorbed, crit: false, triggered: true, hook: true });
   }
 
   private initSide(setup: SideSetup): SideState {
     const ctx = { slots: setup.slots, unlocked: setup.unlocked, nationId: setup.nationId, perks: setup.perks, gold: setup.gold };
     const effs = computeFort(ctx);
     const maxHp = setup.maxHp > 0 ? setup.maxHp : computeMaxHp(ctx, setup.level, 0);
-    const items: LiveItem[] = effs.map((eff) => ({ eff, timer: 0, slowT: 0, hasteT: 0, growDmg: 0, fires: 0, dealt: 0, flash: 0, growSh: 0, growHeal: 0, critUp: 0, hookCnt: eff.hooks.map(() => 0), hookUsed: eff.hooks.map(() => 0), everyT: 0, nations: itemNations(eff.item) }));
+    const items: LiveItem[] = effs.map((eff) => ({
+      eff,
+      timer: 0,
+      slowT: 0,
+      hasteT: 0,
+      fires: 0,
+      dealt: 0,
+      flash: 0,
+      bonus: zeroBonus(),
+      debuffs: new Set(),
+      nations: itemNations(eff.item),
+      winStart: 0,
+      winCount: 0,
+      everyCnt: eff.fx.map(() => 0),
+    }));
+    const flags = effs.map((e) => e.flags);
     return {
       setup,
       hp: maxHp,
@@ -315,6 +180,7 @@ export class Combat {
       poison: 0,
       bleed: 0,
       shock: 0,
+      shockDmg: SHOCK_BASE + effs.reduce((a, e) => a + e.shockDmg, 0),
       regen: 0,
       items,
       byIdx: new Map(items.map((i) => [i.eff.idx, i])),
@@ -322,10 +188,94 @@ export class Combat {
       burnBy: new Map(),
       poisonBy: new Map(),
       shockBy: new Map(),
-      lowFired: false,
-      tot: { DMG: 0, BURN: 0, POISON: 0, SHOCK: 0, HEAL: 0, SHIELD: 0 },
       perm: new Map(),
+      tot: { DMG: 0, BURN: 0, POISON: 0, SHOCK: 0, HEAL: 0, SHIELD: 0 },
+      critMult: Math.max(2, ...flags.map((f) => f.critMult ?? 2)),
+      burnFast: Math.max(0, ...flags.map((f) => f.burnFast ?? 0)),
+      shockTimes: Math.max(1, ...flags.map((f) => f.shockTimes ?? 1)),
+      execute: Math.max(0, ...flags.map((f) => f.execute ?? 0)),
+      burnAcc: 0,
+      healCrit: setup.perks.some((p) => PERK_MAP[p]?.healCrit),
+      shieldCrit: setup.perks.some((p) => PERK_MAP[p]?.shieldCrit),
+      vitality: false,
     };
+  }
+
+  // ------------------------------------------------------------------ pomocné
+
+  private foe(si: 0 | 1): SideState {
+    return this.sides[(1 - si) as 0 | 1];
+  }
+
+  private val(it: LiveItem, k: keyof Bonus): number {
+    const e = it.eff as unknown as Record<string, number>;
+    const base = k === 'crit' ? e.crit * 100 : k === 'cdPct' || k === 'charges' ? 0 : e[k] ?? 0;
+    return base + it.bonus[k];
+  }
+
+  private cd(it: LiveItem): number {
+    const c = it.eff.cooldown;
+    if (!c) return 0;
+    return Math.max(1, c / Math.max(0.3, 1 + it.bonus.cdPct / 100));
+  }
+
+  private targets(si: 0 | 1, it: LiveItem, sel: FxSel): LiveItem[] {
+    const s = this.sides[si];
+    const ctx = { slots: s.setup.slots, unlocked: s.setup.unlocked };
+    const natOf = (i: number) => s.byIdx.get(i)?.nations ?? [];
+    const kindOf = (i: number) => s.byIdx.get(i)?.eff.def.kind;
+    const statOf = (i: number, k: string) => {
+      const x = s.byIdx.get(i);
+      return x ? this.val(x, k as keyof Bonus) : 0;
+    };
+    const idxs = selTargets(ctx, it.eff.idx, sel, natOf, kindOf, statOf);
+    let out = idxs.map((i) => s.byIdx.get(i)).filter((x): x is LiveItem => !!x);
+    if (sel.startsWith('one:') && out.length) out = [out[Math.floor(this.rng.next() * out.length)]];
+    return out;
+  }
+
+  private curAmount = 0;
+  private per(si: 0 | 1, it: LiveItem, per: FxPer | undefined): number {
+    if (!per) return 1;
+    if (per === 'amount') return this.curAmount;
+    const s = this.sides[si];
+    switch (per) {
+      case 'nat': return s.items.filter((x) => x.nations.some((n) => it.nations.includes(n))).length;
+      case 'natOthers': return s.items.filter((x) => x !== it && x.nations.some((n) => it.nations.includes(n))).length;
+      case 'crit50': return Math.floor(this.val(it, 'crit') / 50);
+      case 'critPct': return this.val(it, 'crit');
+      case 'debuffs': return STATS.filter((k) => this.val(it, k) > 0).length;
+      case 'items': return s.items.length;
+      case 'level': return s.setup.level;
+      case 'multi': return this.val(it, 'multi');
+      case 'sell': return 0;
+      default:
+        if (per.startsWith('adjKind:')) return this.targets(si, it, per).length;
+        if (per === 'adjC') return this.targets(si, it, 'adj').filter((x) => x.eff.def.rarity === 'BRONZE').length;
+        if (per.startsWith('kind:')) return s.items.filter((x) => x.eff.def.kind === per.slice(5)).length;
+        if (per.startsWith('has:')) return s.items.filter((x) => this.val(x, per.slice(4) as keyof Bonus) > 0).length;
+        if (per === 'block') return this.val(it, 'block');
+        return 1;
+    }
+  }
+
+  private heal(si: 0 | 1, v: number, src: LiveItem | null, depth: number): number {
+    const side = this.sides[si];
+    if (v <= 0 || side.hp <= 0) return 0;
+    const before = side.hp;
+    side.hp = Math.min(side.maxHp, side.hp + v);
+    const got = side.hp - before;
+    side.tot.HEAL += got;
+    this.on(si, 'HEALED', src, depth, {});
+    return got;
+  }
+
+  private gainShield(si: 0 | 1, v: number, src: LiveItem | null, depth: number): void {
+    if (v <= 0) return;
+    const s = this.sides[si];
+    s.shield += v;
+    s.tot.SHIELD += v;
+    this.on(si, 'GAIN_SHIELD', src, depth, {});
   }
 
   /** Poškození přes štít; vrací [do životů, pohlceno] */
@@ -340,166 +290,362 @@ export class Combat {
     return [amount, absorbed];
   }
 
+  private checkExecute(si: 0 | 1): void {
+    const me = this.sides[si];
+    const foe = this.foe(si);
+    if (me.execute > 0 && foe.hp > 0 && foe.hp <= foe.maxHp * me.execute) foe.hp = 0;
+  }
+
+  private applyStatus(si: 0 | 1, it: LiveItem | null, st: 'burn' | 'poison' | 'bleed' | 'shock', v: number, depth: number): void {
+    if (v <= 0) return;
+    const foe = this.foe(si);
+    foe[st] += v;
+    if (it) {
+      if (st === 'burn') foe.burnBy.set(it, (foe.burnBy.get(it) ?? 0) + v);
+      if (st === 'poison') foe.poisonBy.set(it, (foe.poisonBy.get(it) ?? 0) + v);
+      if (st === 'shock') foe.shockBy.set(it, (foe.shockBy.get(it) ?? 0) + v);
+    }
+    this.on(si, 'APPLY', it, depth, { st, amount: v });
+  }
+
+  private addPerm(si: 0 | 1, it: LiveItem, stat: string, v: number): void {
+    const s = this.sides[si];
+    const key = stat === 'block' ? 'shield' : stat === 'cdPct' ? 'cd' : stat;
+    const m = s.perm.get(it.eff.item.uid) ?? {};
+    const r = m as Record<string, number>;
+    r[key] = (r[key] ?? 0) + v;
+    s.perm.set(it.eff.item.uid, m);
+  }
+
+  private addStat(si: 0 | 1, x: LiveItem, stat: string, v: number, perm: boolean): void {
+    const s = this.sides[si];
+    if (stat === 'maxHp') {
+      s.maxHp += v;
+      s.hp += v;
+    } else if (stat === 'shockDmg') {
+      s.shockDmg += v;
+    } else if (stat === 'lifesteal') {
+      // trvalé upíří léčení
+    } else {
+      if (stat === 'shock' && x.eff.flags.immune === 'shock') return;
+      if (stat === 'bleed' && x.eff.flags.immune === 'bleed') return;
+      if (stat === 'multi' && x.eff.flags.immune === 'multi') return;
+      x.bonus[stat as keyof Bonus] += v;
+    }
+    if (perm) this.addPerm(si, x, stat, v);
+  }
+
+  // ------------------------------------------------------------------ efekty
+
+  /** Projde efekty strany si reagující na událost */
+  private on(si: 0 | 1, when: Fx['on'], src: LiveItem | null, depth: number, info: { st?: string; amount?: number; crit?: boolean }): void {
+    if (depth > MAX_DEPTH) return;
+    const s = this.sides[si];
+    for (const it of s.items) {
+      const fx = it.eff.fx;
+      for (let j = 0; j < fx.length; j++) {
+        const f = fx[j];
+        if (f.on !== when) continue;
+        switch (when) {
+          case 'FIRE':
+          case 'CRIT':
+            if (src !== it) continue;
+            break;
+          case 'FIRST':
+            if (src !== it || it.fires > (f.n ?? 1)) continue;
+            break;
+          case 'EVERY':
+            if (src !== it) continue;
+            it.everyCnt[j]++;
+            if (it.everyCnt[j] % (f.n ?? 2) !== 0) continue;
+            break;
+          case 'ALLY': {
+            if (!src || src === it) continue;
+            if (f.src && !this.targets(si, it, f.src).includes(src)) continue;
+            break;
+          }
+          case 'APPLY':
+            if (f.st && f.st !== 'any' && f.st !== info.st) continue;
+            if (f.src === 'others' && src === it) continue;
+            break;
+          case 'LIFESTEAL':
+          case 'HEALED':
+          case 'GAIN_SHIELD':
+            if (f.src === 'others' && src === it) continue;
+            if (f.src === 'self' && src !== it) continue;
+            break;
+          case 'ANY_CRIT':
+            break;
+        }
+        this.runFx(si, it, f, depth + 1, info);
+      }
+    }
+  }
+
+  private runFx(si: 0 | 1, it: LiveItem, f: Fx, depth: number, info: { amount?: number } = {}): void {
+    for (const d of f.do) this.doFx(si, it, d, depth, info);
+  }
+
+  private doFx(si: 0 | 1, it: LiveItem, d: FxDo, depth: number, info: { amount?: number }): void {
+    this.curAmount = info.amount ?? 0;
+    const me = this.sides[si];
+    const foe = this.foe(si);
+    const kinds: FxKind[] = [];
+    let dealt = 0;
+    let absorbed = 0;
+    switch (d.k) {
+      case 'ADD': {
+        const mult = this.per(si, it, d.per);
+        if (d.per === 'tCrit') {
+          // hodnota podle kritické šance cíle (např. poškození = násobek kritu)
+          for (const x of this.targets(si, it, d.to)) {
+            const tv = this.val(x, 'crit') * d.v;
+            if (tv) this.addStat(si, x, d.stat, tv, !!d.perm);
+          }
+          kinds.push('GROW');
+          break;
+        }
+        const v = d.per === 'critPct' ? (this.val(it, 'crit') * d.v) / 100 : d.v * mult;
+        if (!v) return;
+        for (const x of this.targets(si, it, d.to)) this.addStat(si, x, d.stat, v, !!d.perm);
+        kinds.push('GROW');
+        break;
+      }
+      case 'TRIGGER':
+        if (depth > MAX_DEPTH) return;
+        for (const x of this.targets(si, it, d.to)) for (let k = 0; k < d.n; k++) this.fire(si, x, depth + 1, true);
+        kinds.push('TRIGGER');
+        break;
+      case 'APPLY': {
+        const v = d.v * this.per(si, it, d.per) * (it.eff.flags.applyTimes ?? 1);
+        this.applyStatus(si, it, d.st, v, depth);
+        kinds.push(d.st.toUpperCase() as 'BURN');
+        break;
+      }
+      case 'DEAL': {
+        const v = d.per === 'critPct' ? (this.val(it, 'crit') * d.v) : d.v * this.per(si, it, d.per);
+        if (v > 0 && foe.hp > 0) {
+          const [hp, ab] = this.hurt(foe, v + foe.bleed);
+          dealt += hp + ab;
+          absorbed += ab;
+          kinds.push('DMG');
+          this.checkExecute(si);
+        }
+        break;
+      }
+      case 'SHIELD': {
+        const v = d.pctHp ? Math.round((me.maxHp * d.v) / 100) : d.v * this.per(si, it, d.per);
+        this.gainShield(si, v, it, depth);
+        kinds.push('SHIELD');
+        break;
+      }
+      case 'HEAL':
+        this.heal(si, d.v * this.per(si, it, d.per), it, depth);
+        kinds.push('HEAL');
+        break;
+      case 'CDR':
+        for (const x of this.targets(si, it, d.to)) {
+          const c = this.cd(x);
+          if (c) x.timer = Math.min(c - 0.01, x.timer + d.v);
+        }
+        kinds.push('CHARGE');
+        break;
+      case 'CLEANSE':
+        for (const k of ['burn', 'poison', 'bleed', 'shock'] as const) {
+          const cut = d.pct ? Math.ceil((me[k] * d.v) / 100) : d.v;
+          me[k] = Math.max(0, me[k] - cut);
+        }
+        kinds.push('CLEANSE');
+        break;
+      case 'FREEZE': {
+        const cands = foe.items.filter((x) => x.eff.cooldown);
+        for (let k = 0; k < Math.min(d.n, cands.length); k++) {
+          const i = Math.floor(this.rng.next() * cands.length);
+          const x = cands.splice(i, 1)[0];
+          x.slowT = Math.max(x.slowT, d.sec);
+        }
+        kinds.push('SLOW');
+        break;
+      }
+      case 'TICK':
+        for (let k = 0; k < d.n; k++) {
+          if (d.st === 'poison') this.poisonTick(si, false);
+          else this.shockTick(si, false);
+        }
+        kinds.push(d.st === 'poison' ? 'POISON' : 'SHOCK');
+        break;
+      case 'BREAK':
+        foe.shield = Math.round(foe.shield * (1 - d.pct / 100));
+        kinds.push('DMG');
+        break;
+      case 'DEBUFF': {
+        for (const x of this.targets(si, it, d.to))
+          for (let k = 0; k < d.n; k++) {
+            const st = STATS[Math.floor(this.rng.next() * STATS.length)];
+            const v = st === 'shock' ? 1 : st === 'bleed' ? 1 : 2;
+            this.addStat(si, x, st, v, !!d.perm);
+            x.debuffs.add(st);
+          }
+        kinds.push('GROW');
+        break;
+      }
+      case 'RESTART':
+        if (depth > 2) return;
+        for (let k = 0; k < d.n; k++) for (const x of me.items) for (const g of x.eff.fx) if (g.on === 'START') this.runFx(si, x, g, depth + 1);
+        kinds.push('TRIGGER');
+        break;
+      case 'GOLD':
+      case 'SELL':
+      case 'XP':
+      case 'INCOME':
+      case 'POTION':
+      case 'LEVEL':
+      case 'GAIN':
+        // hospodářské efekty v boji: zaznamenají se jako trvalý zisk
+        if (d.k === 'GOLD') this.addPerm(si, it, 'gold', d.v);
+        if (d.k === 'POTION') this.addPerm(si, it, 'potions', d.n);
+        if (d.k === 'XP') this.addPerm(si, it, 'xp', d.v);
+        if (d.k === 'SELL') this.addPerm(si, it, 'sell', d.v);
+        if (d.k === 'INCOME') this.addPerm(si, it, 'income', d.v);
+        if (d.k === 'LEVEL') this.addPerm(si, it, 'level', d.v);
+        if (d.k === 'GAIN') this.addPerm(si, it, 'gain:' + d.id, d.n);
+        kinds.push('GROW');
+        if (d.k === 'GOLD' && depth < MAX_DEPTH) this.on(si, 'GOLD', it, depth + 1, { amount: d.v });
+        break;
+    }
+    if (dealt > 0) {
+      it.dealt += dealt;
+      me.dealt += dealt;
+      me.tot.DMG += dealt;
+    }
+    void info;
+    if (kinds.length) this.events.push({ t: this.t, side: si, idx: it.eff.idx, itemId: it.eff.def.id, kinds, dmg: dealt, absorbed, crit: false, triggered: true, hook: true });
+  }
+
+  // ------------------------------------------------------------------ spuštění předmětu
+
   private fire(si: 0 | 1, it: LiveItem, depth: number, triggered: boolean): void {
     const me = this.sides[si];
-    const foe = this.sides[(1 - si) as 0 | 1];
+    const foe = this.foe(si);
+    if (me.hp <= 0 || foe.hp <= 0) return;
     const e = it.eff;
+    const charges = e.charges !== null ? e.charges + it.bonus.charges : null;
+    if (charges !== null && it.fires >= charges) return; // došly náboje
+    // limit 10 spuštění za sekundu
+    if (this.t - it.winStart >= 1) {
+      it.winStart = this.t;
+      it.winCount = 0;
+    }
+    if (it.winCount >= MAX_TRIGGERS_PER_SEC) return;
+    it.winCount++;
+    it.fires++;
+    it.flash = 1;
     const kinds: FxKind[] = [];
     let dealtNow = 0;
     let absorbedNow = 0;
     let crit = false;
-    if (e.charges !== null && it.fires >= e.charges) return; // došly náboje
-    it.fires++;
-    it.flash = 1;
-    for (const a of e.def.actions) {
-      switch (a.k) {
-        case 'DMG': {
-          let amount = e.dmg + it.growDmg;
-          const critP = e.crit + it.critUp;
-          if (critP > 0 && this.rng.next() < critP) {
-            amount *= 2;
-            crit = true;
-          }
-          amount += foe.bleed; // krvácení: každý zásah bolí víc
-          const [hp, ab] = this.hit((1 - si) as 0 | 1, amount, depth);
-          dealtNow += hp + ab;
-          absorbedNow += ab;
-          if (e.furnaceBurn) {
-            foe.burn += e.furnaceBurn;
-            foe.burnBy.set(it, (foe.burnBy.get(it) ?? 0) + e.furnaceBurn);
-          }
-          kinds.push('DMG');
-          break;
-        }
-        case 'SHIELD': {
-          const c2 = e.supportCrit > 0 && this.rng.next() < e.supportCrit;
-          if (c2) crit = true;
-          me.shield += (e.shield + it.growSh) * (c2 ? 2 : 1);
-          me.tot.SHIELD += (e.shield + it.growSh) * (c2 ? 2 : 1);
-          kinds.push('SHIELD');
-          break;
-        }
-        case 'HEAL': {
-          const c2 = e.supportCrit > 0 && this.rng.next() < e.supportCrit;
-          if (c2) crit = true;
-          this.heal(me, (e.heal + it.growHeal) * (c2 ? 2 : 1));
-          kinds.push('HEAL');
-          break;
-        }
-        case 'BURN':
-          foe.burn += e.burn;
-          foe.burnBy.set(it, (foe.burnBy.get(it) ?? 0) + e.burn);
-          kinds.push('BURN');
-          break;
-        case 'POISON':
-          foe.poison += e.poison;
-          foe.poisonBy.set(it, (foe.poisonBy.get(it) ?? 0) + e.poison);
-          kinds.push('POISON');
-          break;
-        case 'REGEN':
-          me.regen += e.regen;
-          kinds.push('REGEN');
-          break;
-        case 'SLOW': {
-          const targets = foe.items.filter((x) => x.eff.cooldown);
-          if (targets.length) {
-            const t = targets[Math.floor(this.rng.next() * targets.length)];
-            t.slowT = Math.max(t.slowT, e.slow);
-          }
-          kinds.push('SLOW');
-          break;
-        }
-        case 'HASTE_ADJ':
-          for (const n of neighbors(e.idx, me.setup.unlocked)) {
-            const x = me.byIdx.get(n);
-            if (x?.eff.cooldown) x.hasteT = Math.max(x.hasteT, e.haste);
-          }
-          kinds.push('HASTE');
-          break;
-        case 'CHARGE_ADJ':
-          for (const n of neighbors(e.idx, me.setup.unlocked)) {
-            const x = me.byIdx.get(n);
-            if (x?.eff.cooldown) x.timer = Math.min(x.eff.cooldown - 0.01, x.timer + e.charge);
-          }
-          kinds.push('CHARGE');
-          break;
-        case 'TRIGGER_ADJ':
-          kinds.push('TRIGGER');
-          break;
-        case 'GROW':
-          it.growDmg += e.grow;
-          kinds.push('GROW');
-          break;
-        case 'GROW_ADJ':
-          for (const n of neighbors(e.idx, me.setup.unlocked)) {
-            const x = me.byIdx.get(n);
-            if (x) x.growDmg += e.growAdj;
-          }
-          kinds.push('GROW');
-          break;
-        case 'BASH': {
-          const amount = Math.round((me.shield * e.bash) / 100);
-          if (amount > 0) {
-            const [hp, ab] = this.hit((1 - si) as 0 | 1, amount, depth);
-            dealtNow += hp + ab;
-            absorbedNow += ab;
-            kinds.push('DMG');
-          }
-          break;
-        }
-        case 'CLEANSE':
-          me.burn = Math.max(0, me.burn - e.cleanse);
-          me.poison = Math.max(0, me.poison - e.cleanse);
-          kinds.push('CLEANSE');
-          break;
+    const dmg = this.val(it, 'dmg');
+    if (dmg > 0) {
+      let amount = dmg;
+      const critP = this.val(it, 'crit') / 100;
+      if (critP > 0 && this.rng.next() < critP) {
+        amount *= me.critMult;
+        crit = true;
+      }
+      amount += foe.bleed * (e.flags.bleedTimes ?? 1);
+      const [hp, ab] = this.hurt(foe, Math.round(amount));
+      dealtNow += hp + ab;
+      absorbedNow += ab;
+      kinds.push('DMG');
+      this.on((1 - si) as 0 | 1, 'HURT', it, depth + 1, {});
+      this.checkExecute(si);
+    }
+    const block = this.val(it, 'block');
+    if (block > 0) {
+      const c2 = me.shieldCrit && this.rng.next() < this.val(it, 'crit') / 100;
+      this.gainShield(si, c2 ? block * 2 : block, it, depth + 1);
+      kinds.push('SHIELD');
+    }
+    const heal = this.val(it, 'heal');
+    if (heal > 0) {
+      const c2 = me.healCrit && this.rng.next() < this.val(it, 'crit') / 100;
+      this.heal(si, c2 ? heal * 2 : heal, it, depth + 1);
+      kinds.push('HEAL');
+    }
+    const times = e.flags.applyTimes ?? 1;
+    for (const st of STATS) {
+      const v = this.val(it, st);
+      if (v > 0) {
+        for (let k = 0; k < times; k++) this.applyStatus(si, it, st, v, depth + 1);
+        kinds.push(st.toUpperCase() as FxKind);
       }
     }
-    if (e.furnaceBurn && !kinds.includes('DMG')) foe.burn += e.furnaceBurn;
-    // stavy z lektvarů a vlastností, které nejsou mezi akcemi předmětu
-    if (e.burn > 0 && !kinds.includes('BURN')) {
-      foe.burn += e.burn;
-      foe.burnBy.set(it, (foe.burnBy.get(it) ?? 0) + e.burn);
-      kinds.push('BURN');
+    // upíří léčení: 50 % poškození, tolikrát, kolik má předmět
+    let ls = e.lifesteal > 0 ? e.lifesteal * (e.flags.lsTimes ?? 1) : 0;
+    if (ls && crit) ls += e.flags.critLs ?? 0;
+    if (ls && dealtNow > 0) {
+      for (let k = 0; k < ls; k++) {
+        this.heal(si, Math.round(dealtNow * 0.5), it, depth + 1);
+        this.on(si, 'LIFESTEAL', it, depth + 1, { amount: dealtNow * 0.5 });
+      }
     }
-    if (e.poison > 0 && !kinds.includes('POISON')) {
-      foe.poison += e.poison;
-      foe.poisonBy.set(it, (foe.poisonBy.get(it) ?? 0) + e.poison);
-      kinds.push('POISON');
-    }
-    if (e.bleed > 0) {
-      foe.bleed += e.bleed;
-      kinds.push('BLEED');
-    }
-    if (e.shock > 0) {
-      foe.shock += e.shock;
-      foe.shockBy.set(it, (foe.shockBy.get(it) ?? 0) + e.shock);
-      kinds.push('SHOCK');
-    }
-    if (e.lifesteal > 0 && dealtNow > 0 && me.hp > 0) this.heal(me, Math.round(dealtNow * e.lifesteal));
     me.tot.DMG += dealtNow;
     it.dealt += dealtNow;
     me.dealt += dealtNow;
-    this.bestHit = si === 0 ? Math.max(this.bestHit, dealtNow) : this.bestHit;
+    if (si === 0) this.bestHit = Math.max(this.bestHit, dealtNow);
     this.events.push({ t: this.t, side: si, idx: e.idx, itemId: e.def.id, kinds, dmg: dealtNow, absorbed: absorbedNow, crit, triggered });
-    // jedinečné schopnosti reagující na tento výstřel
-    this.emit(si, 'FIRE', it, depth);
+    this.on(si, 'FIRST', it, depth, {});
+    this.on(si, 'FIRE', it, depth, {});
+    this.on(si, 'EVERY', it, depth, {});
     if (crit) {
-      this.emit(si, 'CRIT', it, depth);
-      this.emit(si, 'ALLY_CRIT', it, depth);
+      this.on(si, 'CRIT', it, depth, { crit: true });
+      this.on(si, 'ANY_CRIT', it, depth, { crit: true });
     }
-    this.emit(si, 'ALLY_TAG', it, depth);
-    this.emit(si, 'ALLY_NATION', it, depth);
-    this.emit(si, 'ADJ_FIRE', it, depth);
-    this.emit((1 - si) as 0 | 1, 'FOE_FIRE', it, depth);
-    // spuštění sousedů až po vlastním efektu (bez řetězení)
-    if (e.trigger && depth === 0) {
-      for (const n of neighbors(e.idx, me.setup.unlocked)) {
-        const x = me.byIdx.get(n);
-        if (!x || !x.eff.cooldown || x === it) continue;
-        if (e.triggerTag && !x.eff.def.tags.includes(e.triggerTag)) continue;
-        this.fire(si, x, depth + 1, true);
-      }
-    }
+    this.on(si, 'ALLY', it, depth, {});
+  }
+
+  // ------------------------------------------------------------------ stavy
+
+  private burnTick(si: 0 | 1): void {
+    const s = this.sides[si];
+    if (s.burn <= 0) return;
+    const amount = s.burn;
+    const [hp, ab] = this.hurt(s, amount);
+    const o = this.sides[(1 - si) as 0 | 1];
+    o.dealt += hp + ab;
+    o.tot.BURN += hp + ab;
+    credit(s.burnBy, hp + ab);
+    this.ticks.push({ t: this.t, side: si, kind: 'BURN', amount });
+    s.burn = Math.max(0, s.burn - 1);
+  }
+
+  /** jed na straně si (způsobený soupeřem) */
+  private poisonTick(by: 0 | 1, natural = true): void {
+    const s = this.foe(by);
+    if (s.poison <= 0) return;
+    this.hurt(s, s.poison, true);
+    const o = this.sides[by];
+    o.dealt += s.poison;
+    o.tot.POISON += s.poison;
+    credit(s.poisonBy, s.poison);
+    this.ticks.push({ t: this.t, side: (1 - by) as 0 | 1, kind: 'POISON', amount: s.poison });
+    void natural;
+    this.on(by, 'POISON_TICK', null, 1, {});
+  }
+
+  /** jedno spuštění šoku na soupeři strany by */
+  private shockTick(by: 0 | 1, consume = true): void {
+    const s = this.foe(by);
+    if (s.shock <= 0) return;
+    const o = this.sides[by];
+    const amount = o.shockDmg;
+    const [hp, ab] = this.hurt(s, amount);
+    o.dealt += hp + ab;
+    o.tot.SHOCK += hp + ab;
+    credit(s.shockBy, hp + ab);
+    this.ticks.push({ t: this.t, side: (1 - by) as 0 | 1, kind: 'SHOCK', amount });
+    if (consume) s.shock = Math.max(0, s.shock - 1);
+    this.on(by, 'SHOCK_TICK', null, 1, {});
   }
 
   step(): void {
@@ -510,81 +656,67 @@ export class Combat {
       const s = this.sides[si];
       for (const it of s.items) {
         if (it.flash > 0) it.flash = Math.max(0, it.flash - dt * 4);
-        if (it.eff.hooks.length) {
-          const prev = it.everyT;
-          it.everyT += dt;
-          it.eff.hooks.forEach((h, j) => {
-            if (h.on === 'EVERY' && h.n && Math.floor(it.everyT / h.n) > Math.floor(prev / h.n)) this.runHook(si, it, j, 0);
-          });
-        }
-        const cd = it.eff.cooldown;
+        const cd = this.cd(it);
         if (!cd) continue;
+        if (it.slowT > 0) {
+          it.slowT -= dt;
+          continue; // zmrazený předmět stojí
+        }
         let rate = 1;
         if (it.hasteT > 0) {
           rate *= 1.5;
           it.hasteT -= dt;
         }
-        if (it.slowT > 0) {
-          rate *= 0.5;
-          it.slowT -= dt;
-        }
         it.timer += dt * rate;
         if (it.timer >= cd) {
           it.timer -= cd;
-          this.fire(si, it, 0, false);
-          let m = it.eff.multi;
-          while (m > 0) {
-            if (m >= 1 || this.rng.next() < m) this.fire(si, it, 0, false);
-            m -= 1;
-          }
+          const n = 1 + Math.max(0, Math.round(this.val(it, 'multi')));
+          for (let k = 0; k < n; k++) this.fire(si, it, 0, k > 0);
         }
       }
     }
-    // stavy každou sekundu
+    // hoření každých 0,5 s (rychleji s předměty, které ho zrychlují)
+    for (const si of [0, 1] as const) {
+      const s = this.sides[si];
+      const by = this.foe(si);
+      s.burnAcc += dt * (1 + by.burnFast / 100);
+      while (s.burnAcc >= 0.5) {
+        s.burnAcc -= 0.5;
+        this.burnTick(si);
+      }
+    }
+    // únava (náhlá smrt) tiká každých 0,5 s a rychle sílí
+    if (this.t > OVERTIME_AT) {
+      this.fatigueAcc += dt;
+      while (this.fatigueAcc >= 0.5) {
+        this.fatigueAcc -= 0.5;
+        this.fatigueN++;
+        for (const si of [0, 1] as const) {
+          const s = this.sides[si];
+          const od = Math.round(s.maxHp * 0.01 * Math.pow(1.25, this.fatigueN));
+          this.hurt(s, od, true);
+          this.ticks.push({ t: this.t, side: si, kind: 'OVERTIME', amount: od });
+        }
+      }
+    }
+    // jed, šok a regenerace každou sekundu
     this.statusTimer += dt;
     if (this.statusTimer >= 1) {
       this.statusTimer -= 1;
       for (const si of [0, 1] as const) {
         const s = this.sides[si];
-        if (s.burn > 0) {
-          const amount = s.burn;
-          const [hp, ab] = this.hurt(s, amount);
-          this.sides[(1 - si) as 0 | 1].dealt += hp + ab;
-          this.sides[(1 - si) as 0 | 1].tot.BURN += hp + ab;
-          credit(s.burnBy, hp + ab);
-          this.ticks.push({ t: this.t, side: si, kind: 'BURN', amount });
-          s.burn = Math.floor(s.burn * 0.8);
-          for (const [k, v] of s.burnBy) s.burnBy.set(k, v * 0.8);
-        }
-        if (s.poison > 0) {
-          this.hurt(s, s.poison, true);
-          this.sides[(1 - si) as 0 | 1].dealt += s.poison;
-          this.sides[(1 - si) as 0 | 1].tot.POISON += s.poison;
-          credit(s.poisonBy, s.poison);
-          this.ticks.push({ t: this.t, side: si, kind: 'POISON', amount: s.poison });
-        }
-        if (s.shock > 0) {
-          const amount = s.shock;
-          const [hp, ab] = this.hurt(s, amount);
-          this.sides[(1 - si) as 0 | 1].dealt += hp + ab;
-          this.sides[(1 - si) as 0 | 1].tot.SHOCK += hp + ab;
-          credit(s.shockBy, hp + ab);
-          this.ticks.push({ t: this.t, side: si, kind: 'SHOCK', amount });
-          s.shock = Math.max(0, s.shock - 1);
-        }
-        this.checkLow(si, 0);
+        const by = (1 - si) as 0 | 1;
+        this.poisonTick(by);
+        for (let k = 0; k < this.sides[by].shockTimes; k++) this.shockTick(by);
         if (s.regen > 0 && s.hp > 0) {
           const before = s.hp;
           s.hp = Math.min(s.maxHp, s.hp + s.regen);
           s.tot.HEAL += s.hp - before;
           if (s.hp > before) this.ticks.push({ t: this.t, side: si, kind: 'REGEN', amount: Math.round(s.hp - before) });
         }
-        if (this.t > OVERTIME_AT) {
-          const od = Math.round(10 * Math.pow(1.3, this.t - OVERTIME_AT));
-          this.hurt(s, od, true);
-          this.ticks.push({ t: this.t, side: si, kind: 'OVERTIME', amount: od });
-        }
       }
+      this.checkExecute(0);
+      this.checkExecute(1);
     }
     const dead0 = this.sides[0].hp <= 0;
     const dead1 = this.sides[1].hp <= 0;
@@ -603,4 +735,9 @@ export class Combat {
     let guard = 0;
     while (!this.finished && guard++ < 5000) this.step();
   }
+}
+
+/** Je předmět v souboji aktivní (má časovač)? */
+export function isActive(itemId: string): boolean {
+  return !!ITEM_MAP[itemId]?.st?.cd;
 }
