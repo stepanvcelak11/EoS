@@ -38,7 +38,7 @@ export default function StartScreen({ savedRun, stats, muted, onToggleMute, onSt
 
   return (
     <div className="h-full overflow-y-auto scrollbar-thin" style={{ background: 'radial-gradient(ellipse at 50% 0%, rgba(217,119,6,0.25), transparent 60%), radial-gradient(ellipse at 50% 100%, rgba(21,128,61,0.25), transparent 60%), #1c1917' }}>
-      <div className="mx-auto flex max-w-5xl flex-col gap-4 p-4 pb-10">
+      <div className="mx-auto flex max-w-5xl flex-col gap-3 px-1.5 pb-10 pt-2 sm:gap-4 sm:p-4" style={{ paddingBottom: 'calc(2.5rem + env(safe-area-inset-bottom))' }}>
         <div className="flex items-center justify-end gap-2">
           <button className="btn-stone px-2 py-1" onClick={() => setShowHelp(true)}>
             <UiIcon name="book" size={16} /> Jak hrát
@@ -75,7 +75,7 @@ export default function StartScreen({ savedRun, stats, muted, onToggleMute, onSt
           </div>
         )}
 
-        <section className="parchment rounded-xl p-3">
+        <section className="parchment rounded-xl p-2 sm:p-3">
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
             <h2 className="title-font text-2xl font-bold">Zvolte národ</h2>
             <div className="flex gap-1 text-xs">

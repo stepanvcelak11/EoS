@@ -164,7 +164,7 @@ export default function BattleScreen({ run, onFinish }: Props) {
       </div>
 
       {/* desky předmětů */}
-      <div className="parchment-dark grid grid-cols-2 gap-2 px-2 py-2">
+      <div className="parchment-dark pb-safe grid grid-cols-2 gap-2 px-2 py-2">
         <Board side={me} unlocked={me.setup.unlocked} label="Vaše pevnost" onInfo={(it) => { setInfo(it); setPaused(true); }} />
         <Board side={foe} unlocked={foe.setup.unlocked} label="Nepřítel" onInfo={(it) => { setInfo(it); setPaused(true); }} />
         <div className="col-span-2 text-center text-[10px] text-amber-100/60">Klepněte na předmět pro podrobnosti</div>

@@ -528,7 +528,7 @@ export default function ShopScreen({ run, muted, onToggleMute, onRunChange, onSt
       </div>
 
       {/* Obchod */}
-      <footer className="parchment-dark z-20 px-2 pb-2 pt-1.5" data-drop="sell">
+      <footer className="parchment-dark pb-safe z-20 px-2 pb-2 pt-1.5" data-drop="sell">
         <div className="mb-1 flex items-center justify-between text-xs text-amber-100">
           <span className="flex items-center gap-1 font-bold">
             <Art k="stall" size={18} /> Tržiště {drag?.active && drag.src.kind === 'owned' ? '– pusťte sem pro prodej' : ''}
