@@ -4,7 +4,11 @@ import App from './App';
 import './index.css';
 import { registerSW } from 'virtual:pwa-register';
 
+import { applyZoom } from './utils/zoom';
+
 registerSW({ immediate: true });
+applyZoom();
+window.addEventListener('resize', applyZoom);
 
 
 

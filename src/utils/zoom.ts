@@ -1,0 +1,22 @@
+// Zvětšení celého rozhraní na velkých obrazovkách s myší (Full HD, 4K…)
+let z = 1;
+
+export function uiZoom(): number {
+  return z;
+}
+
+/** Velikost okna v jednotkách rozhraní (po zvětšení) */
+export function viewSize(): { w: number; h: number } {
+  return { w: window.innerWidth / z, h: window.innerHeight / z };
+}
+
+export function applyZoom(): void {
+  const root = document.getElementById('root');
+  if (!root) return;
+  const fine = window.matchMedia('(pointer: fine)').matches;
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  const next = fine && w > h ? Math.max(1, Math.min(2, Math.min(w / 1150, h / 700))) : 1;
+  z = Math.round(next * 100) / 100;
+  (root.style as CSSStyleDeclaration & { zoom: string }).zoom = z === 1 ? '' : String(z);
+}

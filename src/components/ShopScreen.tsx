@@ -48,6 +48,7 @@ import { sound } from '../engine/soundEngine';
 import type { Cost, OwnedItem, Resource, RunState, SlotType } from '../types/game';
 import { Art, ItemDetail, ItemTile, Modal, SlotBadge, Stars, UiIcon } from './ui';
 import { HelpContent } from './HelpContent';
+import { uiZoom, viewSize } from '../utils/zoom';
 
 interface Props {
   run: RunState;
@@ -113,12 +114,12 @@ export default function ShopScreen({ run, muted, onToggleMute, onRunChange, onSt
   const xp = xpToNext(run);
   const lvlPrev = nextLevelPreview(run);
   const lvlCost = levelUpCost(run);
-  const [vw, setVw] = useState(() => window.innerWidth);
-  const [vh, setVh] = useState(() => window.innerHeight);
+  const [vw, setVw] = useState(() => viewSize().w);
+  const [vh, setVh] = useState(() => viewSize().h);
   useEffect(() => {
     const on = () => {
-      setVw(window.innerWidth);
-      setVh(window.innerHeight);
+      setVw(viewSize().w);
+      setVh(viewSize().h);
     };
     window.addEventListener('resize', on);
     window.addEventListener('orientationchange', on);
@@ -128,8 +129,8 @@ export default function ShopScreen({ run, muted, onToggleMute, onRunChange, onSt
     };
   }, []);
   const land = vw > vh;
-  const wide = land && vw >= 1180;
-  const marketW = Math.round(Math.max(220, Math.min(360, vw * 0.3)));
+  const wide = land && vh >= 600 && vw >= 1000;
+  const marketW = Math.round(Math.max(220, Math.min(wide ? 400 : 360, vw * 0.3)));
   const offerPx = land ? Math.max(36, Math.min(72, Math.floor((marketW - 24) / 4) - 10, Math.floor((vh - 190) / 2) - 30)) : Math.max(44, Math.min(66, Math.floor((Math.min(vw, 640) - 20) / 7) - 6));
 
   const toast = useCallback((text: string, kind: Toast['kind'] = 'ok') => {
@@ -290,7 +291,7 @@ export default function ShopScreen({ run, muted, onToggleMute, onRunChange, onSt
     return s;
   }, [run]);
 
-  const slotPx = land ? Math.max(40, Math.min(80, Math.floor((vh - 118) / 3) - 6, Math.floor((vw * 0.36 - 50) / 4) - 4)) : Math.max(52, Math.min(74, Math.floor((Math.min(vw, 400) - 60) / 4)));
+  const slotPx = land ? Math.max(40, Math.min(wide ? 104 : 80, Math.floor((vh - 118) / 3) - 6, Math.floor((vw * 0.36 - 50) / 4) - 4)) : Math.max(52, Math.min(74, Math.floor((Math.min(vw, 400) - 60) / 4)));
   const midRef = useRef<HTMLDivElement>(null);
   const [midW, setMidW] = useState(320);
   useEffect(() => {
@@ -724,8 +725,8 @@ export default function ShopScreen({ run, muted, onToggleMute, onRunChange, onSt
       )}
       {/* mobilní detail */}
       {sheet && (
-        <div className={`fixed inset-0 safe-fixed z-40 flex items-end bg-black/40 ${land ? (wide ? 'hidden' : 'pointer-events-none !items-stretch justify-end !bg-transparent') : 'md:hidden'}`} onPointerDown={(e) => e.target === e.currentTarget && setSheet(false)}>
-          <div className={`parchment anim-in w-full overflow-y-auto rounded-t-2xl p-3 scrollbar-thin ${land ? 'pointer-events-auto h-full max-w-[min(26rem,56vw)] !rounded-2xl' : 'max-h-[75vh]'}`}>
+        <div className={`fixed inset-0 safe-fixed z-40 flex items-end bg-black/40 ${land ? (wide ? 'hidden' : 'pointer-events-none !items-start justify-end !bg-transparent') : 'md:hidden'}`} onPointerDown={(e) => e.target === e.currentTarget && setSheet(false)}>
+          <div className={`parchment anim-in w-full overflow-y-auto rounded-t-2xl p-3 scrollbar-thin ${land ? 'pointer-events-auto max-h-[calc(100%-4.2rem)] max-w-[min(26rem,56%)] !rounded-2xl shadow-2xl' : 'max-h-[75vh]'}`}>
             <div className="mb-1 flex justify-end">
               <button className="rounded-full p-1 text-stone-700" onClick={() => setSheet(false)} aria-label="Zavřít">
                 <UiIcon name="close" size={18} />
@@ -738,7 +739,7 @@ export default function ShopScreen({ run, muted, onToggleMute, onRunChange, onSt
 
       {/* táhnutý předmět */}
       {drag?.active && (
-        <div className="pointer-events-none fixed z-50" style={{ left: drag.x - 33, top: drag.y - 40 }}>
+        <div className="pointer-events-none fixed z-50" style={{ left: drag.x / uiZoom() - 33, top: drag.y / uiZoom() - 40 }}>
           <ItemTile item={{ uid: '', itemId: drag.itemId, star: drag.star as 1, sellBonus: 0 }} size={66} />
         </div>
       )}
@@ -795,21 +796,20 @@ export default function ShopScreen({ run, muted, onToggleMute, onRunChange, onSt
       <div className="flex h-full flex-col overflow-hidden" style={bg}>
         {hudEl}
         <div className="flex min-h-0 flex-1 gap-2 p-1.5 pb-safe">
-          <main className="flex min-h-0 shrink-0 flex-col items-center overflow-y-auto scrollbar-thin pt-2" style={{ width: slotPx * 4 + 56 }}>{fortEl}</main>
+          <main className="flex min-h-0 shrink-0 flex-col items-center overflow-y-auto scrollbar-thin pt-2" style={{ width: slotPx * 4 + 76 }}>{fortEl}</main>
           <div ref={midRef} className="flex min-h-0 min-w-0 flex-1 flex-col items-center gap-1.5 overflow-y-auto scrollbar-thin">
             <VillagePanel run={run} onChange={onRunChange} apply={apply} compact={midW < 340} />
             {stashEl}
           </div>
           <footer className="parchment-dark flex min-h-0 shrink-0 flex-col rounded-xl px-2 pb-1.5 pt-1" data-drop="sell" style={{ width: marketW }}>
             {marketHead}
-            <div className="min-h-0 flex-1 overflow-y-auto scrollbar-thin">{offersEl}</div>
+            <div className="min-h-0 flex-1 overflow-y-auto scrollbar-thin">
+              {offersEl}
+              {wide && (selOffer || selOwned) && <div className="parchment anim-in mt-2 rounded-xl p-2.5 text-sm">{detail}</div>}
+              {wide && !selOffer && !selOwned && <div className="mt-3 text-center text-[11px] text-amber-100/50">Klepněte na předmět pro podrobnosti · táhněte pro koupi či přesun</div>}
+            </div>
             {actionsEl}
           </footer>
-          {wide && (
-            <aside className="w-[300px] shrink-0 overflow-y-auto scrollbar-thin">
-              <div className="parchment rounded-xl p-3">{detail}</div>
-            </aside>
-          )}
         </div>
         {overlaysEl}
       </div>

@@ -4,6 +4,7 @@ import { WIN_GOAL, ageName } from '../engine/run';
 import { sound } from '../engine/soundEngine';
 import type { GlobalStats, RunState, Tag } from '../types/game';
 import { HelpContent } from './HelpContent';
+import { viewSize } from '../utils/zoom';
 import { Art, DifficultyBadge, Modal, TagChip, UiIcon } from './ui';
 
 interface Props {
@@ -26,9 +27,9 @@ export default function StartScreen({ savedRun, stats, muted, onToggleMute, onSt
   const nation = NATION_MAP[nationId];
   const list = NATIONS.filter((n) => !diffFilter || n.difficulty === diffFilter);
   const active = savedRun && savedRun.phase !== 'ENDED' ? savedRun : null;
-  const [short, setShort] = useState(() => window.innerHeight < 560);
+  const [short, setShort] = useState(() => viewSize().h < 560);
   useEffect(() => {
-    const on = () => setShort(window.innerHeight < 560);
+    const on = () => setShort(viewSize().h < 560);
     window.addEventListener('resize', on);
     return () => window.removeEventListener('resize', on);
   }, []);
