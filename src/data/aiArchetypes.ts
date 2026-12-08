@@ -16,7 +16,7 @@ export const AI_ARCHETYPES: AIArchetype[] = [
   { id: 'siege', title: 'Mistr obléhání', tags: { ARTILLERY: 3, FORT: 1 }, tempo: 0.7, econ: 0.2, nations: ['ottoman', 'sweden', 'china'] },
   { id: 'turtle', title: 'Pevnostní architekt', tags: { FORT: 3, ARTILLERY: 1, INFANTRY: 1 }, tempo: 0.5, econ: 0.3, nations: ['habsburg', 'china', 'britain'] },
   { id: 'merchant', title: 'Kupecká liga', tags: { TRADE: 3, NAVAL: 2 }, tempo: 0.6, econ: 0.7, nations: ['netherlands', 'portugal', 'mughal'] },
-  { id: 'navy', title: 'Admirál flotily', tags: { NAVAL: 3, ARTILLERY: 1 }, tempo: 0.5, econ: 0.3, nations: ['portugal', 'spain', 'netherlands'] },
+  { id: 'navy', title: 'Admirál flotily', tags: { NAVAL: 3, ARTILLERY: 1 }, tempo: 0.65, econ: 0.3, nations: ['portugal', 'spain', 'netherlands'] },
   { id: 'tribal', title: 'Kmenový svaz', tags: { MYSTIC: 3, CAVALRY: 1 }, tempo: 0.5, econ: 0.1, nations: ['iroquois', 'aztec', 'france'] },
   { id: 'fire', title: 'Ohnivá legie', tags: { ARTILLERY: 2, MYSTIC: 2 }, tempo: 0.6, econ: 0.1, nations: ['sweden', 'aztec', 'ottoman'] },
   { id: 'conquest', title: 'Conquistador', tags: { INFANTRY: 2, CAVALRY: 2 }, tempo: 0.6, econ: 0.2, nations: ['spain', 'portugal', 'habsburg'] },
