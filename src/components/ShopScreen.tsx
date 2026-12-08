@@ -604,7 +604,7 @@ export default function ShopScreen({ run, muted, onToggleMute, onRunChange, onSt
               <span className="flex items-center gap-1">
                 <Art k="wagon" size={18} /> Batoh ({run.stash.filter(Boolean).length}/{run.stash.length})
               </span>
-              <span className="text-[10px] font-normal text-amber-100/70">Zásoby a předměty „na začátku dne“</span>
+              {midW >= 300 && <span className="text-[10px] font-normal text-amber-100/70">Předměty zde nebojují</span>}
             </div>
             <div className="grid grid-cols-5 justify-items-center gap-1 sm:grid-cols-5">{run.stash.map((_, i) => renderSlot({ area: 'stash', idx: i }, stashPx))}</div>
           </section>
@@ -940,11 +940,11 @@ function VillagePanel({ run, onChange, apply, compact = false }: { run: RunState
           <Art k="villager" size={20} /> {compact ? total : `Osada · ${total} osadníků`}
         </span>
         <span className="flex items-center gap-1">
-        <button className={`${market ? 'btn-gold' : 'btn-stone'} px-2 py-1 text-xs`} onClick={() => setMarket((m) => !m)} title="Tržiště – výměna surovin za zlato">
-          <Art k="stall" size={14} /> Trh
+        <button className={`${market ? 'btn-gold' : 'btn-stone'} py-1 text-xs ${compact ? 'px-1' : 'px-2'}`} onClick={() => setMarket((m) => !m)} title="Tržiště – výměna surovin za zlato">
+          <Art k="stall" size={14} /> {!compact && 'Trh'}
         </button>
-        <button className="btn-stone px-2 py-1 text-xs" disabled={run.res.FOOD < cost} onClick={() => apply(hireVillager(run), true)} title="Najmout dalšího osadníka">
-          + {compact ? '' : 'Osadník '}<Art k="food" size={14} />
+        <button className={`btn-stone py-1 text-xs ${compact ? 'px-1' : 'px-2'}`} disabled={run.res.FOOD < cost} onClick={() => apply(hireVillager(run), true)} title="Najmout dalšího osadníka">
+          +{compact ? '' : ' Osadník'} <Art k="food" size={14} />
           {cost}
         </button>
         </span>
@@ -958,11 +958,11 @@ function VillagePanel({ run, onChange, apply, compact = false }: { run: RunState
               </div>
               <div className="flex gap-0.5">
                 <button className="rounded bg-emerald-800/80 px-1.5 py-0.5 text-[10px] font-bold disabled:opacity-40" disabled={run.res[r] < TRADE_LOT} onClick={() => apply(tradeRes(run, r, 'SELL'), true)}>
-                  Prodat +{TRADE_SELL}
+                  {compact ? '' : 'Prodat '}+{TRADE_SELL}
                   <Art k="gold" size={11} />
                 </button>
                 <button className="rounded bg-red-900/80 px-1.5 py-0.5 text-[10px] font-bold disabled:opacity-40" disabled={run.gold < TRADE_BUY} onClick={() => apply(tradeRes(run, r, 'BUY'), true)}>
-                  Koupit −{TRADE_BUY}
+                  {compact ? '' : 'Koupit '}−{TRADE_BUY}
                   <Art k="gold" size={11} />
                 </button>
               </div>
@@ -970,6 +970,31 @@ function VillagePanel({ run, onChange, apply, compact = false }: { run: RunState
           ))}
         </div>
       )}
+      {compact ? (
+        <div className="flex flex-col gap-0.5">
+          {(['FOOD', 'WOOD', 'STONE', 'GOLD'] as Resource[]).map((r) => (
+            <div key={r} className="flex items-center gap-1 rounded-md bg-black/20 px-1 py-0.5 text-amber-50">
+              <Art k={RES_ART[r]} size={16} />
+              {r !== 'FOOD' ? (
+                <button className="h-5 w-5 rounded bg-stone-900/60 text-xs font-bold leading-none" disabled={w[r] <= 0} onClick={() => onChange(setWork(run, r as 'WOOD', -1))} aria-label={`Méně na ${RES_LABEL[r]}`}>
+                  −
+                </button>
+              ) : (
+                <span className="w-5" />
+              )}
+              <span className="title-font w-5 text-center text-sm font-bold">{w[r]}</span>
+              {r !== 'FOOD' ? (
+                <button className="h-5 w-5 rounded bg-stone-900/60 text-xs font-bold leading-none" disabled={w.FOOD <= 0} onClick={() => onChange(setWork(run, r as 'WOOD', 1))} aria-label={`Více na ${RES_LABEL[r]}`}>
+                  +
+                </button>
+              ) : (
+                <span className="w-5" />
+              )}
+              <span className="ml-auto text-[10px] text-lime-200">+{y[r]}</span>
+            </div>
+          ))}
+        </div>
+      ) : (
       <div className="grid grid-cols-4 gap-1">
         {(['FOOD', 'WOOD', 'STONE', 'GOLD'] as Resource[]).map((r) => (
           <div key={r} className="flex flex-col items-center rounded-lg bg-black/20 px-1 py-1 text-amber-50" style={{ border: '1.5px solid rgba(0,0,0,0.35)' }}>
@@ -993,6 +1018,7 @@ function VillagePanel({ run, onChange, apply, compact = false }: { run: RunState
           </div>
         ))}
       </div>
+      )}
       <p className={`mt-1 text-[10px] text-amber-50/80 ${compact ? 'hidden' : ''}`}>Těžba proběhne po boji, volní osadníci sbírají jídlo. Chybějící suroviny se doplatí zlatem (2 : 1).</p>
     </section>
   );

@@ -164,7 +164,6 @@ export default function BattleScreen({ run, onFinish }: Props) {
             }
           }}
         />
-        <div className="pointer-events-none absolute bottom-2 left-2 rounded bg-stone-900/60 px-2 py-0.5 text-[10px] font-bold text-amber-50">Klepněte na předmět v hradu</div>
         <div className="absolute bottom-2 right-2 z-10 flex gap-1" style={{ marginBottom: "env(safe-area-inset-bottom)" }}>
           {[1, 2, 4].map((s) => (
             <button key={s} className={`rounded-md px-2 py-1 text-xs font-bold ${speed === s ? 'bg-amber-400 text-stone-900' : 'bg-stone-900/70 text-amber-50'}`} style={{ border: '2px solid #1c1917' }} onClick={() => setSpeed(s)}>
@@ -185,7 +184,6 @@ export default function BattleScreen({ run, onFinish }: Props) {
             <UiIcon name="skip" size={16} />
           </button>
         </div>
-        <BattleLog combat={combat} />
         {opp.isGhost && <div className="absolute bottom-8 left-2 rounded bg-violet-900/80 px-2 py-0.5 text-[10px] font-bold text-violet-100">Duch jiné výpravy</div>}
         {opp.isBoss && <div className="absolute bottom-8 left-2 rounded bg-red-900/80 px-2 py-0.5 text-xs font-bold text-amber-100">BOSS</div>}
       </div>
@@ -274,30 +272,6 @@ function StatusPip({ icon, v }: { icon: string; v: number }) {
   );
 }
 
-function BattleLog({ combat }: { combat: Combat }) {
-  const evs = combat.events.filter((e) => e.dmg > 0 || e.kinds.includes('SHIELD') || e.kinds.includes('HEAL')).slice(-3);
-  return (
-    <div className="pointer-events-none absolute left-1 right-1 top-1 flex flex-col gap-0.5">
-      {evs.map((e, i) => {
-        const def = ITEM_MAP[e.itemId];
-        const enemy = e.side === 1;
-        const what = e.dmg > 0 ? `${Math.round(e.dmg)} poškození${e.crit ? ' (kritický!)' : ''}` : e.kinds.includes('SHIELD') ? 'štít' : 'léčení';
-        return (
-          <div
-            key={`${e.t}_${e.idx}_${e.side}_${i}`}
-            className="flex w-fit max-w-[75%] items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-bold sm:text-[11px]"
-            style={{ background: enemy ? 'rgba(127,29,29,0.82)' : 'rgba(20,83,45,0.82)', color: '#fff7ed', opacity: 0.6 + (i / 3) * 0.4 }}
-          >
-            <Art k={def.art} size={16} />
-            <span className="truncate">
-              {enemy ? 'Nepřítel' : 'Vy'} · {def.name}: {what}
-            </span>
-          </div>
-        );
-      })}
-    </div>
-  );
-}
 
 function ScoutModal({ run, combat, onStart, onInfo }: { run: RunState; combat: Combat; onStart: () => void; onInfo: (it: LiveItem) => void }) {
   const opp = run.opponent!;

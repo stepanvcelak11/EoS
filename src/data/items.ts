@@ -76,7 +76,7 @@ const RAW_ITEMS: ItemDef[] = [
   I({ id: 'sandbags', name: 'Pytle s pískem', rarity: 'BRONZE', tags: ['FORT'], actions: [], passives: [{ k: 'START_SHIELD', v: 32 }], art: 'sandbag', flavor: 'Levné a překvapivě odolné.' }),
   I({ id: 'outpost', name: 'Strážní věž', rarity: 'BRONZE', tags: ['FORT'], cooldown: 2.5, actions: [{ k: 'DMG', v: 7 }], passives: [{ k: 'MAXHP', v: 40 }], art: 'watchtower', flavor: 'Hlídka vidí nepřítele první.' }),
   I({ id: 'stone_wall', name: 'Kamenná hradba', rarity: 'SILVER', tags: ['FORT'], cooldown: 4, actions: [{ k: 'SHIELD', v: 28 }], passives: [{ k: 'START_SHIELD', v: 16 }], art: 'wall', flavor: 'Kámen na kameni.' }),
-  I({ id: 'field_hospital', name: 'Polní lazaret', rarity: 'SILVER', tags: ['FORT'], cooldown: 4, actions: [{ k: 'HEAL', v: 22 }], passives: [], art: 'tent', flavor: 'Obvazy, pila a modlitba.' }),
+  I({ id: 'field_hospital', name: 'Polní lazaret', rarity: 'SILVER', tags: [], cooldown: 4, actions: [{ k: 'HEAL', v: 22 }], passives: [], art: 'tent', flavor: 'Obvazy, pila a modlitba.' }),
   I({ id: 'engineer', name: 'Ženista', rarity: 'SILVER', tags: ['FORT'], cooldown: 4, actions: [{ k: 'CHARGE_ADJ', v: 1 }, { k: 'SHIELD', v: 9 }], passives: [], art: 'hammer', flavor: 'Opraví, co se dá, a rychle.' }),
   I({ id: 'bastion', name: 'Bastion', rarity: 'GOLD', tags: ['FORT'], actions: [], passives: [{ k: 'MAXHP', v: 150 }, { k: 'START_SHIELD', v: 40 }, { k: 'BELOW_SHIELD', v: 10 }], art: 'star_fort', flavor: 'Hvězdicová pevnost bez slepých úhlů.' }),
   I({ id: 'citadel', name: 'Citadela', rarity: 'DIAMOND', tags: ['FORT'], cooldown: 5, actions: [{ k: 'SHIELD', v: 65 }], passives: [{ k: 'ADJ_SHIELD', v: 15 }], art: 'citadel', flavor: 'Srdce každé kolonie.' }),
@@ -211,6 +211,31 @@ const RAW_ITEMS: ItemDef[] = [
   I({ id: 'tomahawk', name: 'Tomahavk', rarity: 'BRONZE', tags: ['INFANTRY', 'MYSTIC'], cooldown: 2.2, actions: [{ k: 'DMG', v: 6 }], passives: [], art: 'swords', flavor: 'Sekera, která se vrací do ruky.' }),
   I({ id: 'longhouse', name: 'Dlouhý dům', rarity: 'BRONZE', tags: ['FORT'], actions: [], passives: [{ k: 'START_REGEN', v: 1 }, { k: 'MAXHP', v: 30 }], art: 'house', flavor: 'Domov celého klanu.' }),
   I({ id: 'thunderbird', name: 'Hromový pták', rarity: 'DIAMOND', tags: ['MYSTIC'], cooldown: 3.5, actions: [{ k: 'DMG', v: 28 }, { k: 'POISON', v: 6 }], passives: [], art: 'feather', flavor: 'Mávnutí křídel, úder blesku.' }),
+
+  // ================= Neutrální sady (fungují s každým typem) =================
+  // Velitelství
+  I({ id: 'bugler', name: 'Trubač', rarity: 'BRONZE', tags: [], actions: [], passives: [{ k: 'ADJ_CD', v: 10 }], art: 'horn', flavor: 'Signál k útoku slyší celé pole.' }),
+  I({ id: 'signal_flag', name: 'Signální vlajka', rarity: 'BRONZE', tags: [], actions: [], passives: [{ k: 'ADJ_DMG', v: 3 }], art: 'flag', flavor: 'Rozkazy viditelné přes dým.' }),
+  I({ id: 'orderly', name: 'Pobočník', rarity: 'BRONZE', tags: [], cooldown: 4, actions: [{ k: 'CHARGE_ADJ', v: 0.8 }], passives: [], art: 'scroll', flavor: 'Doručí rozkaz dřív, než ho napíšete.' }),
+  I({ id: 'staff_officer', name: 'Štábní důstojník', rarity: 'SILVER', tags: [], cooldown: 5, actions: [{ k: 'HASTE_ADJ', v: 2 }], passives: [{ k: 'ADJ_DMG', v: 3 }], art: 'map', flavor: 'Mapa, kružítko a chladná hlava.' }),
+  I({ id: 'war_council', name: 'Válečná rada', rarity: 'GOLD', tags: [], actions: [], passives: [{ k: 'ADJ_DMG', v: 7 }, { k: 'ADJ_CD', v: 10 }], art: 'book', flavor: 'Generálové se konečně shodli.' }),
+  // Zásobování a lazaret
+  I({ id: 'supply_wagon', name: 'Zásobovací vůz', rarity: 'BRONZE', tags: [], actions: [], passives: [{ k: 'START_SHIELD', v: 14 }, { k: 'MAXHP', v: 15 }], art: 'wagon', flavor: 'Prach, suchary a náhradní boty.' }),
+  I({ id: 'field_surgeon', name: 'Ranhojič', rarity: 'BRONZE', tags: [], cooldown: 4, actions: [{ k: 'HEAL', v: 8 }], passives: [], art: 'heart', flavor: 'Pila je nejlepší lék.' }),
+  I({ id: 'field_kitchen', name: 'Polní kuchyně', rarity: 'BRONZE', tags: [], actions: [], passives: [{ k: 'START_REGEN', v: 1 }, { k: 'MAXHP', v: 10 }], art: 'food', flavor: 'Armáda pochoduje po žaludku.' }),
+  I({ id: 'quartermaster', name: 'Proviantník', rarity: 'SILVER', tags: [], actions: [], passives: [{ k: 'ADJ_SHIELD', v: 6 }, { k: 'BELOW_SHIELD', v: 6 }], art: 'crates', flavor: 'Ví, kde leží každý pytel.' }),
+  I({ id: 'apothecary', name: 'Lékárna', rarity: 'GOLD', tags: [], cooldown: 5, actions: [{ k: 'HEAL', v: 16 }, { k: 'CLEANSE', v: 4 }], passives: [], art: 'herbs', flavor: 'Protijed na každý jed.' }),
+  I({ id: 'fortified_depot', name: 'Opevněné skladiště', rarity: 'GOLD', tags: [], actions: [], passives: [{ k: 'START_SHIELD', v: 45 }, { k: 'MAXHP', v: 60 }], art: 'barrels', flavor: 'Zásoby na celé obléhání.' }),
+  I({ id: 'grand_hospital', name: 'Invalidovna', rarity: 'DIAMOND', tags: [], cooldown: 4, actions: [{ k: 'HEAL', v: 28 }, { k: 'REGEN', v: 3 }], passives: [], art: 'tent', flavor: 'Veteráni se vracejí do služby.' }),
+  // Zbrojnice
+  I({ id: 'flint', name: 'Křesadlo', rarity: 'BRONZE', tags: [], actions: [], passives: [{ k: 'ADJ_CRIT', v: 12 }], art: 'crit', flavor: 'Nový pazourek, jistý výstřel.' }),
+  I({ id: 'cartridge_box', name: 'Sumka s náboji', rarity: 'BRONZE', tags: [], actions: [], passives: [{ k: 'ABOVE_DMG', v: 6 }], art: 'crates', flavor: 'Papírové náboje, připravené k ruce.' }),
+  I({ id: 'powder_horn', name: 'Prachovnice', rarity: 'BRONZE', tags: [], actions: [], passives: [{ k: 'ADJ_DMG', v: 2 }, { k: 'ADJ_CRIT', v: 5 }], art: 'keg', flavor: 'Suchý prach je polovina vítězství.' }),
+  I({ id: 'gunsmith', name: 'Zbrojíř', rarity: 'SILVER', tags: [], actions: [], passives: [{ k: 'ADJ_CRIT', v: 15 }, { k: 'ADJ_DMG', v: 3 }], art: 'hammer', flavor: 'Každou zbraň vyladí na míru.' }),
+  I({ id: 'rifled_barrels', name: 'Drážkované hlavně', rarity: 'SILVER', tags: [], actions: [], passives: [{ k: 'ADJ_CRIT', v: 22 }], art: 'scope', flavor: 'Koule letí rovně a daleko.' }),
+  I({ id: 'arms_works', name: 'Zbrojovka', rarity: 'GOLD', tags: [], actions: [], passives: [{ k: 'ADJ_DMG', v: 9 }], art: 'rammer', flavor: 'Komíny kouří dnem i nocí.' }),
+  I({ id: 'master_armorer', name: 'Zbrojmistr', rarity: 'GOLD', tags: [], cooldown: 5, actions: [{ k: 'GROW_ADJ', v: 2 }], passives: [], art: 'swords', flavor: 'Brousí čepele i během bitvy.' }),
+  I({ id: 'royal_arsenal', name: 'Královská zbrojnice', rarity: 'DIAMOND', tags: [], actions: [], passives: [{ k: 'GLOBAL_DMG_PCT', v: 10 }, { k: 'ADJ_CRIT', v: 15 }], art: 'battery', flavor: 'Zbraně pro celou armádu.' }),
 ];
 
 /** Vzácnější předměty jsou za svou cenu silnější */
@@ -287,9 +312,18 @@ export const NATION_SETS: Record<string, string[]> = {
   aztec: ['macehualli', 'atlatl', 'teponaztli', 'jaguar_warrior', 'eagle_warrior', 'fire_dance', 'skull_rack', 'sun_temple'],
   iroquois: ['shaman', 'tomahawk', 'longhouse', 'poison_arrows', 'sacred_grove', 'war_chief', 'spirit_totem', 'thunderbird'],
 };
+/** Neutrální sady – volitelné, předměty posilují sousedy jakéhokoli typu */
+export const NEUTRAL_SETS: Record<string, { name: string; art: string; desc: string; items: string[] }> = {
+  'n:command': { name: 'Velitelství', art: 'flag', desc: 'Zrychlení, poškození a spouštění sousedů – hodí se ke každé armádě.', items: ['bugler', 'signal_flag', 'orderly', 'spyglass', 'staff_officer', 'church_bell', 'war_council', 'home_city_banner'] },
+  'n:supply': { name: 'Zásobování a lazaret', art: 'tent', desc: 'Léčení, štíty a životy pro odolnější pevnost.', items: ['supply_wagon', 'field_surgeon', 'field_kitchen', 'field_hospital', 'quartermaster', 'apothecary', 'fortified_depot', 'grand_hospital'] },
+  'n:arms': { name: 'Zbrojnice', art: 'swords', desc: 'Kritické zásahy a vyšší poškození pro sousední předměty.', items: ['flint', 'cartridge_box', 'powder_horn', 'gunsmith', 'rifled_barrels', 'arms_works', 'master_armorer', 'royal_arsenal'] },
+};
 /** Hospodářské stavby jsou společné všem */
 export const COMMON_ITEMS = new Set(['farm', 'lumber_camp', 'quarry', 'house', 'mill', 'gold_mine', 'town_center']);
-export const ITEM_NATION: Record<string, string> = Object.fromEntries(Object.entries(NATION_SETS).flatMap(([n, ids]) => ids.map((id) => [id, n])));
+export const ITEM_NATION: Record<string, string> = Object.fromEntries([
+  ...Object.entries(NATION_SETS).flatMap(([n, ids]) => ids.map((id) => [id, n])),
+  ...Object.entries(NEUTRAL_SETS).flatMap(([n, set]) => set.items.map((id) => [id, n])),
+]);
 export const MIN_POOL = 8;
 
 /** Násobek hodnot podle hvězd */

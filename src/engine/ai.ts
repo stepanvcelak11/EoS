@@ -1,6 +1,6 @@
 // AI soupeři: simulují celou výpravu podle stejných pravidel jako hráč (stejné zlato, obchod a úrovně)
 import { AI_ARCHETYPES, BOSS_NAMES, type AIArchetype } from '../data/aiArchetypes';
-import { ITEM_MAP, MIN_POOL } from '../data/items';
+import { ITEM_MAP, MIN_POOL, NEUTRAL_SETS } from '../data/items';
 import { NATIONS, NATION_MAP } from '../data/nations';
 import { CHOICE_MAP, PERK_MAP } from '../data/choices';
 import type { GhostSnapshot, ItemDef, OwnedItem, RunState, SideSetup } from '../types/game';
@@ -219,7 +219,8 @@ function shopTurn(state: RunState, arche: AIArchetype, rng: Rng): RunState {
 export function aiPool(rng: Rng, arche: AIArchetype, nationId: string): string[] {
   const scored = NATIONS.filter((n) => n.id !== nationId).map((n) => ({ id: n.id, s: n.favoredTags.reduce((a, t) => a + (arche.tags[t] ?? 0), 0) + rng.next() * 3 }));
   scored.sort((a, b) => b.s - a.s);
-  return [nationId, ...scored.slice(0, MIN_POOL - 1).map((x) => x.id)];
+  const neutral = Object.keys(NEUTRAL_SETS);
+  return [nationId, ...scored.slice(0, MIN_POOL - 1).map((x) => x.id), neutral[Math.floor(rng.next() * neutral.length)]];
 }
 
 export function simulateAI(seed: number, arche: AIArchetype, nationId: string, targetDay: number): RunState {

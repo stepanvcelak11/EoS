@@ -7,7 +7,7 @@ import type { GlobalStats, RunState, Tag } from '../types/game';
 import { HelpContent } from './HelpContent';
 import { viewSize } from '../utils/zoom';
 import { Art, DifficultyBadge, ItemDetail, ItemTile, Modal, TagChip, UiIcon } from './ui';
-import { ITEM_MAP, MIN_POOL, NATION_SETS } from '../data/items';
+import { ITEM_MAP, MIN_POOL, NATION_SETS, NEUTRAL_SETS } from '../data/items';
 
 interface Props {
   savedRun: RunState | null;
@@ -33,7 +33,7 @@ export default function StartScreen({ savedRun, stats, muted, onToggleMute, onSt
     }
   }, [nationId, pool]);
   const inPool = (id: string) => id === nationId || pool.includes(id);
-  const poolCount = new Set([nationId, ...pool]).size;
+  const poolCount = new Set([nationId, ...pool.filter((x) => NATION_MAP[x])]).size;
   const missing = Math.max(0, MIN_POOL - poolCount);
   const toggle = (id: string) => {
     if (id === nationId) return;
@@ -45,7 +45,7 @@ export default function StartScreen({ savedRun, stats, muted, onToggleMute, onSt
       const j = Math.floor(Math.random() * (i + 1));
       [others[i], others[j]] = [others[j], others[i]];
     }
-    setPool([nationId, ...others.slice(0, MIN_POOL - 1)]);
+    setPool([nationId, ...others.slice(0, MIN_POOL - 1), ...pool.filter((x) => NEUTRAL_SETS[x])]);
   };
   const [showHof, setShowHof] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
@@ -155,18 +155,63 @@ export default function StartScreen({ savedRun, stats, muted, onToggleMute, onSt
                 <button className="rounded bg-stone-900/10 px-2 py-0.5 font-bold hover:bg-stone-900/20" onClick={randomPool}>
                   Náhodně
                 </button>
-                <button className="rounded bg-stone-900/10 px-2 py-0.5 font-bold hover:bg-stone-900/20" onClick={() => setPool(NATIONS.map((n) => n.id))}>
+                <button className="rounded bg-stone-900/10 px-2 py-0.5 font-bold hover:bg-stone-900/20" onClick={() => setPool([...NATIONS.map((n) => n.id), ...pool.filter((x) => NEUTRAL_SETS[x])])}>
                   Vše
                 </button>
-                <button className="rounded bg-stone-900/10 px-2 py-0.5 font-bold hover:bg-stone-900/20" onClick={() => setPool([nationId])}>
+                <button className="rounded bg-stone-900/10 px-2 py-0.5 font-bold hover:bg-stone-900/20" onClick={() => setPool([nationId, ...pool.filter((x) => NEUTRAL_SETS[x])])}>
                   Nic
                 </button>
               </div>
             </div>
             <div className={`grid min-h-0 grid-cols-5 gap-1.5 overflow-y-auto scrollbar-thin p-0.5 ${short ? 'flex-1 auto-rows-fr' : ''}`}>{list.map(nationCard)}</div>
+            <div className="mt-1.5 flex items-center gap-1.5">
+              <span className={`shrink-0 font-bold text-stone-700 ${short ? 'text-[10px]' : 'text-xs'}`}>Neutrální sady:</span>
+              {Object.entries(NEUTRAL_SETS).map(([id, ns]) => {
+                const on = pool.includes(id);
+                return (
+                  <button
+                    key={id}
+                    onClick={() => {
+                      if (focusId === id || !on) toggle(id);
+                      setFocusId(id);
+                    }}
+                    className={`flex min-w-0 flex-1 items-center gap-1 rounded-md px-1 py-0.5 text-left font-bold ${short ? 'text-[10px]' : 'text-xs'} ${on ? 'bg-amber-200' : 'bg-amber-50/60 opacity-75'}`}
+                    style={{ border: on ? '2px solid #1c1917' : '2px solid rgba(28,25,23,0.25)', boxShadow: focusId === id ? '0 0 0 3px #fbbf24' : undefined }}
+                  >
+                    <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded text-[11px] leading-none text-white" style={{ background: on ? '#15803d' : 'rgba(28,25,23,0.12)', border: '1px solid #1c1917' }}>
+                      {on ? '✓' : ''}
+                    </span>
+                    <Art k={ns.art} size={short ? 16 : 20} />
+                    <span className="truncate">{ns.name}</span>
+                  </button>
+                );
+              })}
+            </div>
           </section>
 
           <aside className="flex min-h-0 shrink-0 flex-col gap-1.5" style={{ width: short ? 250 : 'clamp(260px, 32%, 380px)' }}>
+            {NEUTRAL_SETS[focusId] && (
+              <div className="parchment anim-in flex min-h-0 flex-1 flex-col overflow-y-auto scrollbar-thin rounded-xl p-2.5" key={focusId} style={{ background: 'linear-gradient(135deg, rgba(244,234,208,0.96), rgba(226,204,154,0.96))' }}>
+                <div className="flex items-center gap-2.5">
+                  <Art k={NEUTRAL_SETS[focusId].art} size={short ? 36 : 48} />
+                  <div>
+                    <div className={`title-font font-bold leading-tight ${short ? 'text-base' : 'text-xl'}`}>{NEUTRAL_SETS[focusId].name}</div>
+                    <div className="text-[11px] font-bold text-stone-600">Neutrální sada · volitelná</div>
+                  </div>
+                </div>
+                <p className={`mt-1.5 text-stone-800 ${short ? 'text-[11px] leading-snug' : 'text-sm'}`}>{NEUTRAL_SETS[focusId].desc} Nepočítá se do 8 národů.</p>
+                <div className="mt-1.5 grid grid-cols-8 gap-0.5">
+                  {NEUTRAL_SETS[focusId].items.map((id) => (
+                    <button key={id} onClick={() => setItemInfo(id)} title={ITEM_MAP[id]?.name}>
+                      <ItemTile def={ITEM_MAP[id]} size={short ? 24 : 29} />
+                    </button>
+                  ))}
+                </div>
+                <button className={`mt-1.5 rounded px-1 py-1 text-[11px] font-bold ${pool.includes(focusId) ? 'bg-stone-900/10' : 'bg-green-700 text-white'}`} onClick={() => toggle(focusId)}>
+                  {pool.includes(focusId) ? 'Odebrat ze výpravy' : '+ Přidat do výpravy'}
+                </button>
+              </div>
+            )}
             {nation && (
               <div className="parchment anim-in flex min-h-0 flex-1 flex-col overflow-y-auto scrollbar-thin rounded-xl p-2.5" key={nation.id} style={{ background: 'linear-gradient(135deg, rgba(244,234,208,0.96), rgba(226,204,154,0.96))' }}>
                 <div className="flex items-center gap-2.5">
@@ -298,11 +343,11 @@ const PICK_KEY = 'eos-nation-pick';
 function loadPick(): { leader: string; pool: string[] } {
   try {
     const v = JSON.parse(localStorage.getItem(PICK_KEY) ?? 'null');
-    if (v && NATION_MAP[v.leader] && Array.isArray(v.pool)) return { leader: v.leader, pool: v.pool.filter((x: string) => NATION_MAP[x]) };
+    if (v && NATION_MAP[v.leader] && Array.isArray(v.pool)) return { leader: v.leader, pool: v.pool.filter((x: string) => NATION_MAP[x] || NEUTRAL_SETS[x]) };
   } catch {
     /* ignore */
   }
-  return { leader: 'britain', pool: ['britain', 'netherlands', 'spain', 'france', 'russia', 'sweden', 'ottoman', 'prussia'] };
+  return { leader: 'britain', pool: ['britain', 'netherlands', 'spain', 'france', 'russia', 'sweden', 'ottoman', 'prussia', 'n:command'] };
 }
 
 const DIFF_COL = { 1: '#15803d', 2: '#c2410c', 3: '#b91c1c' } as const;

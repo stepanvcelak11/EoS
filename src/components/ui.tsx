@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { artUrl } from '../canvas/art';
-import { ITEM_MAP, ITEM_NATION, RARITY_COLOR, RARITY_DARK, RARITY_LABEL, SLOT_INFO, TAG_COLOR, TAG_LABEL, starMult } from '../data/items';
+import { ITEM_MAP, ITEM_NATION, NEUTRAL_SETS, RARITY_COLOR, RARITY_DARK, RARITY_LABEL, SLOT_INFO, TAG_COLOR, TAG_LABEL, starMult } from '../data/items';
 import type { EffItem } from '../engine/stats';
 import { bashMult } from '../engine/stats';
 import { NATION_MAP } from '../data/nations';
@@ -366,6 +366,11 @@ export function ItemDetail({ def, star, eff, footer }: { def: ItemDef; star: Sta
             {def.tags.map((t) => (
               <TagChip key={t} tag={t} />
             ))}
+            {ITEM_NATION[def.id] && NEUTRAL_SETS[ITEM_NATION[def.id]] && (
+              <span className="inline-flex items-center gap-0.5 rounded bg-stone-900/10 px-1 text-[10px] font-bold leading-4 text-stone-800">
+                <Art k={NEUTRAL_SETS[ITEM_NATION[def.id]].art} size={12} /> {NEUTRAL_SETS[ITEM_NATION[def.id]].name}
+              </span>
+            )}
             {ITEM_NATION[def.id] && NATION_MAP[ITEM_NATION[def.id]] && (
               <span className="inline-flex items-center gap-0.5 rounded bg-stone-900/10 px-1 text-[10px] font-bold leading-4 text-stone-800">
                 <Art k={`flag:${NATION_MAP[ITEM_NATION[def.id]].flag}`} size={12} /> {NATION_MAP[ITEM_NATION[def.id]].name}

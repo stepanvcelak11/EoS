@@ -50,6 +50,19 @@ function fieldKind(it: LiveItem): FieldKind | null {
   return null;
 }
 
+// na bojišti kreslíme jen postavy, koně, děla a lodě – předměty s jinou ikonou dostanou náhradní
+const FIELD_ARTS: Record<FieldKind, [Set<string>, string]> = {
+  SHIP: [new Set(['caravel', 'frigate', 'galleon', 'man_o_war', 'fireship']), 'caravel'],
+  CAV: [new Set(['horse', 'pistol', 'saber', 'lance', 'cuirass', 'papakha', 'wings']), 'horse'],
+  ART: [new Set(['cannon', 'longgun', 'battery', 'mortar', 'rocket']), 'cannon'],
+  INF: [new Set(['pitchfork', 'musket', 'pike', 'grenade', 'rifle', 'tricorn', 'bearskin', 'volley', 'scope', 'mask', 'feather', 'headdress']), 'musket'],
+};
+function fieldArt(kind: FieldKind, def: { art: string; tags: string[] }): string {
+  const [ok, fb] = FIELD_ARTS[kind];
+  if (ok.has(def.art)) return def.art;
+  return kind === 'INF' && def.tags.includes('MYSTIC') && !def.tags.includes('INFANTRY') ? 'feather' : fb;
+}
+
 interface Fx {
   kind: 'BALL' | 'BULLET' | 'ARROW' | 'RIDER' | 'POISON' | 'FIRE' | 'SHIELD' | 'HEAL' | 'BOOM' | 'SMOKE' | 'TEXT' | 'SPARK' | 'DEBRIS' | 'FLASH';
   x0: number;
@@ -244,7 +257,6 @@ export class SideBattleScene {
   private bgScale = 0;
   private fx: Fx[] = [];
   private seen = 0;
-  private seenTicks = 0;
   private now = 0;
   private flash = new Map<string, number>();
   private hitAt: [number, number] = [-9, -9];
@@ -374,7 +386,11 @@ export class SideBattleScene {
           this.unitPos.set(`${side}_${it.eff.idx}`, { ...p, kind: null, n: 1 });
           continue;
         }
-        const i = counts[kind]++;
+        const raw = counts[kind]++;
+        // na bojišti jen několik skupin, další předměty stejného typu se k nim přidají
+        const cap = { INF: 4, CAV: 3, ART: 2, SHIP: 3 }[kind];
+        const i = raw % cap;
+        const extra = raw >= cap;
         if (kind === 'SHIP') {
           x = (PORTRAIT ? 196 : 214) + i * 50;
           y = 284 + (i % 2) * 8;
@@ -383,7 +399,7 @@ export class SideBattleScene {
           x = base - Math.floor(i / 2) * (kind === 'ART' ? 22 : 18) + (i % 2) * 8;
           y = 240 + (i % 2) * 14 - (kind === 'CAV' ? 3 : 0);
         }
-        this.unitPos.set(`${side}_${it.eff.idx}`, { ...M(side, x, y), kind, n: kind === 'INF' ? 3 : kind === 'CAV' ? 2 : 1 });
+        this.unitPos.set(`${side}_${it.eff.idx}`, { ...M(side, x, y), kind, n: extra ? 0 : kind === 'INF' ? 2 : 1 });
       }
     }
   }
@@ -396,13 +412,8 @@ export class SideBattleScene {
 
   private ingest(cb: Combat): void {
     for (; this.seen < cb.events.length; this.seen++) this.spawn(cb.events[this.seen]);
-    for (; this.seenTicks < cb.ticks.length; this.seenTicks++) {
-      const tk = cb.ticks[this.seenTicks];
-      const c = fortTarget(tk.side);
-      const col = tk.kind === 'BURN' ? '#ff8a3d' : tk.kind === 'POISON' ? '#8ee05a' : tk.kind === 'REGEN' ? '#6fffa0' : '#ff5a5a';
-      const sign = tk.kind === 'REGEN' ? '+' : '−';
-      this.fx.push({ kind: 'TEXT', x0: c.x + (Math.random() - 0.5) * 50, y0: c.y - 50, x1: 0, y1: 0, t0: this.now, dur: 1, color: col, text: `${sign}${tk.amount}`, size: 13 });
-    }
+    // průběžné tiky (hoření, jed, regenerace) ukazuje lišta nahoře – bez létajících čísel
+
     for (const si of [0, 1] as const) {
       if (cb.sides[si].hp <= 0 && this.deadAt[si] < 0) {
         this.deadAt[si] = this.now;
@@ -452,7 +463,7 @@ export class SideBattleScene {
         dur = 0.7;
       }
       const col = has('BURN') ? '#ff7a1a' : has('POISON') ? '#7bd389' : '#f4f0e6';
-      if (kind === 'RIDER') this.fx.push({ kind, x0: from.x, y0: from.y + 10, x1: foe.x + (e.side === 0 ? -50 : 50), y1: 246 + tierY((1 - e.side) as 0 | 1), t0: this.now, dur, color: col, art: def.art });
+      if (kind === 'RIDER') this.fx.push({ kind, x0: from.x, y0: from.y + 10, x1: foe.x + (e.side === 0 ? -50 : 50), y1: 246 + tierY((1 - e.side) as 0 | 1), t0: this.now, dur, color: col, art: fieldArt('CAV', def) });
       else this.fx.push({ kind, x0: from.x, y0: from.y, x1: tx, y1: ty, t0: this.now, dur, color: col, arc, art: def.art });
       const dir = e.side === 0 ? 1 : -1;
       this.fx.push({ kind: 'SMOKE', x0: from.x + dir * 10, y0: from.y - 2, x1: 0, y1: 0, t0: this.now, dur: 0.7, color: '#e7e2d8', size: kind === 'BALL' ? 9 : 5 });
@@ -469,7 +480,7 @@ export class SideBattleScene {
           dur: 1.1,
           color: e.crit ? '#ffd43b' : e.side === 1 ? '#ff7b7b' : '#ffffff',
           text: `${e.crit ? '‼ ' : ''}${Math.round(e.dmg)}`,
-          size: e.crit ? 24 : 18,
+          size: e.crit ? 19 : 14,
         });
         this.fx.push({ kind: 'BOOM', x0: hx, y0: hy, x1: 0, y1: 0, t0: this.now + dur, dur: 0.45, color: kind === 'BALL' ? '#ffb347' : '#fff3c4', size: kind === 'BALL' ? 22 : 10 });
         if (kind === 'BALL')
@@ -733,7 +744,7 @@ export class SideBattleScene {
       const dead = cb.sides[side].hp <= 0;
       const won = cb.finished && !dead && cb.sides[(1 - side) as 0 | 1].hp <= 0;
       const dir = side === 0 ? 1 : -1;
-      const img = artCanvas(it.eff.def.art, 64);
+      const img = artCanvas(fieldArt(p.kind!, it.eff.def), 64);
       const size = p.kind === 'SHIP' ? 50 : p.kind === 'ART' ? 38 : p.kind === 'CAV' ? 34 : 30;
       // výpad vpřed při výstřelu (děla se naopak zpětně odrazí)
       const push = p.kind === 'ART' || p.kind === 'SHIP' ? -k * 5 : p.kind === 'CAV' ? k * 10 : k * 3;
