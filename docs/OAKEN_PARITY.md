@@ -77,10 +77,10 @@ A. Rychlé úpravy obchodu
  - [x] A11 tlačítko „Do menu“ (bez ukončení výpravy)
  - [ ] A12 nic není nakřivo ani kostrbaté (zarovnání, cedule bez natočení)
 B. Boj
- - [ ] B1 postavy v boji = předměty, které hráč vlastní (stejné ikony)
- - [ ] B2 pryč sestava soupeře vlevo dole
- - [ ] B3 přehledné životy, štít a stavy (hoření, jed…) – hezčí lišty
- - [ ] B4 statistiky po boji přehledně jako v originále (poškození podle zdroje a typu)
+ - [x] B1 postavy v boji = předměty, které hráč vlastní (stejné ikony)
+ - [x] B2 pryč sestava soupeře vlevo dole
+ - [x] B3 přehledné životy, štít a stavy (hoření, jed…) – hezčí lišty
+ - [x] B4 statistiky po boji přehledně jako v originále (poškození podle zdroje a typu)
 C. Návštěvníci podle dnů přesně jako v originále
 D. Efekty předmětů: každý předmět jiný, efekty podle originálu (rodiny → národy), ne „kopie s lepšími čísly“
 E. Celkový vzhled blíž screenshotům (bohatší kresba)

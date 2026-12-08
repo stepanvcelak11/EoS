@@ -76,6 +76,8 @@ export interface SideState {
   lowFired: boolean;
   /** trvalé zisky předmětů z tohoto boje (uid → vylepšení) */
   perm: Map<string, ItemMods>;
+  /** součty za boj podle typu (pro statistiky): co tato strana způsobila / získala */
+  tot: Record<'DMG' | 'BURN' | 'POISON' | 'SHOCK' | 'HEAL' | 'SHIELD', number>;
 }
 
 function credit(by: Map<LiveItem, number>, amount: number): void {
@@ -130,6 +132,12 @@ export class Combat {
     if (before > 0 && side.shield <= 0) this.emit(ti, 'SHIELD_GONE', null, depth + 1);
     this.checkLow(ti, depth);
     return res;
+  }
+
+  private heal(side: SideState, v: number): void {
+    const before = side.hp;
+    side.hp = Math.min(side.maxHp, side.hp + v);
+    side.tot.HEAL += side.hp - before;
   }
 
   private checkLow(ti: 0 | 1, depth: number): void {
@@ -216,8 +224,8 @@ export class Combat {
         }
         break;
       }
-      case 'SHIELD': me.shield += v; kinds.push('SHIELD'); break;
-      case 'HEAL': me.hp = Math.min(me.maxHp, me.hp + v); kinds.push('HEAL'); break;
+      case 'SHIELD': me.shield += v; me.tot.SHIELD += v; kinds.push('SHIELD'); break;
+      case 'HEAL': this.heal(me, v); kinds.push('HEAL'); break;
       case 'BURN': foe.burn += v; foe.burnBy.set(it, (foe.burnBy.get(it) ?? 0) + v); kinds.push('BURN'); break;
       case 'POISON': foe.poison += v; foe.poisonBy.set(it, (foe.poisonBy.get(it) ?? 0) + v); kinds.push('POISON'); break;
       case 'BLEED': foe.bleed += v; kinds.push('BLEED'); break;
@@ -288,6 +296,7 @@ export class Combat {
     if (dealt > 0) {
       it.dealt += dealt;
       me.dealt += dealt;
+      me.tot.DMG += dealt;
     }
     if (kinds.length) this.events.push({ t: this.t, side: si, idx: it.eff.idx, itemId: it.eff.def.id, kinds, dmg: dealt, absorbed, crit: false, triggered: true, hook: true });
   }
@@ -314,6 +323,7 @@ export class Combat {
       poisonBy: new Map(),
       shockBy: new Map(),
       lowFired: false,
+      tot: { DMG: 0, BURN: 0, POISON: 0, SHOCK: 0, HEAL: 0, SHIELD: 0 },
       perm: new Map(),
     };
   }
@@ -365,13 +375,14 @@ export class Combat {
           const c2 = e.supportCrit > 0 && this.rng.next() < e.supportCrit;
           if (c2) crit = true;
           me.shield += (e.shield + it.growSh) * (c2 ? 2 : 1);
+          me.tot.SHIELD += (e.shield + it.growSh) * (c2 ? 2 : 1);
           kinds.push('SHIELD');
           break;
         }
         case 'HEAL': {
           const c2 = e.supportCrit > 0 && this.rng.next() < e.supportCrit;
           if (c2) crit = true;
-          me.hp = Math.min(me.maxHp, me.hp + (e.heal + it.growHeal) * (c2 ? 2 : 1));
+          this.heal(me, (e.heal + it.growHeal) * (c2 ? 2 : 1));
           kinds.push('HEAL');
           break;
         }
@@ -464,7 +475,8 @@ export class Combat {
       foe.shockBy.set(it, (foe.shockBy.get(it) ?? 0) + e.shock);
       kinds.push('SHOCK');
     }
-    if (e.lifesteal > 0 && dealtNow > 0 && me.hp > 0) me.hp = Math.min(me.maxHp, me.hp + Math.round(dealtNow * e.lifesteal));
+    if (e.lifesteal > 0 && dealtNow > 0 && me.hp > 0) this.heal(me, Math.round(dealtNow * e.lifesteal));
+    me.tot.DMG += dealtNow;
     it.dealt += dealtNow;
     me.dealt += dealtNow;
     this.bestHit = si === 0 ? Math.max(this.bestHit, dealtNow) : this.bestHit;
@@ -538,6 +550,7 @@ export class Combat {
           const amount = s.burn;
           const [hp, ab] = this.hurt(s, amount);
           this.sides[(1 - si) as 0 | 1].dealt += hp + ab;
+          this.sides[(1 - si) as 0 | 1].tot.BURN += hp + ab;
           credit(s.burnBy, hp + ab);
           this.ticks.push({ t: this.t, side: si, kind: 'BURN', amount });
           s.burn = Math.floor(s.burn * 0.8);
@@ -546,6 +559,7 @@ export class Combat {
         if (s.poison > 0) {
           this.hurt(s, s.poison, true);
           this.sides[(1 - si) as 0 | 1].dealt += s.poison;
+          this.sides[(1 - si) as 0 | 1].tot.POISON += s.poison;
           credit(s.poisonBy, s.poison);
           this.ticks.push({ t: this.t, side: si, kind: 'POISON', amount: s.poison });
         }
@@ -553,6 +567,7 @@ export class Combat {
           const amount = s.shock;
           const [hp, ab] = this.hurt(s, amount);
           this.sides[(1 - si) as 0 | 1].dealt += hp + ab;
+          this.sides[(1 - si) as 0 | 1].tot.SHOCK += hp + ab;
           credit(s.shockBy, hp + ab);
           this.ticks.push({ t: this.t, side: si, kind: 'SHOCK', amount });
           s.shock = Math.max(0, s.shock - 1);
@@ -561,6 +576,7 @@ export class Combat {
         if (s.regen > 0 && s.hp > 0) {
           const before = s.hp;
           s.hp = Math.min(s.maxHp, s.hp + s.regen);
+          s.tot.HEAL += s.hp - before;
           if (s.hp > before) this.ticks.push({ t: this.t, side: si, kind: 'REGEN', amount: Math.round(s.hp - before) });
         }
         if (this.t > OVERTIME_AT) {
