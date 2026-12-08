@@ -45,6 +45,8 @@ import {
   firstFreeStash,
   stashShown,
   ownedCopies,
+  potionNeedsTarget,
+  usePotion,
   luckBreakdown,
   LUCKY_INFO,
   LUCK_CAP,
@@ -417,18 +419,18 @@ export default function ShopScreen({ run, onOpenSettings, onRunChange, onStartBa
             <div className="mt-3 flex flex-wrap gap-2">
               <button
                 className="btn-gold flex-1"
-                disabled={selOffer.sold || !payPlan(run, offerCost(selOffer.itemId))}
+                disabled={selOffer.sold || !payPlan(run, offerCost(selOffer))}
                 onClick={() => {
                   doBuy(selOffer.uid);
                   setSheet(false);
                 }}
               >
-                Koupit <CostView cost={offerCost(selOffer.itemId)} /> {wouldFuse(run, selOffer.itemId) ? '(sloučí se!)' : ''}
+                Koupit <CostView cost={offerCost(selOffer)} /> {wouldFuse(run, selOffer.itemId) ? '(sloučí se!)' : ''}
               </button>
               <button className="btn-stone" onClick={() => onRunChange(toggleFreeze(run, selOffer.uid))}>
                 <UiIcon name={selOffer.frozen ? 'unlock' : 'lock'} size={16} /> {selOffer.frozen ? 'Odemknout' : 'Zamknout'}
               </button>
-              <PlanNote run={run} cost={offerCost(selOffer.itemId)} />
+              <PlanNote run={run} cost={offerCost(selOffer)} />
             </div>
           }
         />
@@ -439,9 +441,26 @@ export default function ShopScreen({ run, onOpenSettings, onRunChange, onStartBa
           def={ITEM_MAP[selOwned.itemId]}
           star={selOwned.star}
           eff={selEff}
-          owned={ITEM_MAP[selOwned.itemId].chest ? undefined : ownedCopies(run, selOwned.itemId, selOwned.star)}
+          owned={ITEM_MAP[selOwned.itemId].chest || ITEM_MAP[selOwned.itemId].potion ? undefined : ownedCopies(run, selOwned.itemId, selOwned.star)}
+          item={selOwned}
           footer={
             <div className="mt-3 flex flex-wrap gap-2">
+              {ITEM_MAP[selOwned.itemId].potion && potionNeedsTarget(ITEM_MAP[selOwned.itemId]) && (
+                <div className="w-full rounded-md bg-sky-100 px-2 py-1 text-xs font-bold text-sky-950" style={{ border: '1.5px solid #0c4a6e' }}>
+                  Teď klepněte na předmět v pevnosti nebo batohu (nebo na něj lektvar přetáhněte).
+                </div>
+              )}
+              {ITEM_MAP[selOwned.itemId].potion && !potionNeedsTarget(ITEM_MAP[selOwned.itemId]) && (
+                <button
+                  className="btn-gold w-full text-base"
+                  onClick={() => {
+                    apply(usePotion(run, sel.loc));
+                    setSheet(false);
+                  }}
+                >
+                  <Art k={ITEM_MAP[selOwned.itemId].art} size={18} /> Použít
+                </button>
+              )}
               {ITEM_MAP[selOwned.itemId].chest && (
                 <button
                   className="btn-gold w-full text-base"
@@ -462,7 +481,7 @@ export default function ShopScreen({ run, onOpenSettings, onRunChange, onStartBa
               >
                 <UiIcon name="trash" size={16} /> Prodat za {sellValue(selOwned)}
               </button>
-              {ITEM_MAP[selOwned.itemId].chest ? null : sel.loc.area === 'stash' ? (
+              {ITEM_MAP[selOwned.itemId].chest || ITEM_MAP[selOwned.itemId].potion ? null : sel.loc.area === 'stash' ? (
                 <button
                   className="btn-green flex-1"
                   onClick={() => {
@@ -678,7 +697,7 @@ export default function ShopScreen({ run, onOpenSettings, onRunChange, onStartBa
         <div className={`${wide16 ? 'grid grid-cols-7 justify-items-center gap-x-1 gap-y-1' : land ? 'grid grid-cols-4 justify-items-center gap-x-1 gap-y-1' : 'flex justify-between gap-1 overflow-x-auto pb-1 scrollbar-thin sm:justify-start sm:gap-1.5'} ${hover === 'sell' ? 'rounded-lg ring-2 ring-red-400' : ''}`}>
           {shopFull.map((o) => {
             const def = ITEM_MAP[o.itemId];
-            const afford = !!payPlan(run, offerCost(o.itemId));
+            const afford = !!payPlan(run, offerCost(o));
             const isSel = sel?.kind === 'offer' && sel.uid === o.uid;
             const fuse = !o.sold && wouldFuse(run, o.itemId);
             return (
@@ -720,7 +739,7 @@ export default function ShopScreen({ run, onOpenSettings, onRunChange, onStartBa
                   </button>
                 )}
                 <div className="mt-0.5 flex flex-wrap justify-center gap-x-1 text-[10px] font-bold leading-tight" style={{ color: afford ? '#fde68a' : '#a8a29e', maxWidth: offerPx + 8 }}>
-                  <CostView cost={offerCost(o.itemId)} size={11} have={run} />
+                  {o.free ? <span className="rounded bg-emerald-500 px-1 text-[10px] font-bold text-white">ZDARMA</span> : <CostView cost={offerCost(o)} size={11} have={run} />}
                 </div>
                 <div className="truncate text-[9px] leading-tight" style={{ maxWidth: offerPx + 6, color: RARITY_COLOR[def.rarity] }}>
                   {def.name}

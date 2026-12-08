@@ -170,8 +170,9 @@ function shopTurn(state: RunState, arche: AIArchetype, rng: Rng): RunState {
     let bestUid: string | null = null;
     let bestScore = 0;
     for (const o of state.shop) {
-      if (o.sold || !payPlan(state, offerCost(o.itemId))) continue;
+      if (o.sold || !payPlan(state, offerCost(o))) continue;
       const def = ITEM_MAP[o.itemId];
+      if (def.potion) continue;
       if (isEconOnly(def) && (state.day > 8 || rng.next() > arche.econ || [...state.slots.map((x) => x.item), ...state.stash].filter((x) => x && isEconOnly(ITEM_MAP[x.itemId])).length >= 4)) continue;
       let s = itemValue(def, 1, arche) / Math.max(1, o.price * 0.25);
       const copies = [...state.slots.map((x) => x.item), ...state.stash].filter((x) => x?.itemId === def.id && x.star === 1).length;

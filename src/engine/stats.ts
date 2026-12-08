@@ -75,6 +75,14 @@ function actionVal(def: ItemDef, k: string): number {
   return def.actions.filter((a) => a.k === k).reduce((s, a) => s + a.v, 0);
 }
 
+/** Národy, ke kterým se předmět počítá (vlastní sada + Pečeť spojenectví) */
+export function itemNations(item: OwnedItem): string[] {
+  const n = ITEM_NATION[item.itemId];
+  const out = n && !n.startsWith('n:') ? [n] : [];
+  if (item.mods?.nation && !out.includes(item.mods.nation)) out.push(item.mods.nation);
+  return out;
+}
+
 const pl = (n: number) => (n === 1 ? 'předmět' : n < 5 ? 'předměty' : 'předmětů');
 
 /** Maximální počet započtených bitev u Veteránů */
@@ -124,7 +132,7 @@ export function computeItem(ctx: FortContext, idx: number): EffItem | null {
   let maxHp = 0;
   let furnaceBurn = 0;
 
-  const myNation = ITEM_NATION[def.id];
+  const myNations = itemNations(item);
   const battles = item.vet ?? 0;
   for (const p of def.passives) {
     if (p.k === 'CRIT') crit += (p.v / 100) * P;
@@ -144,10 +152,10 @@ export function computeItem(ctx: FortContext, idx: number): EffItem | null {
         bonuses.push(`+${Math.round(p.v * F * n)} štítu za ${n} ${pl(n)}`);
       }
     }
-    if (p.k === 'NATION_DMG' && dmg > 0 && myNation && !myNation.startsWith('n:')) {
+    if (p.k === 'NATION_DMG' && dmg > 0 && myNations.length) {
       let n = 0;
       ctx.slots.forEach((s, i) => {
-        if (i !== idx && i < ctx.unlocked && s.item && ITEM_NATION[s.item.itemId] === myNation) n++;
+        if (i !== idx && i < ctx.unlocked && s.item && itemNations(s.item).some((x) => myNations.includes(x))) n++;
       });
       if (n > 0) {
         dmg += p.v * F * n;
@@ -164,6 +172,18 @@ export function computeItem(ctx: FortContext, idx: number): EffItem | null {
         bonuses.push(`+${p.v * F * n} poškození za ${n} ${pl(n)}`);
       }
     }
+  }
+
+  // lektvary: trvalá vylepšení předmětu
+  const m = item.mods;
+  if (m) {
+    if (m.dmg && dmg > 0) dmg += m.dmg;
+    if (m.crit && dmg > 0) crit += m.crit / 100;
+    if (m.shield && shield > 0) shield += m.shield;
+    if (m.heal && heal > 0) heal += m.heal;
+    if (m.cd && def.cooldown) cdPct += m.cd / 100;
+    const parts = [m.dmg && `+${m.dmg} poškození`, m.crit && `+${m.crit} % krit.`, m.shield && `+${m.shield} štítu`, m.heal && `+${m.heal} léčení`, m.cd && `−${m.cd} % časovače`].filter(Boolean);
+    if (parts.length) bonuses.push(`Lektvary: ${parts.join(', ')}`);
   }
 
   // Odkaz předků: trvalý růst po každé bitvě (bez omezení)
@@ -244,7 +264,7 @@ export function computeItem(ctx: FortContext, idx: number): EffItem | null {
       } else if (p.k === 'ADJ_TAG_CRIT' && dmg > 0 && p.tag && def.tags.includes(p.tag)) {
         crit += (v / 100) * nP;
         bonuses.push(`${nd.name}: +${Math.round(v * nP)} % kritického zásahu`);
-      } else if (p.k === 'ADJ_NATION_CD' && def.cooldown && myNation && ITEM_NATION[nd.id] === myNation) {
+      } else if (p.k === 'ADJ_NATION_CD' && def.cooldown && itemNations(ns.item).some((x) => myNations.includes(x))) {
         cdPct += (v / 100) * nP;
         bonuses.push(`${nd.name} (stejný národ): −${Math.round(v * nP)} % časovače`);
       } else if (p.k === 'ADJ_MULTI' && def.cooldown) {
@@ -319,9 +339,9 @@ export function computeItem(ctx: FortContext, idx: number): EffItem | null {
   }
 
   // jednota národa: více předmětů stejného národa v pevnosti se navzájem posiluje
-  const nid = ITEM_NATION[def.id];
-  if (nid && !nid.startsWith('n:')) {
-    const cnt = unityCounts(ctx.slots, ctx.unlocked)[nid] ?? 0;
+  if (myNations.length) {
+    const counts = unityCounts(ctx.slots, ctx.unlocked);
+    const cnt = Math.max(...myNations.map((n) => counts[n] ?? 0));
     const pct = unityPct(cnt);
     if (pct > 0) {
       if (dmg > 0) dmgPct += pct;
@@ -431,8 +451,7 @@ export function unityCounts(slots: FortSlot[], unlocked: number): Record<string,
   const out: Record<string, number> = {};
   slots.forEach((s, i) => {
     if (!s.item || i >= unlocked) return;
-    const n = ITEM_NATION[s.item.itemId];
-    if (n && !n.startsWith('n:')) out[n] = (out[n] ?? 0) + 1;
+    for (const n of itemNations(s.item)) out[n] = (out[n] ?? 0) + 1;
   });
   return out;
 }

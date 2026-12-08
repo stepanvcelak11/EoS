@@ -1,5 +1,5 @@
 // Průběh výpravy: zlato, úrovně, obchod se zamykáním, batoh, pevnost, slučování 3 kopií, volby a výsledky bojů
-import { COMMON_ITEMS, GOLD_UNITS, ITEMS, ITEM_MAP, ITEM_NATION, NATION_SETS, RARITY_COST, copiesOf, defAtStar, growsWithBattles, itemCostRes, starMult } from '../data/items';
+import { COMMON_ITEMS, GOLD_UNITS, ITEMS, ITEM_MAP, ITEM_NATION, NATION_SETS, POTIONS, RARITY_COST, copiesOf, defAtStar, growsWithBattles, itemCostRes, starMult } from '../data/items';
 import { NATION_MAP } from '../data/nations';
 import { CHOICE_MAP, ENCOUNTERS, ENCOUNTER_DAYS, PERKS, PERK_MAP, SHIPMENTS } from '../data/choices';
 import type { Cost, Resource, EncounterEffect, FortSlot, ItemDef, OwnedItem, Rarity, RunState, ShopOffer, SideSetup, SlotType, Star } from '../types/game';
@@ -189,8 +189,9 @@ export function hireVillager(state: RunState): ActionResult {
   return { state: { ...state, villagers: state.villagers + 1, res: { ...state.res, FOOD: state.res.FOOD - c } }, ok: true, sound: 'coin', message: 'Nový osadník se přidal k osadě (sbírá jídlo).' };
 }
 
-export function offerCost(itemId: string): Cost {
-  return itemCostRes(ITEM_MAP[itemId]);
+export function offerCost(offer: string | ShopOffer): Cost {
+  if (typeof offer !== 'string' && offer.free) return {};
+  return itemCostRes(ITEM_MAP[typeof offer === 'string' ? offer : offer.itemId]);
 }
 
 /** Jak zaplatit: suroviny přednostně, chybějící doplatit zlatem (1 zl. = 2 jednotky). null = nestačí */
@@ -272,11 +273,15 @@ function biasWeight(state: RunState, def: ItemDef): number {
 // ---------------------------------------------------------------------------
 
 export const LUCK_CAP = 35;
-export type LuckyKind = 'COPIES' | 'RARE' | 'NATION';
+export type LuckyKind = 'COPIES' | 'RARE' | 'NATION' | 'SINGLE' | 'POTIONS' | 'SALE' | 'TAG';
 export const LUCKY_INFO: Record<LuckyKind, { name: string; desc: string }> = {
   COPIES: { name: 'Šťastná nabídka: kopie', desc: 'Obchod nabízí kopie předmětů, které už máte – snadné slučování na ★★ a ★★★.' },
   RARE: { name: 'Šťastná nabídka: vzácné zboží', desc: 'Všechny nabídky jsou o stupeň vzácnější.' },
   NATION: { name: 'Šťastná nabídka: váš národ', desc: 'Obchod nabízí předměty národa, který ve vaší pevnosti převládá.' },
+  SINGLE: { name: 'Šťastná nabídka: celý sklad jednoho druhu', desc: 'Všechny nabídky jsou stejný předmět – ideální na sloučení až na ★★★.' },
+  POTIONS: { name: 'Šťastná nabídka: lékárna', desc: 'Obchod nabízí jen lektvary a esence.' },
+  SALE: { name: 'Šťastná nabídka: výprodej', desc: 'Tři předměty jsou zdarma!' },
+  TAG: { name: 'Šťastná nabídka: na míru', desc: 'Obchod nabízí předměty typu, který ve vaší pevnosti převládá.' },
 };
 
 /** Zdroje štěstí: národ, výsady, události a předměty (fungují i z batohu) */
@@ -305,6 +310,19 @@ function mainNation(state: RunState): string {
   return best;
 }
 
+const odds0 = (state: RunState) => RARITY_ODDS[Math.min(10, state.level)];
+
+/** Nejčastější typ jednotky v pevnosti */
+function mainTag(state: RunState): import('../types/game').Tag {
+  const cnt: Record<string, number> = {};
+  state.slots.forEach((s, i) => {
+    if (!s.item || i >= unlockedSlots(state)) return;
+    for (const t of ITEM_MAP[s.item.itemId].tags) cnt[t] = (cnt[t] ?? 0) + 1;
+  });
+  const best = Object.entries(cnt).sort((a, b) => b[1] - a[1])[0];
+  return (best?.[0] as import('../types/game').Tag) ?? NATION_MAP[state.nationId]?.favoredTags[0] ?? 'INFANTRY';
+}
+
 const RARITY_UP: Record<Rarity, Rarity> = { BRONZE: 'SILVER', SILVER: 'GOLD', GOLD: 'DIAMOND', DIAMOND: 'DIAMOND' };
 
 function offerOf(def: ItemDef): ShopOffer {
@@ -315,9 +333,20 @@ function offerOf(def: ItemDef): ShopOffer {
 function maybeLucky(state: RunState, rng: Rng, chancePct: number): { shop: ShopOffer[]; lucky: LuckyKind } | null {
   if (chancePct <= 0 || rng.next() * 100 >= chancePct) return null;
   const owned = ownedAll(state).filter((o) => o.star < 3 && !ITEM_MAP[o.itemId].chest && itemAllowed(state, ITEM_MAP[o.itemId]));
-  const kinds: LuckyKind[] = ['RARE', 'NATION'];
+  const kinds: LuckyKind[] = ['RARE', 'NATION', 'SINGLE', 'SALE', 'TAG'];
   if (owned.length) kinds.push('COPIES');
-  const kind = rng.weighted(kinds, (k) => (k === 'COPIES' ? 40 : k === 'RARE' ? 35 : 25));
+  if (state.day >= 2) kinds.push('POTIONS');
+  const W: Record<LuckyKind, number> = { COPIES: 30, RARE: 22, NATION: 16, SINGLE: 10, POTIONS: 7, SALE: 8, TAG: 12 };
+  const kind = rng.weighted(kinds, (k) => W[k]);
+  if (kind === 'SALE') {
+    // běžná nabídka, ale tři předměty zdarma
+    const shop = rollShop(state, rng).map((o) => ({ ...o }));
+    const cand = shop.filter((o) => !o.frozen && !ITEM_MAP[o.itemId].potion);
+    for (const o of rng.shuffle(cand).slice(0, 3)) o.free = true;
+    return { shop, lucky: kind };
+  }
+  const single = kind === 'SINGLE' ? rng.weighted(ITEMS.filter((i) => itemAllowed(state, i) && odds0(state)[i.rarity] > 0), (d) => biasWeight(state, d)) : null;
+  const favTag = kind === 'TAG' ? mainTag(state) : null;
   const keep = state.shop.filter((o) => o.frozen && !o.sold);
   const out: ShopOffer[] = [...keep];
   const odds = RARITY_ODDS[Math.min(10, state.level)];
@@ -328,6 +357,17 @@ function maybeLucky(state: RunState, rng: Rng, chancePct: number): { shop: ShopO
       // kopie vlastněných předmětů; přednost mají ty, ke kterým chybí málo do trojice
       const o = rng.weighted(owned, (x) => 1 + owned.filter((y) => y.itemId === x.itemId && y.star === x.star).length * 2);
       out.push(offerOf(ITEM_MAP[o.itemId]));
+    } else if (kind === 'SINGLE') {
+      if (!single) break;
+      out.push(offerOf(single));
+    } else if (kind === 'POTIONS') {
+      const pool = POTIONS.filter((p) => p.potion!.kind !== 'STAR' || state.level >= 6);
+      const p = rng.weighted(pool, (d) => (d.potion!.kind === 'STAR' ? 0.3 : 1));
+      out.push({ uid: uid('o'), itemId: p.id, price: p.potion!.price, frozen: false, sold: false });
+    } else if (kind === 'TAG') {
+      const rarity = rng.weighted(rarities, (r) => odds[r]);
+      const pool = ITEMS.filter((i) => i.rarity === rarity && itemAllowed(state, i) && !!favTag && i.tags.includes(favTag));
+      if (pool.length) out.push(offerOf(rng.weighted(pool, (d) => biasWeight(state, d))));
     } else if (kind === 'RARE') {
       const rarity = RARITY_UP[rng.weighted(rarities, (r) => odds[r])];
       const pool = ITEMS.filter((i) => i.rarity === rarity && itemAllowed(state, i));
@@ -357,7 +397,19 @@ export function rollShop(state: RunState, rng: Rng): ShopOffer[] {
     const def = rng.weighted(pool, (d) => biasWeight(state, d));
     out.push({ uid: uid('o'), itemId: def.id, price: RARITY_COST[def.rarity], frozen: false, sold: false });
   }
-  return out;
+  return addPotion(state, out, rng);
+}
+
+/** Občas jedna nabídka obchodu je lektvar nebo esence (od 2. dne) */
+function addPotion(state: RunState, out: ShopOffer[], rng: Rng): ShopOffer[] {
+  if (state.day < 2 || out.some((o) => ITEM_MAP[o.itemId].potion) || rng.next() > 0.35) return out;
+  const pool = POTIONS.filter((p) => p.potion!.kind !== 'STAR' || state.level >= 6);
+  const p = rng.weighted(pool, (d) => (d.potion!.kind === 'STAR' ? 0.4 : d.potion!.kind === 'SEAL' ? 1.2 : 1));
+  const idx = out.map((o, i) => (o.frozen ? -1 : i)).filter((i) => i >= 0).pop();
+  if (idx === undefined) return out;
+  const next = [...out];
+  next[idx] = { uid: uid('o'), itemId: p.id, price: p.potion!.price, frozen: false, sold: false };
+  return next;
 }
 
 function emptySlots(): FortSlot[] {
@@ -499,7 +551,7 @@ function resolveFusions(state: RunState): Star | undefined {
     const groups = new Map<string, Loc[]>();
     for (const loc of allLocs(state)) {
       const it = getAt(state, loc);
-      if (!it || it.star >= 3 || ITEM_MAP[it.itemId].chest) continue;
+      if (!it || it.star >= 3 || ITEM_MAP[it.itemId].chest || ITEM_MAP[it.itemId].potion) continue;
       const k = `${it.itemId}|${it.star}`;
       const g = groups.get(k) ?? [];
       g.push(loc);
@@ -510,12 +562,27 @@ function resolveFusions(state: RunState): Star | undefined {
       const trio = [...locs.filter((l) => l.area === 'fort'), ...locs.filter((l) => l.area === 'stash')].slice(0, 3);
       const items = trio.map((l) => getAt(state, l)!);
       const star = (items[0].star + 1) as Star;
-      const merged: OwnedItem = { uid: uid('it'), itemId: items[0].itemId, star, sellBonus: items.reduce((s, i) => s + i.sellBonus, 0), vet: Math.max(0, ...items.map((i) => i.vet ?? 0)) || undefined };
+      const merged: OwnedItem = { uid: uid('it'), itemId: items[0].itemId, star, sellBonus: items.reduce((s, i) => s + i.sellBonus, 0), vet: Math.max(0, ...items.map((i) => i.vet ?? 0)) || undefined, mods: mergeMods(items) };
       trio.forEach((l) => setAt(state, l, null));
       setAt(state, trio[0], merged);
       best = !best || star > best ? star : best;
       changed = true;
       break;
+    }
+    // výsada Mistr slučování: jednou dva předměty ★★ → ★★★ (od 7. dne)
+    if (!changed && !state.mergeUsed && state.day >= 7 && state.perks.some((p) => PERK_MAP[p]?.mergeOnce)) {
+      for (const [k, locs] of groups) {
+        if (!k.endsWith('|2') || locs.length < 2) continue;
+        const pair = [...locs.filter((l) => l.area === 'fort'), ...locs.filter((l) => l.area === 'stash')].slice(0, 2);
+        const items = pair.map((l) => getAt(state, l)!);
+        const merged: OwnedItem = { uid: uid('it'), itemId: items[0].itemId, star: 3, sellBonus: items[0].sellBonus + items[1].sellBonus, vet: Math.max(0, ...items.map((i) => i.vet ?? 0)) || undefined, mods: mergeMods(items) };
+        pair.forEach((l) => setAt(state, l, null));
+        setAt(state, pair[0], merged);
+        state.mergeUsed = true;
+        best = 3;
+        changed = true;
+        break;
+      }
     }
   }
   return best;
@@ -531,8 +598,20 @@ export function ownedCopies(state: RunState, itemId: string, star: Star): number
   return n;
 }
 
+function mergeMods(items: OwnedItem[]): OwnedItem['mods'] {
+  const out: NonNullable<OwnedItem['mods']> = {};
+  for (const it of items) {
+    const m = it.mods;
+    if (!m) continue;
+    for (const k of ['dmg', 'crit', 'shield', 'heal', 'cd'] as const) if (m[k]) out[k] = (out[k] ?? 0) + m[k]!;
+    if (m.nation) out.nation = m.nation;
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
 /** Zjistí, zda by koupě dalšího kusu vytvořila trojici (lze koupit i s plným batohem) */
 export function wouldFuse(state: RunState, itemId: string): boolean {
+  if (ITEM_MAP[itemId]?.potion) return false;
   let n = 0;
   for (const loc of allLocs(state)) {
     const it = getAt(state, loc);
@@ -544,6 +623,8 @@ export function wouldFuse(state: RunState, itemId: string): boolean {
 export function sellValue(it: OwnedItem): number {
   const ch = ITEM_MAP[it.itemId].chest;
   if (ch) return RARITY_COST[ch];
+  const pot = ITEM_MAP[it.itemId].potion;
+  if (pot) return Math.max(1, Math.floor(pot.price / 2));
   return Math.max(1, Math.floor((ITEM_MAP[it.itemId].rarity ? RARITY_COST[ITEM_MAP[it.itemId].rarity] : 1) * copiesOf(it.star) * 0.5) + it.sellBonus);
 }
 
@@ -554,8 +635,22 @@ export function sellValue(it: OwnedItem): number {
 export function buyOffer(state: RunState, offerUid: string, target?: Loc): ActionResult {
   const offer = state.shop.find((o) => o.uid === offerUid);
   if (!offer || offer.sold) return fail(state, 'Nabídka už není k dispozici.');
-  const plan = payPlan(state, offerCost(offer.itemId));
+  const plan = payPlan(state, offerCost(offer));
   if (!plan) return fail(state, 'Nemáte dost surovin ani zlata.');
+  if (ITEM_MAP[offer.itemId].potion) {
+    // lektvar: do batohu, případně rovnou použít na předmět, na který byl přetažen
+    const next = cloneState(state);
+    const fs = firstFreeStash(next);
+    setAt(next, { area: 'stash', idx: fs }, newOwned(offer.itemId, 1));
+    pay(next, plan);
+    next.shop = next.shop.map((o) => (o.uid === offerUid ? { ...o, sold: true, frozen: false } : o));
+    if (target && getAt(next, target)) {
+      const r = usePotion(next, { area: 'stash', idx: fs }, target);
+      if (r.ok) return r;
+      return { state: next, ok: true, sound: 'drop', message: `${r.message} Lektvar je v batohu.` };
+    }
+    return { state: next, ok: true, sound: 'drop', message: potionNeedsTarget(ITEM_MAP[offer.itemId]) ? 'Lektvar je v batohu – přetáhněte ho na předmět.' : 'Lektvar je v batohu – použijte ho tlačítkem Použít.' };
+  }
   const next = cloneState(state);
   const item = newOwned(offer.itemId, 1);
   let loc: Loc | null = null;
@@ -597,6 +692,9 @@ export function moveItem(state: RunState, from: Loc, to: Loc): ActionResult {
   if (to.area === 'fort' && to.idx >= unlockedSlots(state)) return fail(state, 'Tato pozice je zamčená – postupte na vyšší úroveň.');
   if (to.area === 'stash' && to.idx < 0) return fail(state, 'Neplatné místo.');
   const b0 = getAt(state, to);
+  if (ITEM_MAP[a.itemId].potion && b0 && !ITEM_MAP[b0.itemId].potion) return usePotion(state, from, to);
+  if (to.area === 'fort' && ITEM_MAP[a.itemId].potion) return fail(state, 'Lektvar přetáhněte na předmět, který má vylepšit.');
+  if (from.area === 'fort' && b0 && ITEM_MAP[b0.itemId].potion) return fail(state, 'Lektvar patří do batohu.');
   if ((to.area === 'fort' && ITEM_MAP[a.itemId].chest) || (from.area === 'fort' && b0 && ITEM_MAP[b0.itemId].chest))
     return fail(state, 'Truhla patří do batohu – otevřete ji nebo prodejte.');
   const next = cloneState(state);
@@ -606,6 +704,73 @@ export function moveItem(state: RunState, from: Loc, to: Loc): ActionResult {
   setAt(next, from, b);
   const star = resolveFusions(next);
   return { state: next, ok: true, sound: star ? 'fusion' : 'drop', fusedStar: star };
+}
+
+/** Lektvary, které se nepoužívají na předmět */
+export function potionNeedsTarget(def: ItemDef): boolean {
+  const k = def.potion?.kind;
+  return k !== 'LUCKY' && k !== 'REROLLS';
+}
+
+/** Ověří, zda lze lektvar použít na daný předmět (vrací důvod, proč ne) */
+export function potionBlock(state: RunState, potion: ItemDef, target: OwnedItem): string | null {
+  const td = defAtStar(ITEM_MAP[target.itemId], target.star);
+  if (td.chest || td.potion) return 'Lektvar se použije na předmět, ne na truhlu či jiný lektvar.';
+  const has = (k: string) => td.actions.some((a) => a.k === k);
+  switch (potion.potion!.kind) {
+    case 'DMG':
+    case 'CRIT':
+      return has('DMG') ? null : 'Tento lektvar posílí jen útočící předmět.';
+    case 'SHIELD':
+      return has('SHIELD') ? null : 'Tento lektvar posílí jen předmět, který dává štít.';
+    case 'HEAL':
+      return has('HEAL') ? null : 'Tento lektvar posílí jen léčící předmět.';
+    case 'CD':
+      return td.cooldown ? null : 'Tento lektvar zrychlí jen předmět s časovačem.';
+    case 'SEAL':
+      if (!NATION_MAP[state.nationId]) return 'Není vůdčí národ.';
+      return ITEM_NATION[target.itemId] === state.nationId || target.mods?.nation === state.nationId ? 'Předmět už k vašemu národu patří.' : null;
+    case 'STAR':
+      return target.star === 2 ? null : 'Korunní elixír vylepší jen předmět ★★ na ★★★.';
+    default:
+      return null;
+  }
+}
+
+/** Použije lektvar (na předmět, nebo bez cíle) */
+export function usePotion(state: RunState, from: Loc, to?: Loc): ActionResult {
+  const p = getAt(state, from);
+  const pd = p && ITEM_MAP[p.itemId];
+  if (!p || !pd?.potion) return fail(state, 'Tohle není lektvar.');
+  const next = cloneState(state);
+  const k = pd.potion.kind;
+  const v = pd.potion.v;
+  if (!potionNeedsTarget(pd)) {
+    setAt(next, from, null);
+    if (k === 'LUCKY') next.luckyRerolls = (next.luckyRerolls ?? 0) + v;
+    if (k === 'REROLLS') next.freeRerollsLeft += v;
+    return { state: next, ok: true, sound: 'levelup', message: k === 'LUCKY' ? `Příští ${v} přehození budou šťastná!` : `+${v} přehození zdarma.` };
+  }
+  const t = to && getAt(next, to);
+  if (!to || !t) return fail(state, 'Přetáhněte lektvar na předmět, který má vylepšit.');
+  const why = potionBlock(state, pd, t);
+  if (why) return fail(state, why);
+  let item: OwnedItem = { ...t, mods: { ...(t.mods ?? {}) } };
+  const m = item.mods!;
+  if (k === 'DMG') m.dmg = (m.dmg ?? 0) + v;
+  if (k === 'CRIT') m.crit = (m.crit ?? 0) + v;
+  if (k === 'SHIELD') m.shield = (m.shield ?? 0) + v;
+  if (k === 'HEAL') m.heal = (m.heal ?? 0) + v;
+  if (k === 'CD') m.cd = (m.cd ?? 0) + v;
+  if (k === 'SEAL') m.nation = state.nationId;
+  if (k === 'STAR') item = { ...item, star: 3 };
+  setAt(next, from, null);
+  setAt(next, to, item);
+  const star = resolveFusions(next);
+  const name = ITEM_MAP[t.itemId].name;
+  const msg =
+    k === 'SEAL' ? `${name}: nyní patří i k národu ${NATION_MAP[state.nationId]?.name}.` : k === 'STAR' ? `${name}: povýšení na ★★★!` : `${name}: vylepšení (${pd.name}).`;
+  return { state: next, ok: true, sound: star || k === 'STAR' ? 'fusion' : 'levelup', fusedStar: star, message: msg };
 }
 
 export function sellItem(state: RunState, loc: Loc): ActionResult {
@@ -626,7 +791,9 @@ export function reroll(state: RunState): ActionResult {
   else next.gold -= REROLL_COST;
   next.rerollCount++;
   const rng = rngFor(next, 100 + next.rerollCount);
-  const lucky = maybeLucky(next, rng, luckOf(next));
+  const forced = (next.luckyRerolls ?? 0) > 0;
+  const lucky = maybeLucky(next, rng, forced ? 100 : luckOf(next));
+  if (lucky && forced) next.luckyRerolls = (next.luckyRerolls ?? 0) - 1;
   next.shop = lucky ? lucky.shop : rollShop(next, rng);
   next.lucky = lucky?.lucky ?? null;
   if (lucky) return { state: next, ok: true, sound: 'levelup', message: `🍀 ${LUCKY_INFO[lucky.lucky].name}!` };

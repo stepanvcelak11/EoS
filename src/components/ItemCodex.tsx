@@ -1,6 +1,6 @@
 // Encyklopedie předmětů – všechny předměty podle národů a sad
 import { useMemo, useState } from 'react';
-import { COMMON_ITEMS, ITEM_MAP, NATION_SETS, NEUTRAL_SETS, RARITY_COLOR, RARITY_LABEL } from '../data/items';
+import { COMMON_ITEMS, ITEM_MAP, NATION_SETS, NEUTRAL_SETS, POTIONS, RARITY_COLOR, RARITY_LABEL } from '../data/items';
 import { NATIONS, NATION_MAP } from '../data/nations';
 import type { ItemDef, Star } from '../types/game';
 import { Art, ItemTile, StarExtras, TagChip, TierLines, UiIcon, describeLines } from './ui';
@@ -17,6 +17,7 @@ const GROUPS: Group[] = [
   ...NATIONS.map((n) => ({ id: n.id, name: n.name, art: `flag:${n.flag}`, desc: n.description, items: NATION_SETS[n.id] ?? [] })),
   ...Object.entries(NEUTRAL_SETS).map(([id, s]) => ({ id, name: s.name, art: s.art, desc: `Neutrální sada – vždy ve hře. ${s.desc}`, items: s.items })),
   { id: 'econ', name: 'Hospodářství', art: 'house', desc: 'Hospodářské stavby jsou společné všem národům a fungují i z batohu.', items: [...COMMON_ITEMS] },
+  { id: 'potions', name: 'Lektvary a esence', art: 'vial_red', desc: 'Objevují se v obchodě od 2. dne. Přetáhněte je na předmět (nebo klepněte na lektvar a pak na předmět) – vylepšení je trvalé a zůstane i po sloučení.', items: POTIONS.map((p) => p.id) },
 ];
 
 const fmtCd = (n: number) => (Math.round(n * 10) / 10).toString().replace('.', ',');
@@ -66,7 +67,7 @@ export function ItemCodex({ onClose, initial }: { onClose: () => void; initial?:
           <nav className="flex w-28 shrink-0 flex-col gap-0.5 overflow-y-auto pr-1 scrollbar-thin sm:w-44">
             {GROUPS.map((g, i) => (
               <div key={g.id}>
-                {(i === NATIONS.length || i === GROUPS.length - 1) && <div className="mx-1 my-1 border-t border-stone-800/25" />}
+                {(i === NATIONS.length || i === GROUPS.length - 2) && <div className="mx-1 my-1 border-t border-stone-800/25" />}
                 <button
                   onClick={() => {
                     setGid(g.id);
@@ -119,7 +120,7 @@ function CodexCard({ def, star }: { def: ItemDef; star: Star }) {
             <TagChip key={t} tag={t} />
           ))}
         </div>
-        <div className="text-[11px] font-bold text-stone-600">{def.cooldown ? `Časovač ${fmtCd(def.cooldown)} s` : 'Pasivní'}</div>
+        <div className="text-[11px] font-bold text-stone-600">{def.potion ? `Lektvar · ${def.potion.price} zl.` : def.cooldown ? `Časovač ${fmtCd(def.cooldown)} s` : 'Pasivní'}</div>
         <div className="mt-0.5">
           <TierLines def={def} star={star} size="xs" />
           <StarExtras def={def} star={star} size="xs" />

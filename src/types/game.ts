@@ -88,6 +88,8 @@ export interface ItemDef {
   chest?: Rarity; // truhla z metropole – otevřením vyberete 1 ze 3 předmětů
   /** nové schopnosti, které předmět získá na ★★ a ★★★ (jinak se použije obecné pravidlo) */
   upgrades?: Partial<Record<2 | 3, StarUpgrade>>;
+  /** spotřební lektvar / esence (nebojuje, použije se na předmět) */
+  potion?: PotionDef;
 }
 
 export interface StarUpgrade {
@@ -101,6 +103,26 @@ export interface OwnedItem {
   star: Star;
   sellBonus: number; // navýšení prodejní ceny (Pokladnice)
   vet?: number; // počet odbojovaných bitev (Veterán)
+  /** trvalá vylepšení z lektvarů a esencí */
+  mods?: ItemMods;
+}
+
+export interface ItemMods {
+  dmg?: number;
+  crit?: number; // %
+  shield?: number;
+  heal?: number;
+  cd?: number; // % rychlejší
+  /** předmět se počítá i k tomuto národu (Pečeť spojenectví) */
+  nation?: string;
+}
+
+export type PotionKind = 'DMG' | 'CRIT' | 'SHIELD' | 'HEAL' | 'CD' | 'SEAL' | 'LUCKY' | 'REROLLS' | 'STAR';
+export interface PotionDef {
+  kind: PotionKind;
+  v: number;
+  /** cena ve zlatě */
+  price: number;
 }
 
 export interface FortSlot {
@@ -114,6 +136,8 @@ export interface ShopOffer {
   price: number;
   frozen: boolean;
   sold: boolean;
+  /** šťastná nabídka „3 předměty zdarma“ */
+  free?: boolean;
 }
 
 export interface NationDef {
@@ -163,6 +187,7 @@ export interface PerkDef {
   maxHpPct?: number;
   freeRerollsPerDay?: number;
   luck?: number;
+  mergeOnce?: boolean; // od 7. dne se jednou sloučí dva předměty ★★ na ★★★
   dmgFlat?: number; // +poškození všem poškozujícím předmětům
   startRegen?: number;
   startShield?: number;
@@ -275,10 +300,14 @@ export interface RunState {
   daily?: string;
   /** id modifikátoru denní výzvy */
   dailyMod?: string;
+  /** zaručené šťastné nabídky (Lektvar štěstí) */
+  luckyRerolls?: number;
   /** základní štěstí v % (z událostí a výsad) */
   luck?: number;
   /** aktuální šťastná nabídka v obchodě */
-  lucky?: 'COPIES' | 'RARE' | 'NATION' | null;
+  lucky?: 'COPIES' | 'RARE' | 'NATION' | 'SINGLE' | 'POTIONS' | 'SALE' | 'TAG' | null;
+  /** výsada Slučování už použita */
+  mergeUsed?: boolean;
   /** porazil boss během výpravy */
   bossKills?: number;
   phase: 'SHOP' | 'BATTLE' | 'ENDED';

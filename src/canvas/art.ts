@@ -1566,7 +1566,75 @@ function star5(c: Ctx, x: number, y: number, r: number, col: string): void {
   poly(c, pts, col);
 }
 
+
+function vial(c: Ctx, liquid: string, round = true): void {
+  // hrdlo
+  rect(c, 27, 10, 10, 12, '#d8e4ea');
+  rect(c, 25, 7, 14, 5, '#8b5a2b');
+  if (round) {
+    circle(c, 32, 40, 17, '#d8e4ea');
+    c.beginPath();
+    c.arc(32, 40, 14, 0.15 * Math.PI, 0.85 * Math.PI, false);
+    c.closePath();
+    c.fillStyle = liquid;
+    c.fill();
+    c.beginPath();
+    c.arc(32, 40, 14, -0.05 * Math.PI, 1.05 * Math.PI, false);
+    c.closePath();
+    c.fillStyle = liquid;
+    c.fill();
+  } else {
+    poly(c, [27, 22, 37, 22, 50, 56, 14, 56], '#d8e4ea');
+    poly(c, [22, 38, 42, 38, 48, 54, 16, 54], liquid);
+  }
+  circle(c, 25, 34, 3, 'rgba(255,255,255,0.75)', false);
+}
+
 const ARTS_EXTRA: Record<string, (c: Ctx) => void> = {
+  vial_red: (c) => {
+    vial(c, '#c0392b');
+    flame(c, 32, 46, 0.6);
+  },
+  vial_yellow: (c) => {
+    vial(c, '#f2b632');
+    circle(c, 32, 44, 6, '#fff3c4');
+    circle(c, 32, 44, 2.5, '#c0392b', false);
+  },
+  vial_grey: (c) => {
+    vial(c, '#7f8c99', false);
+    rect(c, 26, 44, 12, 8, '#b8c2cc');
+  },
+  vial_green: (c) => {
+    vial(c, '#3f9c4a');
+    cross(c, 32, 44, 0.8, '#f4f1e8');
+  },
+  vial_blue: (c) => {
+    vial(c, '#2f6fb5', false);
+    line(c, 24, 46, 40, 46, '#e8f2fb', 2);
+    line(c, 28, 50, 44, 50, '#e8f2fb', 2);
+  },
+  seal: (c) => {
+    circle(c, 32, 34, 20, '#a8322d');
+    circle(c, 32, 34, 13, '#c64a3f', false);
+    star5(c, 32, 34, 9, '#f2b632');
+    poly(c, [22, 50, 28, 62, 30, 52], '#a8322d');
+    poly(c, [42, 50, 36, 62, 34, 52], '#a8322d');
+  },
+  vial_clover: (c) => {
+    vial(c, '#5fbf5a');
+    clover(c, 32, 44, 0.7);
+  },
+  vial_cloud: (c) => {
+    vial(c, '#8fc4ea');
+    circle(c, 28, 45, 5, '#ffffff', false);
+    circle(c, 35, 43, 6, '#ffffff', false);
+    circle(c, 40, 47, 4, '#ffffff', false);
+  },
+  crown_brew: (c) => {
+    vial(c, '#8e44ad');
+    poly(c, [22, 50, 24, 38, 29, 44, 32, 36, 35, 44, 40, 38, 42, 50], '#f2b632');
+  },
+
   luck: (c) => clover(c, 32, 32, 2.1),
   clover: (c) => {
     clover(c, 30, 28, 1.9);

@@ -186,6 +186,15 @@ export function ItemTile({
           <Art k={nArt} size={Math.round(size * 0.3) - 2} />
         </span>
       )}
+      {showNation && item?.mods?.nation && NATION_MAP[item.mods.nation] && size >= 30 && (
+        <span
+          className="pointer-events-none absolute right-0.5 overflow-hidden rounded-sm"
+          style={{ top: Math.round(size * 0.3) + 3, width: Math.round(size * 0.24), height: Math.round(size * 0.24), border: '1px solid #0c4a6e', background: 'rgba(224,242,254,0.95)' }}
+          title={`Spojenec: ${NATION_MAP[item.mods.nation].name}`}
+        >
+          <Art k={`flag:${NATION_MAP[item.mods.nation].flag}`} size={Math.round(size * 0.24) - 2} />
+        </span>
+      )}
       {d.cooldown && (
         <span className="absolute bottom-0 right-0.5 rounded px-0.5 text-[9px] font-bold leading-3 text-amber-50" style={{ background: 'rgba(28,25,23,0.75)' }}>
           {cooldownFrac === undefined ? `${d.cooldown}s` : ''}
@@ -220,6 +229,22 @@ export function describeLines(def: ItemDef, star: Star, eff?: EffItem | null): {
   const D = starMult(star, 'dur', def.rarity);
   const out: { icon: string; text: string; boosted?: boolean }[] = [];
   const full = defAtStar(def, star);
+  if (def.potion) {
+    const v = def.potion.v;
+    const T: Record<string, [string, string]> = {
+      DMG: ['dmg', `Použijte na útočící předmět: trvale +${v} poškození`],
+      CRIT: ['crit', `Použijte na útočící předmět: trvale +${v} % kritického zásahu`],
+      SHIELD: ['shield', `Použijte na předmět se štítem: trvale +${v} štítu`],
+      HEAL: ['heal', `Použijte na léčící předmět: trvale +${v} léčení`],
+      CD: ['clock', `Použijte na předmět s časovačem: trvale o ${v} % rychlejší`],
+      SEAL: ['flag', 'Esence: předmět se natrvalo počítá i k vašemu vůdčímu národu (Jednota národa, Bratrství) – most mezi národy'],
+      LUCKY: ['luck', `Použijte: příští ${v} přehození obchodu budou zaručeně šťastná`],
+      REROLLS: ['vial_cloud', `Použijte: +${v} přehození obchodu zdarma`],
+      STAR: ['crown', 'Použijte na předmět ★★: povýší ho rovnou na ★★★'],
+    };
+    const [icon, text] = T[def.potion.kind];
+    return [{ icon, text }];
+  }
   const val = (base: number, effVal: number | undefined) => {
     if (effVal === undefined) return { v: base, boosted: false };
     return { v: effVal, boosted: Math.round(effVal) !== Math.round(base) };
@@ -478,6 +503,25 @@ export function StarExtras({ def, star, size = 'sm' }: { def: ItemDef; star: Sta
   );
 }
 
+/** Trvalá vylepšení z lektvarů */
+export function ModsLine({ item }: { item: OwnedItem }) {
+  const m = item.mods!;
+  const parts = [m.dmg && `+${m.dmg} poškození`, m.crit && `+${m.crit} % kritického zásahu`, m.shield && `+${m.shield} štítu`, m.heal && `+${m.heal} léčení`, m.cd && `o ${m.cd} % rychlejší`].filter(Boolean);
+  const nat = m.nation ? NATION_MAP[m.nation] : undefined;
+  if (!parts.length && !nat) return null;
+  return (
+    <div className="mt-1.5 flex flex-wrap items-center gap-1 rounded-md bg-sky-100/80 px-1.5 py-1 text-[11px] font-bold leading-snug text-sky-950" style={{ border: '1px solid rgba(12,74,110,0.4)' }}>
+      <Art k="vial_blue" size={14} /> Lektvary: {parts.join(', ')}
+      {nat && (
+        <span className="inline-flex items-center gap-0.5">
+          {parts.length ? ' · ' : ''}
+          <Art k={`flag:${nat.flag}`} size={12} /> spojenec národa {nat.name}
+        </span>
+      )}
+    </div>
+  );
+}
+
 /** Jak předmět vylepšit (3 stejné kusy = vyšší hvězda) */
 export function MergeHint({ star, owned }: { star: Star; owned: number }) {
   const next = (star + 1) as Star;
@@ -489,7 +533,7 @@ export function MergeHint({ star, owned }: { star: Star; owned: number }) {
   );
 }
 
-export function ItemDetail({ def, star: ownStar, eff: ownEff, footer, compact = false, owned }: { def: ItemDef; star: Star; eff?: EffItem | null; footer?: ReactNode; compact?: boolean; owned?: number }) {
+export function ItemDetail({ def, star: ownStar, eff: ownEff, footer, compact = false, owned, item }: { def: ItemDef; star: Star; eff?: EffItem | null; footer?: ReactNode; compact?: boolean; owned?: number; item?: OwnedItem | null }) {
   const star = ownStar;
   const eff = ownEff;
   const cd = eff?.cooldown ?? (def.cooldown ?? null);
@@ -538,7 +582,8 @@ export function ItemDetail({ def, star: ownStar, eff: ownEff, footer, compact = 
           ))}
         </div>
       )}
-      <StarExtras def={def} star={star} />
+      {!def.potion && <StarExtras def={def} star={star} />}
+      {item?.mods && <ModsLine item={item} />}
       {owned !== undefined && ownStar < 3 && <MergeHint star={ownStar} owned={owned} />}
       {!compact && <p className="mt-2 text-xs italic text-stone-600">{def.flavor}</p>}
       {footer}

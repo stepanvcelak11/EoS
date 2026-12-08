@@ -337,6 +337,7 @@ const COST_SPLIT: [Tag | 'NONE', Partial<Record<'FOOD' | 'WOOD' | 'STONE' | 'GOL
 export const GOLD_UNITS = 2;
 
 export function itemCostRes(def: ItemDef): Partial<Record<'FOOD' | 'WOOD' | 'STONE' | 'GOLD', number>> {
+  if (def.potion) return { GOLD: def.potion.price };
   const units = RARITY_COST[def.rarity] * 3;
   const split = (COST_SPLIT.find(([t]) => t !== 'NONE' && def.tags.includes(t)) ?? COST_SPLIT[COST_SPLIT.length - 1])[1];
   const out: Partial<Record<'FOOD' | 'WOOD' | 'STONE' | 'GOLD', number>> = {};
@@ -346,6 +347,30 @@ export function itemCostRes(def: ItemDef): Partial<Record<'FOOD' | 'WOOD' | 'STO
   }
   return out;
 }
+
+/** Lektvary a esence – objevují se v obchodě, nebojují, použijí se přetažením na předmět */
+const PT = (id: string, name: string, art: string, kind: import('../types/game').PotionKind, v: number, price: number, rarity: Rarity, flavor: string): ItemDef => ({
+  id,
+  name,
+  rarity,
+  tags: [],
+  actions: [],
+  passives: [],
+  art,
+  flavor,
+  potion: { kind, v, price },
+});
+export const POTIONS: ItemDef[] = [
+  PT('vial_powder', 'Lahvička prachu', 'vial_red', 'DMG', 4, 3, 'BRONZE', 'Jemnější prach, silnější rána.'),
+  PT('vial_aim', 'Lahvička přesnosti', 'vial_yellow', 'CRIT', 10, 3, 'BRONZE', 'Oko ostřílené jako jestřáb.'),
+  PT('vial_walls', 'Lahvička hradeb', 'vial_grey', 'SHIELD', 8, 3, 'BRONZE', 'Malta, která tuhne v kámen.'),
+  PT('vial_balm', 'Lahvička balzámu', 'vial_green', 'HEAL', 6, 3, 'BRONZE', 'Hojí rány i na hradbách.'),
+  PT('tonic_haste', 'Tonikum rychlosti', 'vial_blue', 'CD', 8, 5, 'SILVER', 'Ruce nabíjejí samy.'),
+  PT('alliance_seal', 'Pečeť spojenectví', 'seal', 'SEAL', 1, 5, 'SILVER', 'Smlouva zpečetěná voskem a krví.'),
+  PT('lucky_draught', 'Lektvar štěstí', 'vial_clover', 'LUCKY', 2, 3, 'BRONZE', 'Kdo se napije, tomu trh přeje.'),
+  PT('cloud_vial', 'Lahvička mraku', 'vial_cloud', 'REROLLS', 3, 2, 'BRONZE', 'Trhovci zapomenou, co nabízeli.'),
+  PT('crown_brew', 'Korunní elixír', 'crown_brew', 'STAR', 1, 10, 'DIAMOND', 'Dar od krále pro nejlepší pluk.'),
+];
 
 /** Truhly z metropole (nejsou v obchodě; získáte je za každou novou úroveň) */
 export const CHESTS: ItemDef[] = (['BRONZE', 'SILVER', 'GOLD', 'DIAMOND'] as Rarity[]).map((r) => ({
@@ -360,7 +385,7 @@ export const CHESTS: ItemDef[] = (['BRONZE', 'SILVER', 'GOLD', 'DIAMOND'] as Rar
   chest: r,
 }));
 
-export const ITEM_MAP: Record<string, ItemDef> = Object.fromEntries([...ITEMS, ...CHESTS].map((i) => [i.id, i]));
+export const ITEM_MAP: Record<string, ItemDef> = Object.fromEntries([...ITEMS, ...CHESTS, ...POTIONS].map((i) => [i.id, i]));
 
 
 /** Každý národ má vlastní sadu 8 předmětů (3 bronzové, 2 stříbrné, 2 zlaté, 1 diamantový) */

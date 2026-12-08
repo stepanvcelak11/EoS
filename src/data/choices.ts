@@ -17,6 +17,7 @@ export const PERKS: PerkDef[] = [
   { id: 'greek_fire', name: 'Řecký oheň', art: 'flame', description: 'Hoření +30 %.', burnPct: 0.3 },
   { id: 'curare', name: 'Kurare', art: 'arrows', description: 'Jed +30 %.', poisonPct: 0.3 },
   { id: 'clover', name: 'Čtyřlístek', art: 'clover', description: '+10 % štěstí: častější šťastné nabídky v obchodě (kopie, vzácnější zboží, předměty vašeho národa).', luck: 10 },
+  { id: 'merge', name: 'Mistr slučování', art: 'anvil', description: 'Od 7. dne: jakmile máte dva stejné předměty ★★, jednou se sloučí rovnou na ★★★.', mergeOnce: true },
   { id: 'drill', name: 'Pruský dril', art: 'whistle', description: 'Všechny předměty o 6 % rychlejší.', cdPct: 0.06 },
 ];
 export const PERK_MAP: Record<string, PerkDef> = Object.fromEntries(PERKS.map((p) => [p.id, p]));
